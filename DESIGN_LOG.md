@@ -18,6 +18,19 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-11-28 — Nothing fails quietly
+
+**Problem.** The Todoist token stopped working and the task card kept showing a list frozen 19 days earlier, completed tasks included. Next's data cache served the last good copy when a refresh failed (fixed in #96), but the bigger issue was the pattern: a configured source that failed fell back to sample data with a vague "Some live data isn't loading", and seven secondary reads (week strip, all-day banners, Waiting on, Clarify counts, shared "It's fine", Todoist project names) failed with no sign at all. In production nothing was even logged.
+
+**Decision.** Every failed read becomes a `SourceIssue` (`lib/source-issues.ts`): the service, what's missing from the page, the cause (refused credentials, rate limit, outage, timeout, unknown), and the fix. The notice under the top row lists them, one line per cause, with what it took out and a link to fix it ("Todoist rejected the API token (401). Not loading: Today's tasks, Week ahead tasks… Get a new token…"). Refused credentials and unknown errors get the red border and `role="alert"`; outages, which clear on their own, stay calm. The task and calendar cards show why they're empty instead of sample rows, and the marker says "Not loading", not "Sample". The server logs every issue, in production too, as one line with no bodies or tokens.
+
+**Why.** A dashboard you trust at a glance is worse than none when it's wrong without saying so. Sample rows that look like yours are the worst case: you act on them.
+
+**Alternatives.** Keep sample data with a louder banner (still invites acting on fake tasks). Hide failed cards entirely (the gap is easy to miss). A separate status page (nobody checks it).
+
+**Tradeoffs.** The weather card still draws sample weather when Open-Meteo fails, flagged by the notice, because an empty top card breaks the layout. A broken token now shows a red notice on every refresh until fixed, which is the point. Demo mode is unchanged: nothing is configured there, so there are no issues.
+
+
 ## 2026-11-07 — Waiting on others
 
 **Problem / trigger** — Needs attention tracked replies I owe, never the ones I'm owed. An email I sent asking for something could go unanswered for two weeks with nothing on the page to say so.

@@ -24,6 +24,8 @@ interface TaskListProps {
   tasks: Task[];
   settings: ShownSettings;
   source: SliceSource;
+  /** Why the tasks couldn't load, shown in place of the list. */
+  error?: string | null;
   /** The AI model is set up, so Ramble (talk → tasks) is offered. */
   ai?: boolean;
   /** What's waiting in Clarify; null hides it (nothing connected). */
@@ -39,7 +41,7 @@ interface TaskListProps {
   canPlan: boolean;
 }
 
-export function TaskList({ tasks, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
+export function TaskList({ tasks, error: loadError = null, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -112,11 +114,15 @@ export function TaskList({ tasks, settings, source, ai = false, clarifyCount = n
     <section className="card column--tasks">
       <div className="card__head">
         <h2 className="card__title">Today&rsquo;s tasks</h2>
-        <div className="card__count">{taskCountLabel(rows)}</div>
+        {source === "mock" ? null : <div className="card__count">{taskCountLabel(rows)}</div>}
         <StaleTag source={source} />
       </div>
       <div className="card__body">
-        {rows.length === 0 ? (
+        {source === "mock" ? (
+          <p className="card__error" role="alert">
+            Couldn&rsquo;t load your tasks from Todoist. {loadError ?? "See the notice above."}
+          </p>
+        ) : rows.length === 0 ? (
           <p className="card__empty card__empty--first">
             {tasks.length > 0
               ? `${tasks.length} lower-priority ${
