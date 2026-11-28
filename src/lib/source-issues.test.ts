@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { classifyError, groupIssues, logLine, statusOf } from "./source-issues";
+
+describe("statusOf", () => {
+  it("reads the status from each client's error wording", () => {
+    expect(statusOf("Todoist /tasks/filter responded 401")).toBe(401);
+    expect(statusOf("The AI service answered 503.")).toBe(503);
+    expect(statusOf("Every discovered calendar failed")).toBeNull();
+  });
+});
+
+describe("classifyError", () => {
+  it("names a rejected Todoist token and links to where a new one is made", () => {
+    const i = classifyError("todoist", "Today's tasks", new Error("Todoist /tasks/filter responded 401"));
+    expect(i.kind).toBe("auth");
+    expect(i.reason).toBe("Todoist rejected the API token (401)");
+    expect(i.fix?.text).toMatch(/TODOIST_API_TOKEN/);
+    expect(i.fix?.href).toMatch(/todoist\.com/);
+  });
+
+  it("turns a dead Google connection into a reconnect", () => {
+    const err = Object.assign(new Error("invalid_grant"), { name: "GoogleAuthError" });
+    const i = classifyError("google", "Emails", err);
+    expect(i.kind).toBe("auth");
+    expect(i.fix?.href).toBe("/api/auth/google");
+  });
+
+  it("tells outages, rate limits and timeouts apart from auth", () => {
+    expect(classifyError("todoist", "x", new Error("Todoist responded 502")).kind).toBe("unavailable");
+    expect(classifyError("todoist", "x", new Error("Todoist responded 429")).kind).toBe("rate_limited");
+    const timeout = Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    expect(classifyError("weather", "Weather", timeout).reason).toBe("The weather service didn't answer in time");
+    expect(classifyError("google", "x", new TypeError("fetch failed")).reason).toBe("Couldn't reach Google");
+  });
+
+  it("still reports an unknown failure, with its message", () => {
+    const i = classifyError("google", "Today's calendar", new Error("Every discovered calendar failed"));
+    expect(i.kind).toBe("error");
+    expect(i.reason).toContain("Every discovered calendar failed");
+  });
+});
+
+describe("groupIssues", () => {
+  it("lists everything one cause took out on one line, refused credentials first", () => {
+    const outage = classifyError("google", "Waiting on others", new Error("Gmail responded 503"));
+    const token = (what: string) => classifyError("todoist", what, new Error("Todoist responded 401"));
+    const groups = groupIssues([outage, token("Today's tasks"), token("Week ahead tasks"), token("Today's tasks")]);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].service).toBe("todoist");
+    expect(groups[0].whats).toEqual(["Today's tasks", "Week ahead tasks"]);
+  });
+});
+
+describe("logLine", () => {
+  it("says the service, the missing piece and the cause", () => {
+    const i = classifyError("todoist", "Today's tasks", new Error("Todoist responded 401"));
+    expect(logLine(i)).toBe("[dashboard] todoist · Today's tasks: Todoist rejected the API token (401)");
+  });
+});

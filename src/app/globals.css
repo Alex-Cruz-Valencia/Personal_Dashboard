@@ -599,6 +599,17 @@ a:hover { color: var(--ink); text-decoration: underline; }
   font-size: 14px; line-height: 1.35; color: var(--ink);
 }
 .source-notice__link { font-weight: 700; color: var(--ink); }
+.source-notice__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.source-notice__item { margin: 0; }
+.source-notice__what { color: var(--ink-soft); }
+/* A refused credential or unknown error needs the owner; outages clear on their own. */
+.source-notice--urgent { border-color: var(--negative); }
+.card__error {
+  margin: 0 0 10px; padding: 10px 12px; border-left: 3px solid var(--mark-negative, var(--negative));
+  border-radius: var(--radius-sm, 6px); background: var(--warning-tint);
+  font-size: 14px; line-height: 1.35; color: var(--ink);
+}
+.vcal__error { margin: 8px 0 10px; }
 
 /* ---------- display settings panel (not in the static reference) ---------- */
 .settings__trigger {

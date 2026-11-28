@@ -7,6 +7,7 @@ import { suggestNudge } from "./nudge";
 import { triageEmails } from "./triage";
 import { missingKeys, replyKey, waitingKey, type StoredTriage } from "./triage-keys";
 import { readTriage, writeTriage } from "./triage-store";
+import { classifyError, logLine, type IssueService } from "@/lib/source-issues";
 
 /**
  * Triage ahead of time. Each page render reads what's already done (fast, no model call) and, once
@@ -36,13 +37,18 @@ function takeCall(): boolean {
   return true;
 }
 
+/** Background work has no page to show a failure on, so it's logged (never silently dropped). */
+function logFailure(service: IssueService, what: string, err: unknown): void {
+  console.error(logLine(classifyError(service, what, err)));
+}
+
 /** Run `jobs` with at most PARALLEL at a time; a failed job just leaves its emails for next time. */
 async function pool(jobs: (() => Promise<void>)[]): Promise<void> {
   let next = 0;
   const worker = async () => {
     while (next < jobs.length) {
       const job = jobs[next++];
-      await job().catch(() => undefined);
+      await job().catch((err: unknown) => logFailure("ai", "Background email triage", err));
     }
   };
   await Promise.all(Array.from({ length: Math.min(PARALLEL, jobs.length) }, worker));
@@ -57,22 +63,19 @@ export async function storedTriage(
   if (!enabled()) return empty;
   const mail = replies.flatMap((r) => (r.id ? [r.id] : []));
   const withLast = waiting.filter((w) => w.lastId);
-  try {
-    const stored = await readTriage([...mail.map(replyKey), ...withLast.map((w) => waitingKey(w.lastId))]);
-    const triage: Record<string, TriageSuggestion | null> = {};
-    for (const id of mail) {
-      const v = stored.get(replyKey(id));
-      if (v?.kind === "reply") triage[id] = v.suggestion;
-    }
-    const nudges: Record<string, Nudge> = {};
-    for (const w of withLast) {
-      const v = stored.get(waitingKey(w.lastId));
-      if (v?.kind === "waiting") nudges[w.id] = v.nudge;
-    }
-    return { triage, nudges };
-  } catch {
-    return empty;
+  // A store that can't be read throws; the page reports it like any other failed read.
+  const stored = await readTriage([...mail.map(replyKey), ...withLast.map((w) => waitingKey(w.lastId))]);
+  const triage: Record<string, TriageSuggestion | null> = {};
+  for (const id of mail) {
+    const v = stored.get(replyKey(id));
+    if (v?.kind === "reply") triage[id] = v.suggestion;
   }
+  const nudges: Record<string, Nudge> = {};
+  for (const w of withLast) {
+    const v = stored.get(waitingKey(w.lastId));
+    if (v?.kind === "waiting") nudges[w.id] = v.nudge;
+  }
+  return { triage, nudges };
 }
 
 /** Look at everything not yet triaged. One pass at a time per server; a second call waits for it. */
@@ -89,9 +92,10 @@ export function fillTriage(replies: Reply[], waiting: Waiting[]): Promise<void> 
 async function fill(replies: Reply[], waiting: Waiting[]): Promise<void> {
   const mail = replies.flatMap((r) => (r.id ? [replyKey(r.id)] : []));
   const withLast = waiting.filter((w) => w.lastId);
-  const stored = await readTriage([...mail, ...withLast.map((w) => waitingKey(w.lastId))]).catch(
-    () => new Map<string, StoredTriage>(),
-  );
+  const stored = await readTriage([...mail, ...withLast.map((w) => waitingKey(w.lastId))]).catch((err: unknown) => {
+    logFailure("store", "Background email triage (read)", err);
+    return new Map<string, StoredTriage>();
+  });
   const replyIds = missingKeys(mail, stored).map((k) => k.slice(2));
   const todo = withLast.filter((w) => !stored.has(waitingKey(w.lastId)));
   if (!replyIds.length && !todo.length) return;
@@ -132,7 +136,7 @@ async function fill(replies: Reply[], waiting: Waiting[]): Promise<void> {
   }
 
   await pool(jobs);
-  await writeTriage(results).catch(() => undefined);
+  await writeTriage(results).catch((err: unknown) => logFailure("store", "Background email triage (save)", err));
 }
 
 /** Results from the reply queue's own on-demand call, kept so they aren't asked for twice. */
@@ -142,5 +146,5 @@ export async function rememberTriage(ids: string[], suggestions: TriageSuggestio
   const entries = new Map<string, StoredTriage>(
     ids.map((id) => [replyKey(id), { kind: "reply", at, suggestion: suggestions.find((s) => s.id === id) ?? null }]),
   );
-  await writeTriage(entries).catch(() => undefined);
+  await writeTriage(entries).catch((err: unknown) => logFailure("store", "Saved triage suggestions", err));
 }

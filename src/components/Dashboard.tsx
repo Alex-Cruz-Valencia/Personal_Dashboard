@@ -15,7 +15,7 @@ import { AmbientClock } from "./Ambient";
 import { HelloCard } from "./HelloCard";
 import { TaskDetailProvider } from "./TaskDetail";
 import { ReviewPrompt } from "./ReviewPrompt";
-import { SourceNotice } from "./SourceNotice";
+import { cardError, SourceNotice } from "./SourceNotice";
 import { TaskList } from "./TaskList";
 import { TopUnified } from "./TopUnified";
 import { UndoToast } from "./UndoToast";
@@ -116,7 +116,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false }: Das
             </div>
           )}
 
-          <SourceNotice sources={data.sources} reconnect={data.googleReconnect} connectFailed={connectFailed} />
+          <SourceNotice issues={data.issues} connectFailed={connectFailed} />
 
           {data.sources.tasks === "live" ? (
             <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} />
@@ -141,8 +141,10 @@ export function Dashboard({ data, settings: chosen, connectFailed = false }: Das
           />
 
           <div className="twocol">
+            {/* A failed source shows why, never sample rows that look like yours. */}
             <DayCalendar
-              agenda={data.agenda}
+              agenda={data.sources.calendar === "mock" ? [] : data.agenda}
+              error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
               allDay={data.allDay}
               arc={data.arc}
               today={data.today}
@@ -155,7 +157,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false }: Das
               sunset={data.weather.sunset}
               forecast={data.weather.tomorrow}
             />
-            <TaskList tasks={data.tasks} settings={settings} source={data.sources.tasks} ai={data.ai} clarifyCount={data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live"} />
+            <TaskList tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai} clarifyCount={data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live"} />
           </div>
 
           {data.week ? <WeekStrip days={data.week} use24={use24} gcal={settings.calLook === "google"} /> : null}

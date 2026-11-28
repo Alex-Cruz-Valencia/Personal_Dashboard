@@ -72,6 +72,8 @@ interface DayCalendarProps {
   /** Google is connected: events can be dragged, resized and drawn. */
   editable?: boolean;
   source?: SliceSource;
+  /** Why today's events couldn't load, shown over the empty day. */
+  error?: string | null;
   /** Google's stored sign-in is dead — offer a reconnect link on the tag. */
   reconnect?: boolean;
   /** Today's sunset (decimal hours); the goodnight scene can start once it's dark. */
@@ -89,7 +91,7 @@ interface DayCalendarProps {
  * Google is connected, drag one to move it, drag its bottom edge to resize it,
  * or drag on an empty stretch to add a new one. Nothing is saved until you let go.
  */
-export function DayCalendar({ agenda: rawAgenda, allDay: allAllDay = [], arc, today, settings, frozen = false, editable = false, source = "live", reconnect = false, tomorrow = null, sunset, forecast }: DayCalendarProps) {
+export function DayCalendar({ agenda: rawAgenda, allDay: allAllDay = [], arc, today, settings, frozen = false, editable = false, source = "live", error = null, reconnect = false, tomorrow = null, sunset, forecast }: DayCalendarProps) {
   const use24 = use24Hour(settings);
   const { open, isSelected } = useEventDetail();
   const focus = useFocus();
@@ -521,6 +523,11 @@ export function DayCalendar({ agenda: rawAgenda, allDay: allAllDay = [], arc, to
           </p>
         ) : null}
       </div>
+      {source === "mock" ? (
+        <p className="card__error vcal__error" role="alert">
+          Couldn&rsquo;t load today&rsquo;s events from Google. {error ?? "See the notice above."}
+        </p>
+      ) : null}
       {allDay.length ? (
         <ul className="vcal__allday" aria-label="All day">
           {(showAllDay ? allDay : allDay.slice(0, ALL_DAY_SHOWN)).map((e) => {

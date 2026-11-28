@@ -154,11 +154,17 @@ function dueLabel(
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : "Today";
 }
 
+/**
+ * Task reads always go to Todoist. They used to sit in Next's data cache for 30s, but that
+ * cache serves the last good copy whenever a refresh fails: when the token stopped working,
+ * the card kept showing a 19-day-old list (completed and moved tasks included) as if it were
+ * live. Uncached, a failure throws, and the card says "Sample" instead of lying.
+ */
 async function todoistGet<T>(path: string): Promise<Page<T>> {
   const res = await fetch(`${API}${path}`, {
     headers: { Authorization: `Bearer ${config.todoist.token}` },
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    next: { revalidate: 30, tags: [TODOIST_TAG] },
+    cache: "no-store",
   });
   if (!res.ok) {
     throw new Error(`Todoist ${path} responded ${res.status}`);
@@ -176,12 +182,9 @@ export async function getTasks(
     todoistGet<TodoistTask>(
       `/tasks/filter?query=${encodeURIComponent(config.todoist.filter)}&limit=200`,
     ),
-    todoistGet<TodoistProject>("/projects?limit=200").catch(
-      () => ({ results: [], next_cursor: null }) as Page<TodoistProject>,
-    ),
-    todoistGet<TodoistSection>("/sections?limit=200").catch(
-      () => ({ results: [], next_cursor: null }) as Page<TodoistSection>,
-    ),
+    // No quiet fallback: tasks without their projects would look complete but aren't.
+    todoistGet<TodoistProject>("/projects?limit=200"),
+    todoistGet<TodoistSection>("/sections?limit=200"),
   ]);
 
   const projectById = new Map(projects.results.map((p) => [p.id, p]));
