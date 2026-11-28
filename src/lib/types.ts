@@ -1,3 +1,4 @@
+import type { SourceIssue } from "./source-issues";
 import type { EventColor } from "./event-colors";
 /**
  * Domain model for the Morning Dashboard.
@@ -307,6 +308,8 @@ export interface DashboardData {
    *  configurable start (see `DashboardSettings.weatherStart`). */
   weatherArc: ArcWindow;
   sources: SourceStatus;
+  /** Every read that failed this render: what's missing, why, and the fix. Empty in demo mode. */
+  issues: SourceIssue[];
   /** Google is configured but its stored connection is dead (revoked or
    *  expired refresh token) — the cards offer a "Reconnect" link. */
   googleReconnect: boolean;

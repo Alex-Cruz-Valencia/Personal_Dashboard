@@ -1,6 +1,7 @@
 /**
- * Assembles one `DashboardData` from whatever sources are configured, falling
- * back to the frozen mock per-slice. Components never see the difference.
+ * Assembles one `DashboardData` from whatever sources are configured. A configured
+ * source that fails is never quiet: every failed read becomes a `SourceIssue`
+ * (what's missing, why, how to fix it) that the page shows and the server logs.
  */
 
 import "server-only";
@@ -12,6 +13,7 @@ import { readOkConflicts } from "./conflict-ok-store";
 import { getAgenda, getAllDayEvents } from "./google/calendar";
 import { getReplies, getTodoCount, getWaiting } from "./google/gmail";
 import { GoogleAuthError } from "./google/oauth";
+import { classifyError, logLine, type IssueService, type SourceIssue } from "./source-issues";
 import { resolveLocation, type LocationOverride } from "./location";
 import {
   MOCK_AGENDA,
@@ -46,22 +48,35 @@ interface Settled<T> {
   authExpired?: boolean;
 }
 
+/** Collects every failed read for one render; each one is logged (in production too). */
+function issueLog() {
+  const issues: SourceIssue[] = [];
+  const record = (service: IssueService, what: string, err: unknown) => {
+    const issue = classifyError(service, what, err);
+    issues.push(issue);
+    console.error(logLine(issue));
+  };
+  /** A read whose failure leaves `fallback` in place, but is recorded, never swallowed. */
+  const soft = <T,>(service: IssueService, what: string, run: Promise<T>, fallback: T): Promise<T> =>
+    run.catch((err: unknown) => {
+      record(service, what, err);
+      return fallback;
+    });
+  return { issues, record, soft };
+}
+
 async function settle<T>(
-  label: string,
+  log: ReturnType<typeof issueLog>,
+  service: IssueService,
+  what: string,
   run: () => Promise<T>,
   fallback: T,
 ): Promise<Settled<T>> {
   try {
     return { value: await run(), live: true };
   } catch (err) {
-    if (err instanceof GoogleAuthError) {
-      console.warn(`[dashboard] ${label} → Google needs reconnecting:`, err.message);
-      return { value: fallback, live: false, authExpired: true };
-    }
-    if (process.env.NODE_ENV !== "production") {
-      console.warn(`[dashboard] ${label} → mock:`, (err as Error).message);
-    }
-    return { value: fallback, live: false };
+    log.record(service, what, err);
+    return { value: fallback, live: false, authExpired: err instanceof GoogleAuthError };
   }
 }
 
@@ -129,6 +144,7 @@ export async function getDashboardData(
       canAddTasks: false,
       clarifyCount: null,
       allDay: [],
+      issues: [],
       sources: {
         weather: "off",
         tasks: "off",
@@ -142,30 +158,33 @@ export async function getDashboardData(
   const location = await resolveLocation(locationOverride);
   const today = realToday(location.timezone);
   const user = { name: config.userName ?? MOCK_USER.name };
+  const log = issueLog();
+  const { soft } = log;
 
-  // The week strip reads the next six days on its own, in parallel — a
-  // failure there only blanks the strip, never the rest of the page.
+  // The week strip reads the next six days on its own, in parallel. A failure there
+  // blanks only the strip, and is reported like any other.
   const laterAgendas = features.google
-    ? fetchWeekAgendas(today.iso, location.timezone).catch(() => null)
+    ? soft("google", "Week ahead events", fetchWeekAgendas(today.iso, location.timezone), null)
     : Promise.resolve(null);
   const weekTasks = features.todoist
-    ? getWeekTasks(location.timezone).catch(() => null)
+    ? soft("todoist", "Week ahead tasks", getWeekTasks(location.timezone), null)
     : Promise.resolve(null);
-  // All-day banners are extra: failing just leaves them out.
   const allDayEvents = features.google
-    ? getAllDayEvents(today.iso, location.timezone).catch(() => [] as AgendaEvent[])
+    ? soft("google", "All-day events", getAllDayEvents(today.iso, location.timezone), [] as AgendaEvent[])
     : Promise.resolve([] as AgendaEvent[]);
 
-  // Sent mail nobody has answered; extra, like the banners.
-  const waiting: Promise<Waiting[]> = features.google ? getWaiting().catch(() => []) : Promise.resolve([]);
+  // Sent mail nobody has answered.
+  const waiting: Promise<Waiting[]> = features.google ? soft("google", "Waiting on others", getWaiting(), []) : Promise.resolve([]);
 
-  // "It's fine" from any device; a store that can't be read just shows the warnings again.
-  const okConflicts = features.google ? readOkConflicts(today.iso).catch(() => [] as string[]) : Promise.resolve([] as string[]);
+  // "It's fine" from any device; a store that can't be read shows the warnings again.
+  const okConflicts = features.google
+    ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
+    : Promise.resolve([] as string[]);
 
-  // The count on the Clarify button; a source that fails just isn't counted.
+  // The count on the Clarify button; a source that fails isn't counted, and says so.
   const clarifyCounts = Promise.all([
-    features.todoist ? getInboxTasks(location.timezone).then((t) => t.length).catch(() => null) : null,
-    features.google ? getTodoCount().catch(() => null) : null,
+    features.todoist ? soft("todoist", "Clarify (Inbox tasks)", getInboxTasks(location.timezone).then((t) => t.length), null) : null,
+    features.google ? soft("google", "Clarify (to-do emails)", getTodoCount(), null) : null,
   ]);
 
   const [weather, tasks, agenda, replies, geocoded]: [
@@ -176,16 +195,16 @@ export async function getDashboardData(
     string | null,
   ] = await Promise.all([
     features.weather
-      ? settle("weather", () => getWeather(location, weatherArc), MOCK_WEATHER)
+      ? settle(log, "weather", "Weather", () => getWeather(location, weatherArc), MOCK_WEATHER)
       : Promise.resolve({ value: MOCK_WEATHER, live: false }),
     features.todoist
-      ? settle("todoist", () => getTasks(today.iso, location.timezone), MOCK_TASKS)
+      ? settle(log, "todoist", "Today's tasks", () => getTasks(today.iso, location.timezone), MOCK_TASKS)
       : Promise.resolve({ value: MOCK_TASKS, live: false }),
     features.google
-      ? settle("calendar", () => getAgenda(today.iso, location.timezone), MOCK_AGENDA)
+      ? settle(log, "google", "Today's calendar", () => getAgenda(today.iso, location.timezone), MOCK_AGENDA)
       : Promise.resolve({ value: MOCK_AGENDA, live: false }),
     features.google
-      ? settle("gmail", getReplies, MOCK_REPLIES)
+      ? settle(log, "google", "Emails", getReplies, MOCK_REPLIES)
       : Promise.resolve({ value: MOCK_REPLIES, live: false }),
     location.label
       ? Promise.resolve(location.label)
@@ -213,7 +232,9 @@ export async function getDashboardData(
   // at work).
   const summary = features.anthropic && today.nowHour < windDown
     ? await settle(
-        "summary",
+        log,
+        "ai",
+        "Day note",
         () =>
           getDaySummary({
             userName: user.name,
@@ -258,7 +279,7 @@ export async function getDashboardData(
     tasks: tasks.value,
     agenda: agenda.value,
     replies: replies.value,
-    // Extra, so it fails quietly: no sample data stands in for it.
+    // No sample data stands in for it; a failure is in `issues`.
     waiting: replies.live ? await waiting : [],
     okConflicts: await okConflicts,
     arc,
@@ -270,5 +291,6 @@ export async function getDashboardData(
     canAddTasks: features.todoist,
     clarifyCount: counted.length ? counted.reduce((a, b) => a + b, 0) : null,
     allDay,
+    issues: log.issues,
   };
 }

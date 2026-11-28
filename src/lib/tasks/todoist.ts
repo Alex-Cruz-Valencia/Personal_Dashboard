@@ -182,12 +182,9 @@ export async function getTasks(
     todoistGet<TodoistTask>(
       `/tasks/filter?query=${encodeURIComponent(config.todoist.filter)}&limit=200`,
     ),
-    todoistGet<TodoistProject>("/projects?limit=200").catch(
-      () => ({ results: [], next_cursor: null }) as Page<TodoistProject>,
-    ),
-    todoistGet<TodoistSection>("/sections?limit=200").catch(
-      () => ({ results: [], next_cursor: null }) as Page<TodoistSection>,
-    ),
+    // No quiet fallback: tasks without their projects would look complete but aren't.
+    todoistGet<TodoistProject>("/projects?limit=200"),
+    todoistGet<TodoistSection>("/sections?limit=200"),
   ]);
 
   const projectById = new Map(projects.results.map((p) => [p.id, p]));

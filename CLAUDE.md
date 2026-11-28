@@ -316,6 +316,11 @@
   `data.weatherArc`, never the day arc. `formatHour` (`format.ts`) takes
   `h % 24` before computing am/pm — needed once `dayEnd` can legitimately
   be `24` (midnight), which used to collide with noon's "12:00pm" label.
+- **Nothing fails quietly** (2026-11-28): every failed read in `dashboard-data.ts` goes through `settle`/`soft`,
+  which turn it into a `SourceIssue` (`lib/source-issues.ts`: `classifyError`, `groupIssues`, `logLine`) on
+  `DashboardData.issues` and `console.error` it (production too, no bodies or tokens). `SourceNotice` lists them
+  with cause and fix; task and calendar cards show `card__error` instead of sample rows. Never add a bare
+  `.catch(() => fallback)` to a page read; use `soft()`. Todoist task reads are `cache: "no-store"`.
 - `dashboard-data.ts` marks each slice `live` / `mock` (configured but the
   fetch failed — `SourceNotice` under the top row and `StaleTag` show, and
   `Dashboard` keeps those rows out of `AttentionStrip`) / `off` (nothing
