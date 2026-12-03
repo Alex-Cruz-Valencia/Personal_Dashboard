@@ -19,6 +19,7 @@ import {
   type SkyPart,
   type SkyTheme,
   type SkyWeather,
+  type SourceLogos,
   type TopRow,
   type Motion,
   type Surface,
@@ -133,6 +134,15 @@ export function SettingsPanel({ settings, shownTheme }: { settings: DashboardSet
               ["google", "Google"],
             ]}
             onPick={(calLook) => update({ calLook })}
+          />
+          <Segmented<SourceLogos>
+            label="Source logos"
+            value={settings.sourceLogos}
+            options={[
+              ["color", "On"],
+              ["off", "Off"],
+            ]}
+            onPick={(sourceLogos) => update({ sourceLogos })}
           />
           <Segmented<Surface>
             label="Surfaces"

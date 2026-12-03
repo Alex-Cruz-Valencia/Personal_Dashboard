@@ -47,6 +47,9 @@ export type CalLook = "dashboard" | "google";
 export type SkyTheme = "time" | "plain";
 /** Light theme's daytime sky: "blue" by default (the one place light carries blue), or warm "cream". Dark ignores it. */
 export type LightSky = "cream" | "blue";
+/** The Todoist and Google Calendar marks before the task and calendar headings: on ("color") or "off". */
+export type SourceLogos = "color" | "off";
+export const SOURCE_LOGOS: readonly SourceLogos[] = ["color", "off"];
 /** "auto" follows the real sun. A pick holds the sky at that part of the day. */
 export type SkyPart = DayPart | "auto";
 /** "auto" follows the real weather. A pick changes the sky only, never the forecast text. */
@@ -66,6 +69,7 @@ export interface DashboardSettings {
   background: Background;
   skyTheme: SkyTheme;
   lightSky: LightSky;
+  sourceLogos: SourceLogos;
   skyPart: SkyPart;
   skyWeather: SkyWeather;
   pastEvents: PastEvents;
@@ -104,6 +108,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   background: "scene",
   skyTheme: "time",
   lightSky: "blue",
+  sourceLogos: "color",
   skyPart: "auto",
   skyWeather: "auto",
   pastEvents: "hide",
@@ -182,6 +187,7 @@ export function parseSettings(
     background: pick(searchParams.background, ["scene", "plain"], base.background),
     skyTheme: pick(searchParams.skytheme, ["time", "plain"], base.skyTheme),
     lightSky: pick(searchParams.lightsky, ["cream", "blue"], base.lightSky),
+    sourceLogos: pick(searchParams.logos, SOURCE_LOGOS, base.sourceLogos),
     skyPart: pick(searchParams.skypart, ["auto", ...DAY_PARTS], base.skyPart),
     skyWeather: pick(searchParams.skyweather, ["auto", ...SKY_PICKS], base.skyWeather),
     pastEvents: pick(searchParams.past, ["hide", "show"], base.pastEvents),
@@ -239,6 +245,9 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   }
   if (obj.lightSky === "cream" || obj.lightSky === "blue") {
     out.lightSky = obj.lightSky;
+  }
+  if (SOURCE_LOGOS.includes(obj.sourceLogos as SourceLogos)) {
+    out.sourceLogos = obj.sourceLogos as SourceLogos;
   }
   if (obj.skyPart === "auto" || DAY_PARTS.includes(obj.skyPart as DayPart)) {
     out.skyPart = obj.skyPart as SkyPart;
