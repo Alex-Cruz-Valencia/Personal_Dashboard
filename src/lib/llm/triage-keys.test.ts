@@ -5,8 +5,13 @@ const NOW = 1_800_000_000_000;
 
 describe("stored triage", () => {
   it("keeps a well-formed reply suggestion", () => {
-    const raw = { kind: "reply", at: NOW - 1000, suggestion: { id: "m1", action: "file", label: "Receipts", reason: "A receipt." } };
+    const raw = { kind: "reply", at: NOW - 1000, suggestion: { id: "m1", action: "file", label: "Receipts", reason: "A receipt.", summary: "Order receipt from the bookstore" } };
     expect(cleanStored(raw, NOW)).toEqual(raw);
+  });
+
+  it("looks again at a suggestion stored before summaries existed", () => {
+    const raw = { kind: "reply", at: NOW - 1000, suggestion: { id: "m1", action: "reply", reason: "Asks a question." } };
+    expect(cleanStored(raw, NOW)).toBeNull();
   });
 
   it("keeps \"nothing to suggest\", so the email isn't asked about again", () => {

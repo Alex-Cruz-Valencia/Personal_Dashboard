@@ -351,9 +351,17 @@ function MessageList({
               <p className="msgs__text">{m.text}</p>
               {ai && m.suggestion ? (
                 <p className="msgs__sug">
-                  <span className="msgs__sug-kicker">Suggested</span>{" "}
-                  <strong>{actionLabel(m.channel, m.suggestion.action).replace(/ in (Gmail|Slack)$/, "")}</strong>
-                  <span> · {m.suggestion.reason}</span>
+                  <span className="msgs__sug-kicker">AI</span>{" "}
+                  {m.suggestion.summary ? <span className="msgs__sum">{m.suggestion.summary}</span> : null}
+                  {m.suggestion.action !== "leave" ? (
+                    <>
+                      {m.suggestion.summary ? <span aria-hidden="true"> · </span> : null}
+                      <span>
+                        Suggested <strong>{actionLabel(m.channel, m.suggestion.action).replace(/ in (Gmail|Slack)$/, "")}</strong>
+                        {m.suggestion.reason ? `: ${m.suggestion.reason}` : null}
+                      </span>
+                    </>
+                  ) : null}
                 </p>
               ) : null}
             </div>

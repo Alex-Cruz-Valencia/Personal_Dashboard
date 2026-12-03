@@ -5,7 +5,7 @@ import { reviewMode, reviewTasks } from "@/lib/day-review";
 import { MOCK_TODAY } from "@/lib/mock-data";
 import { AttentionStrip } from "./AttentionStrip";
 import { CalendarAlerts, MessagesStrip, OverdueChip } from "./MessagesStrip";
-import { fromReplies, previewMessages } from "@/lib/messages";
+import { attachTriage, fromReplies, previewMessages } from "@/lib/messages";
 import { SkyTint } from "./SkyTint";
 import { ClockCard } from "./ClockCard";
 import { DayCalendar } from "./DayCalendar";
@@ -132,8 +132,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           {comms ? (
             <MessagesStrip
               messages={[
-                ...data.messages,
-                ...(data.sources.email === "live" ? fromReplies(data.replies) : []),
+                ...attachTriage([...data.messages, ...(data.sources.email === "live" ? fromReplies(data.replies) : [])], data.triage),
                 ...(data.comms ? [] : previewMessages()),
               ]}
               canTask={data.canAddTasks}

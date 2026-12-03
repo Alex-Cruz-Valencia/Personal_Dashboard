@@ -15,7 +15,7 @@ import { getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, ge
 import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents } from "./google/calendar";
 import type { Message } from "./messages";
 import { getReplies, getTodoCount, getWaiting } from "./google/gmail";
-import { storedTriage } from "./llm/background-triage";
+import { messageTriageInputs, storedTriage } from "./llm/background-triage";
 import { GoogleAuthError } from "./google/oauth";
 import { classifyError, logLine, type IssueService, type SourceIssue } from "./source-issues";
 import { resolveLocation, type LocationOverride } from "./location";
@@ -313,8 +313,14 @@ export async function getDashboardData(
   const waitingLive = replies.live ? await waiting : [];
   // Triage already done in the background; no model call here (see page.tsx for the rest).
   const noTriage = { triage: {}, nudges: {} };
-  const { triage, nudges } = replies.live
-    ? await soft("store", "Email triage suggestions", storedTriage(replies.value, waitingLive), noTriage)
+  const messages = await composioMessages;
+  const { triage, nudges } = replies.live || messages.length
+    ? await soft(
+        "store",
+        "Email triage suggestions",
+        storedTriage(replies.live ? replies.value : [], waitingLive, messageTriageInputs(messages)),
+        noTriage,
+      )
     : noTriage;
 
   return {
@@ -327,7 +333,7 @@ export async function getDashboardData(
     replies: replies.value,
     // No sample data stands in for it; a failure is in `issues`.
     waiting: waitingLive,
-    messages: await composioMessages,
+    messages,
     comms: features.composio,
     okConflicts: await okConflicts,
     arc,

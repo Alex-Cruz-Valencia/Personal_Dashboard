@@ -16,7 +16,7 @@ import { config } from "@/lib/config";
 import { relativeAge } from "@/lib/time";
 import type { ClarifyItem, Reply, Urgency, Waiting } from "@/lib/types";
 import { pickWaiting, WAIT_MAX_DAYS, WAIT_MIN_DAYS, type ThreadLite } from "@/lib/waiting";
-import { encodeAddresses, htmlToText, mimeHeader, replyRecipient } from "./mail-text";
+import { decodeEntities, encodeAddresses, htmlToText, mimeHeader, replyRecipient } from "./mail-text";
 import { googleFetch } from "./tokens";
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -29,6 +29,8 @@ interface GmailListResponse {
 }
 
 interface GmailMessage {
+  /** Gmail's preview of the text, HTML entities encoded. */
+  snippet?: string;
   id: string;
   internalDate: string;
   labelIds?: string[];
@@ -161,6 +163,7 @@ export async function getReplies(): Promise<Reply[]> {
         subject,
         age: relativeAge(new Date(Number(msg.internalDate)), now),
         note,
+        snippet: msg.snippet ? decodeEntities(msg.snippet).replace(/[͏­​-‏⁠﻿]/g, "").replace(/\s+/g, " ").trim() : undefined,
         urgency,
         unread: msg.labelIds?.includes("UNREAD") ?? false,
       };

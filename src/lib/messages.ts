@@ -7,7 +7,7 @@
  * when Composio isn't configured.
  */
 
-import type { Reply, Urgency } from "./types";
+import type { Reply, TriageSuggestion, Urgency } from "./types";
 
 export type Channel = "slack" | "work" | "school" | "personal";
 
@@ -36,8 +36,11 @@ export interface Message {
   text: string;
   age: string;
   urgency: Urgency;
-  /** One suggested next step, written ahead of time. */
-  suggestion?: { action: MessageAction; reason: string };
+  /**
+   * The AI's read of it, written ahead of time: what it's about and one suggested next step.
+   * "leave" means no step to suggest; the summary still shows.
+   */
+  suggestion?: { action: MessageAction | "leave"; reason: string; summary?: string };
   /** Real messages only: opens it in its own app. */
   url?: string;
   /** Sample data standing in for a channel that isn't connected yet. */
@@ -74,12 +77,30 @@ export function fromReplies(replies: Reply[]): Message[] {
           sourceId: r.id,
           from: r.from,
           where: r.subject,
-          text: r.note,
+          // The email's own opening lines; the inbox's short label only when Gmail sent none.
+          text: r.snippet || r.note,
           age: r.age,
           urgency: r.urgency,
         }]
       : [],
   );
+}
+
+/**
+ * Background triage onto rows: the personal inbox by Gmail message id, the other channels by
+ * `Message.key`. Triage's actions map onto what each row offers: file and trash become Archive
+ * on email and Mark read on Slack, since those are the row's ways to clear it.
+ */
+export function attachTriage(messages: Message[], triage: Record<string, TriageSuggestion | null>): Message[] {
+  return messages.map((m) => {
+    if (m.preview) return m;
+    const t = triage[m.channel === "personal" ? m.sourceId : m.key];
+    if (!t) return m;
+    const clear: MessageAction = m.channel === "slack" ? "read" : "archive";
+    const action: MessageAction | "leave" =
+      t.action === "reply" || t.action === "task" ? t.action : t.action === "leave" ? "leave" : clear;
+    return { ...m, suggestion: { action, reason: t.reason, ...(t.summary ? { summary: t.summary } : {}) } };
+  });
 }
 
 export interface ChannelCount {
@@ -126,7 +147,7 @@ export function previewMessages(): Message[] {
       text: "Can you review the onboarding flow before standup tomorrow?",
       age: "25m",
       urgency: 1,
-      suggestion: { action: "reply", reason: "asks for a review by tomorrow" },
+      suggestion: { action: "reply", reason: "asks for a review by tomorrow", summary: "Wants the onboarding flow reviewed before standup" },
     }),
     m("slack", "s2", {
       from: "Riley K.",
@@ -142,7 +163,7 @@ export function previewMessages(): Message[] {
       text: "Does Thursday 2pm still work for the client walkthrough?",
       age: "3h",
       urgency: 1,
-      suggestion: { action: "reply", reason: "yes or no on a time" },
+      suggestion: { action: "reply", reason: "yes or no on a time", summary: "Checks Thursday 2pm still works for the client walkthrough" },
     }),
     m("work", "w2", {
       from: "Studio newsletter",

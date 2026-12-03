@@ -152,6 +152,9 @@
     error, so keep reads small): reads, Slack read cursor, Gmail INBOX/UNREAD only — never add a send/post/
     draft/delete tool. Writes: `POST /api/messages/action` (`parseAction`). Later/Mark read/Make task hide
     rows via `reply-state` (personal by message id, others by `Message.key`). `?comms=preview` = sample rows.
+    Row text is the message's own preview (`Reply.snippet` for personal). Background triage covers Composio
+    rows too (`messageTriageInputs`: preview text only, keyed by `Message.key`) and returns a `summary`;
+    `attachTriage` puts it on rows as the "AI" line. `llm/client.ts` reports redirects/HTML as unavailable.
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.
