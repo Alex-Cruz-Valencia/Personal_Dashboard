@@ -2899,3 +2899,23 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .srcmark img { width: 14px; height: 14px; display: block; object-fit: contain; }
 .morning--clean .srcmark { margin-right: 7px; }
 .morning[data-logos="off"] .srcmark { display: none; }
+
+/* ===== MESSAGES SUMMARY CHIPS =====
+   Each channel chip is a soft pill: the service's logo, the channel's name, and its count in a
+   small badge tinted with the channel's color (the same --ev-* family as its rows' bar), so the
+   logo names the service and the tint still tells the three inboxes apart. Both looks. */
+.attn__chip.msgs__chip { gap: 7px; padding: 4px 5px 4px 10px; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; }
+.attn__chip.msgs__chip::before { display: none; }
+.attn__chip.msgs__chip:hover { background: var(--row-hover, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--line); }
+.attn__chip--waiting.msgs__chip { padding-left: 12px; --bar: var(--ink-faint); }
+.msgs__chip-logo { width: 16px; height: 16px; object-fit: contain; flex: none; display: block; }
+.msgs__chip-label { font-weight: 500; color: var(--ink); }
+.msgs__chip-n {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
+  border-radius: 999px; font-size: 12px; line-height: 1; color: var(--ink);
+  background: color-mix(in srgb, var(--bar) 22%, transparent);
+}
+.morning--clean .attn__list:has(.msgs__chip) { gap: 6px; }
+.msgs__tab { align-items: center; }
+.msgs__tab .msgs__chip-logo { width: 14px; height: 14px; }
+@media (max-width: 600px) { .morning--clean .attn__list:has(.msgs__chip) { margin-left: 0; } }
