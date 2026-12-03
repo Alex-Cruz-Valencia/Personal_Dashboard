@@ -12,6 +12,7 @@ import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
 import { getAgenda, getAllDayEvents } from "./google/calendar";
 import { getReplies, getTodoCount, getWaiting } from "./google/gmail";
+import { storedTriage } from "./llm/background-triage";
 import { GoogleAuthError } from "./google/oauth";
 import { classifyError, logLine, type IssueService, type SourceIssue } from "./source-issues";
 import { resolveLocation, type LocationOverride } from "./location";
@@ -144,6 +145,8 @@ export async function getDashboardData(
       canAddTasks: false,
       clarifyCount: null,
       allDay: [],
+      triage: {},
+      nudges: {},
       issues: [],
       sources: {
         weather: "off",
@@ -270,6 +273,12 @@ export async function getDashboardData(
     geocoded ?? timezoneCity(location.timezone) ?? weather.value.place;
 
   const counted = (await clarifyCounts).filter((n) => n !== null);
+  const waitingLive = replies.live ? await waiting : [];
+  // Triage already done in the background; no model call here (see page.tsx for the rest).
+  const noTriage = { triage: {}, nudges: {} };
+  const { triage, nudges } = replies.live
+    ? await soft("store", "Email triage suggestions", storedTriage(replies.value, waitingLive), noTriage)
+    : noTriage;
 
   return {
     user,
@@ -280,7 +289,7 @@ export async function getDashboardData(
     agenda: agenda.value,
     replies: replies.value,
     // No sample data stands in for it; a failure is in `issues`.
-    waiting: replies.live ? await waiting : [],
+    waiting: waitingLive,
     okConflicts: await okConflicts,
     arc,
     weatherArc,
@@ -291,6 +300,8 @@ export async function getDashboardData(
     canAddTasks: features.todoist,
     clarifyCount: counted.length ? counted.reduce((a, b) => a + b, 0) : null,
     allDay,
+    triage,
+    nudges,
     issues: log.issues,
   };
 }
