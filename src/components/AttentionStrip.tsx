@@ -166,7 +166,7 @@ const LATER_HOURS = 72;
 const DONE_HOURS = 24 * 30;
 
 /** Sent emails waiting on an answer: open the thread, follow up, look again later, or let it go. */
-function WaitingList({
+export function WaitingList({
   waiting,
   nudges,
   anchorEl,
@@ -312,7 +312,7 @@ function NudgeDraft({
 }
 
 /** When a chip stands for several conflicts or turnarounds: which one to look at. */
-function ChipItems({
+export function ChipItems({
   chip,
   anchorEl,
   theme,
@@ -347,7 +347,7 @@ function ChipItems({
  * Resolving a conflict or a tight turnaround: say it's fine (the warning goes until either
  * event moves), open either event to move or delete it, or look at it on the calendar.
  */
-function ConflictCard({
+export function ConflictCard({
   item,
   anchorEl,
   theme,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { buildTasks, taskCountLabel } from "@/lib/format";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
@@ -21,6 +21,8 @@ import { ClarifyPanel } from "./Clarify";
 import { DayReview } from "./DayReview";
 
 interface TaskListProps {
+  /** Extra controls in the header (PROTOTYPE: the overdue chip). */
+  headExtra?: ReactNode;
   tasks: Task[];
   settings: ShownSettings;
   source: SliceSource;
@@ -41,7 +43,7 @@ interface TaskListProps {
   canPlan: boolean;
 }
 
-export function TaskList({ tasks, error: loadError = null, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
+export function TaskList({ headExtra = null, tasks, error: loadError = null, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -114,6 +116,7 @@ export function TaskList({ tasks, error: loadError = null, settings, source, ai 
     <section className="card column--tasks">
       <div className="card__head">
         <h2 className="card__title">Today&rsquo;s tasks</h2>
+        {headExtra}
         {source === "mock" ? null : <div className="card__count">{taskCountLabel(rows)}</div>}
         <StaleTag source={source} />
       </div>

@@ -10,7 +10,10 @@ import { config, features, forceMock, isDemoMode } from "./config";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
-import { getAgenda, getAllDayEvents } from "./google/calendar";
+import { mergeAgendas } from "./calendar-merge";
+import { getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, getWorkMail, type ExtraCalendar } from "./composio/data";
+import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents } from "./google/calendar";
+import type { Message } from "./messages";
 import { getReplies, getTodoCount, getWaiting } from "./google/gmail";
 import { storedTriage } from "./llm/background-triage";
 import { GoogleAuthError } from "./google/oauth";
@@ -27,7 +30,7 @@ import {
   MOCK_WEATHER,
 } from "./mock-data";
 import { getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
-import { buildWeek, fetchWeekAgendas } from "./week";
+import { addDays, buildWeek, fetchWeekAgendas } from "./week";
 import { decimalHourInZone, isoDateInZone } from "./time";
 import type {
   AgendaEvent,
@@ -136,6 +139,8 @@ export async function getDashboardData(
       agenda: MOCK_AGENDA,
       replies: MOCK_REPLIES,
       waiting: [],
+      messages: [],
+      comms: false,
       okConflicts: [],
       arc: MOCK_ARC,
       weatherArc: MOCK_ARC,
@@ -176,6 +181,23 @@ export async function getDashboardData(
     ? soft("google", "All-day events", getAllDayEvents(today.iso, location.timezone), [] as AgendaEvent[])
     : Promise.resolve([] as AgendaEvent[]);
 
+  // Work and school, through Composio: Slack, two inboxes, two calendars. Each channel fails
+  // on its own and says so; the rest still show.
+  const composioMessages: Promise<Message[]> = features.composio
+    ? Promise.all([
+        soft("composio", "Slack messages", getSlackMessages(), [] as Message[]),
+        soft("composio", "Work mail", getWorkMail(), [] as Message[]),
+        soft("composio", "School mail", getSchoolMail(), [] as Message[]),
+      ]).then((lists) => lists.flat())
+    : Promise.resolve([]);
+  const lastDay = addDays(today.iso, 6);
+  const extraCalendars: Promise<ExtraCalendar[]> = features.composio
+    ? Promise.all([
+        soft("composio", "Work calendar", getWorkCalendar(today.iso, lastDay, location.timezone), null),
+        soft("composio", "School calendar", getSchoolCalendar(today.iso, lastDay, location.timezone), null),
+      ]).then((cals) => cals.filter((c): c is ExtraCalendar => c !== null))
+    : Promise.resolve([]);
+
   // Sent mail nobody has answered.
   const waiting: Promise<Waiting[]> = features.google ? soft("google", "Waiting on others", getWaiting(), []) : Promise.resolve([]);
 
@@ -214,14 +236,29 @@ export async function getDashboardData(
       : reverseGeocode(location.latitude, location.longitude),
   ]);
 
-  const allDay = agenda.live ? await allDayEvents : [];
+  // Work and school events join the dashboard's own calendar, each meeting once. Only onto a
+  // live agenda: never mixed into sample events.
+  const extras = agenda.live ? await extraCalendars : [];
+  const sourced = (c: ExtraCalendar) => c.events.map((event) => ({ calendarColor: c.color, event }));
+  if (extras.length) {
+    agenda.value = mergeAgendas(agenda.value, ...extras.map((c) => timedEvents(sourced(c), today.iso, location.timezone)));
+  }
+  const allDay = agenda.live
+    ? mergeAgendas(await allDayEvents, ...extras.map((c) => allDayFrom(sourced(c), today.iso)))
+    : [];
+  const laterDays = [1, 2, 3, 4, 5, 6].map((n) => addDays(today.iso, n));
+  const extraWeek = extras.map((c) => weekFromEvents([{ calendarColor: c.color, events: c.events }], laterDays, location.timezone));
+  const laterOwn = await laterAgendas;
+  const laterMerged = laterOwn && extraWeek.length
+    ? laterOwn.map((day, d) => (day ? mergeAgendas(day, ...extraWeek.map((w) => w[d])) : day))
+    : laterOwn;
 
   const week =
     features.google || features.todoist
       ? buildWeek({
           todayIso: today.iso,
           todayAgenda: agenda.live ? [...allDay, ...agenda.value] : null,
-          laterAgendas: await laterAgendas,
+          laterAgendas: laterMerged,
           weekTasks: await weekTasks,
           todayTasks: tasks.live
             ? tasks.value
@@ -290,6 +327,8 @@ export async function getDashboardData(
     replies: replies.value,
     // No sample data stands in for it; a failure is in `issues`.
     waiting: waitingLive,
+    messages: await composioMessages,
+    comms: features.composio,
     okConflicts: await okConflicts,
     arc,
     weatherArc,

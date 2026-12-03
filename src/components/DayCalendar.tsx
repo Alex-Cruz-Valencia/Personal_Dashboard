@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type TouchEvent, type WheelEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent, type WheelEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { upNext } from "@/lib/attention";
@@ -61,6 +61,8 @@ interface Span {
 }
 
 interface DayCalendarProps {
+  /** Extra controls in the header, after the title (PROTOTYPE: conflict chips). */
+  headExtra?: ReactNode;
   agenda: AgendaEvent[];
   /** Today's all-day events, as banners above the hours. */
   allDay?: AgendaEvent[];
@@ -91,7 +93,7 @@ interface DayCalendarProps {
  * Google is connected, drag one to move it, drag its bottom edge to resize it,
  * or drag on an empty stretch to add a new one. Nothing is saved until you let go.
  */
-export function DayCalendar({ agenda: rawAgenda, allDay: allAllDay = [], arc, today, settings, frozen = false, editable = false, source = "live", error = null, reconnect = false, tomorrow = null, sunset, forecast }: DayCalendarProps) {
+export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAllDay = [], arc, today, settings, frozen = false, editable = false, source = "live", error = null, reconnect = false, tomorrow = null, sunset, forecast }: DayCalendarProps) {
   const use24 = use24Hour(settings);
   const { open, isSelected } = useEventDetail();
   const focus = useFocus();
@@ -479,6 +481,7 @@ export function DayCalendar({ agenda: rawAgenda, allDay: allAllDay = [], arc, to
           <span className="vcal__date">{dateLineFor(today.iso)}</span>
           <StaleTag source={source} reconnect={reconnect} />
         </h2>
+        {headExtra}
         {focus.session ? (
           <div className="vcal__status vcal__focus-status" aria-live="polite">
             <span className="vcal__tag">Focus</span>

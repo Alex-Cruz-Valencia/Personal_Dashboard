@@ -288,6 +288,35 @@ Google** link instead of the plain "Sample" marker; it goes to
 
 Sources: [`src/lib/google/`](src/lib/google/).
 
+### Phase 4b — Work and school channels (Composio)
+Slack, a work and a school Gmail, and the work and school calendars, read through
+[Composio](https://composio.dev) connections you've already made. Set
+`COMPOSIO_API_KEY` to your Composio Connect key (`ck_…`, Composio → Settings →
+API Key, the one "for MCP clients") and one connected account per channel (`COMPOSIO_SLACK_ACCOUNT`, `COMPOSIO_WORK_GMAIL`,
+`COMPOSIO_SCHOOL_GMAIL`, `COMPOSIO_WORK_CALENDAR`, `COMPOSIO_SCHOOL_CALENDAR`):
+the account's id (`slack_berith-ringy` style) or alias. Leave any of them out to
+skip that channel. Server-only; never `NEXT_PUBLIC_`.
+
+The dashboard talks to Composio the way an MCP client does (`connect.composio.dev/mcp`,
+one `COMPOSIO_MULTI_EXECUTE_TOOL` call per read), so it uses the same connections
+as Composio's chat connector; no developer project or reconnecting. Answers too
+large for Composio to send inline come back as a preview, which the dashboard
+treats as an error rather than read part of a list: Slack searches ask for 40
+results, and calendar reads leave out event descriptions.
+
+"Needs attention" becomes **Messages**: what's waiting on you in every channel,
+with Reply (opens Slack or Gmail), Make task, Archive / Mark read, and Later.
+Conflicts move into the calendar's header, overdue into the task card's.
+Work and school events join today's calendar and the week strip, each meeting
+once (`lib/calendar-merge.ts`), read-only, opening in Google Calendar.
+`?comms=preview` shows Messages with sample rows before Composio is set up.
+
+The dashboard runs only the Composio tools in
+[`src/lib/composio/allowlist.ts`](src/lib/composio/allowlist.ts): searches and
+reads, Slack's read cursor, and moving a Gmail message in or out of the inbox.
+Nothing that sends, posts, drafts or deletes; `check-no-send` refuses those tool
+names in the code too.
+
 ### Phase 5 — Daily summary (Anthropic API)
 `ANTHROPIC_API_KEY`. Model defaults to `claude-opus-5`; override with
 `ANTHROPIC_MODEL` (e.g. `claude-haiku-4-5` — plenty for a one-liner and much
@@ -323,6 +352,7 @@ Routes: `POST /api/replies/[id]/draft`, `POST /api/replies/[id]/draft/save`,
 | `DELETE /api/events/[id]` | delete one occurrence |
 | `GET /api/replies/meta` | Gmail labels for "Move…" |
 | `POST /api/replies/[id]/trash` · `.../move` | trash, or `{ label }` move out of the inbox |
+| `POST /api/messages/action` | `{ channel, action: "archive" \| "unarchive" \| "read", sourceId }` from Messages |
 | `GET /api/auth/google` | start Google OAuth |
 | `GET /api/auth/google/callback` | OAuth redirect target |
 | `GET /api/auth/google/logout` | clear stored Google tokens (works typed into the address bar, not from a link on another site) |

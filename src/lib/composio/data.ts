@@ -1,0 +1,138 @@
+/**
+ * Reads work and school channels through Composio: Slack, two Gmail inboxes and two calendars.
+ * Each function throws on failure so `dashboard-data.ts` can record it with `soft()`; none of
+ * them falls back quietly. Results are held in RAM briefly (messages 60s, calendars 5 min) so
+ * the page's minute refresh doesn't re-run every search; nothing is written to disk.
+ */
+
+import "server-only";
+import { config } from "@/lib/config";
+import type { EventColor } from "@/lib/event-colors";
+import type { GCalEvent } from "@/lib/google/calendar";
+import type { Message } from "@/lib/messages";
+import { dayBoundsUtc } from "@/lib/time";
+import { runTool } from "./client";
+import { gmailMessages, mailWaiting, slackMatches, slackWaiting } from "./parse";
+
+const MESSAGES_TTL_MS = 60_000;
+/** Results per Slack search; much more and Composio sends only a preview. */
+const SLACK_COUNT = 40;
+const CALENDAR_TTL_MS = 5 * 60_000;
+const PROFILE_TTL_MS = 60 * 60_000;
+
+const cache = new Map<string, { at: number; value: unknown }>();
+
+async function cached<T>(key: string, ttl: number, run: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < ttl) return hit.value as T;
+  const value = await run();
+  cache.set(key, { at: Date.now(), value });
+  return value;
+}
+
+/** After a write (archive, mark read), so the next render reads the change. */
+export function forgetMessages(): void {
+  for (const k of [...cache.keys()]) if (k.startsWith("msgs:")) cache.delete(k);
+}
+
+/** "2026-11-25": Slack's `after:` takes a whole day and is exclusive. */
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+/* ---------- Slack ---------- */
+
+function slackSearch(account: string, query: string) {
+  return runTool<unknown>("SLACK_SEARCH_MESSAGES", account, { query, sort: "timestamp", sort_dir: "desc", count: SLACK_COUNT }).then(slackMatches);
+}
+
+export async function getSlackMessages(): Promise<Message[]> {
+  const account = config.composio.slack;
+  if (!account) return [];
+  return cached("msgs:slack", MESSAGES_TTL_MS, async () => {
+    const since = daysAgo(8);
+    // My own recent messages: when I last spoke in each conversation, and my user id.
+    const [incoming, outgoing] = await Promise.all([
+      slackSearch(account, `to:me after:${since}`),
+      slackSearch(account, `from:me after:${daysAgo(30)}`),
+    ]);
+    const selfId = outgoing.find((m) => m.user)?.user;
+    const mentions = selfId ? await slackSearch(account, `<@${selfId}> after:${since}`) : [];
+    return slackWaiting({ incoming, mentions, outgoing, selfId, now: new Date() });
+  });
+}
+
+/* ---------- Gmail ---------- */
+
+const INBOX_QUERY = "in:inbox -from:me -category:promotions -category:social newer_than:10d";
+
+function profileEmail(account: string): Promise<string | undefined> {
+  return cached(`profile:${account}`, PROFILE_TTL_MS, () =>
+    runTool<{ emailAddress?: string; response_data?: { emailAddress?: string } }>("GMAIL_GET_PROFILE", account, {}).then(
+      (d) => d.emailAddress ?? d.response_data?.emailAddress,
+    ),
+  );
+}
+
+async function mailbox(channel: "work" | "school", account: string | undefined): Promise<Message[]> {
+  if (!account) return [];
+  return cached(`msgs:${channel}`, MESSAGES_TTL_MS, async () => {
+    const [data, email] = await Promise.all([
+      runTool<unknown>("GMAIL_FETCH_EMAILS", account, { query: INBOX_QUERY, max_results: 25, verbose: false, include_payload: false }),
+      // The address only makes links open in the right account; without it they use /u/0.
+      profileEmail(account).catch(() => undefined),
+    ]);
+    return mailWaiting(gmailMessages(data), channel, email, new Date());
+  });
+}
+
+export const getWorkMail = () => mailbox("work", config.composio.workMail);
+export const getSchoolMail = () => mailbox("school", config.composio.schoolMail);
+
+/** Which Composio account a channel's actions go through. */
+export function accountFor(channel: "slack" | "work" | "school"): string | undefined {
+  return channel === "slack" ? config.composio.slack : channel === "work" ? config.composio.workMail : config.composio.schoolMail;
+}
+
+/* ---------- Calendars ---------- */
+
+export interface ExtraCalendar {
+  /** Same color as the channel in Messages, so a work meeting reads as work. */
+  color: EventColor;
+  events: GCalEvent[];
+}
+
+const EVENT_FIELDS =
+  "items(id,iCalUID,summary,location,hangoutLink,htmlLink,status,start,end,eventType,transparency,colorId," +
+  "attendees(self,responseStatus),conferenceData(entryPoints(entryPointType,uri)))";
+
+/** Every event of one calendar from the start of `fromIso` to the end of `toIso`. */
+async function calendarEvents(account: string, fromIso: string, toIso: string, timezone: string): Promise<GCalEvent[]> {
+  const { timeMin } = dayBoundsUtc(fromIso, timezone);
+  const { timeMax } = dayBoundsUtc(toIso, timezone);
+  return cached(`cal:${account}:${fromIso}:${toIso}:${timezone}`, CALENDAR_TTL_MS, async () => {
+    const data = await runTool<{ items?: GCalEvent[]; response_data?: { items?: GCalEvent[] } }>("GOOGLECALENDAR_EVENTS_LIST", account, {
+      calendarId: "primary",
+      timeMin,
+      timeMax,
+      singleEvents: true,
+      orderBy: "startTime",
+      maxResults: 250,
+      timeZone: timezone,
+      // Only what the agenda reads: a busy week's full events are too big for Composio to send.
+      // Guests are left out; a read-only event shows its count, so just "self" and the answer.
+      fields: EVENT_FIELDS,
+    });
+    const items = data.items ?? data.response_data?.items;
+    if (!Array.isArray(items)) throw new Error("Composio GOOGLECALENDAR_EVENTS_LIST failed: no event list");
+    return items;
+  });
+}
+
+export async function getWorkCalendar(fromIso: string, toIso: string, timezone: string): Promise<ExtraCalendar | null> {
+  const account = config.composio.workCalendar;
+  return account ? { color: "sage", events: await calendarEvents(account, fromIso, toIso, timezone) } : null;
+}
+
+export async function getSchoolCalendar(fromIso: string, toIso: string, timezone: string): Promise<ExtraCalendar | null> {
+  const account = config.composio.schoolCalendar;
+  return account ? { color: "tangerine", events: await calendarEvents(account, fromIso, toIso, timezone) } : null;
+}

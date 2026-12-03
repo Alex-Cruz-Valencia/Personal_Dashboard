@@ -4,7 +4,7 @@
  * Pure (no server imports), so the page and tests can share it.
  */
 
-export type IssueService = "todoist" | "google" | "weather" | "ai" | "store";
+export type IssueService = "todoist" | "google" | "composio" | "weather" | "ai" | "store";
 
 export type IssueKind =
   /** The credentials were refused: only the owner can fix it. */
@@ -30,6 +30,7 @@ export interface SourceIssue {
 const SERVICE_NAME: Record<IssueService, string> = {
   todoist: "Todoist",
   google: "Google",
+  composio: "Composio",
   weather: "The weather service",
   ai: "The AI service",
   store: "The dashboard's storage",
@@ -53,6 +54,11 @@ function authFix(service: IssueService): SourceIssue["fix"] {
       return { text: "Reconnect Google.", href: "/api/auth/google" };
     case "ai":
       return { text: "Check LLM_API_KEY." };
+    case "composio":
+      return {
+        text: "Check COMPOSIO_API_KEY, your Composio Connect key (Composio → Settings → API Key), locally and in Vercel, and that the account is still connected in Composio.",
+        href: "https://platform.composio.dev",
+      };
     default:
       return undefined;
   }
@@ -72,7 +78,7 @@ export function classifyError(service: IssueService, what: string, err: unknown)
   }
   const status = statusOf(message);
   if (status === 401 || status === 403) {
-    const credential = service === "todoist" ? "the API token" : service === "ai" ? "the API key" : "the credentials";
+    const credential = service === "todoist" ? "the API token" : service === "ai" || service === "composio" ? "the API key" : "the credentials";
     return { service, kind: "auth", what, reason: `${name} rejected ${credential} (${status})`, fix: authFix(service) };
   }
   if (status === 429) {

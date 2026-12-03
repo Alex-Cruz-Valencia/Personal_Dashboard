@@ -1,0 +1,164 @@
+/**
+ * One list of messages waiting on me, from every channel: Slack and three Gmail inboxes.
+ * Pure, so the page and tests share it.
+ *
+ * The personal inbox comes from the dashboard's own Gmail connection; Slack, work and school
+ * from Composio (`lib/composio/`). `previewMessages()` stands in for those with `?comms=preview`
+ * when Composio isn't configured.
+ */
+
+import type { Reply, Urgency } from "./types";
+
+export type Channel = "slack" | "work" | "school" | "personal";
+
+export const CHANNELS: { id: Channel; label: string; short: string }[] = [
+  { id: "slack", label: "Slack", short: "Slack" },
+  { id: "work", label: "Work mail", short: "Work" },
+  { id: "school", label: "School mail", short: "School" },
+  { id: "personal", label: "Personal mail", short: "Personal" },
+];
+
+export const channelLabel = (c: Channel) => CHANNELS.find((x) => x.id === c)?.label ?? c;
+
+/** What the row offers, besides the channel's own reply. */
+export type MessageAction = "reply" | "task" | "later" | "archive" | "read";
+
+export interface Message {
+  /** Unique across channels: `<channel>:<source id>`. */
+  key: string;
+  channel: Channel;
+  /** The source's own id (Gmail message id, Slack ts), for the real actions. */
+  sourceId: string;
+  from: string;
+  /** Where it was said: an email subject, "DM", "@you in #design". */
+  where: string;
+  /** The message itself, a line or two. */
+  text: string;
+  age: string;
+  urgency: Urgency;
+  /** One suggested next step, written ahead of time. */
+  suggestion?: { action: MessageAction; reason: string };
+  /** Real messages only: opens it in its own app. */
+  url?: string;
+  /** Sample data standing in for a channel that isn't connected yet. */
+  preview?: boolean;
+}
+
+/** Email rows carry Reply, Make task, Archive, Later; Slack rows Reply in Slack, Make task, Mark read, Later. */
+export function actionsFor(channel: Channel): MessageAction[] {
+  return channel === "slack" ? ["reply", "task", "read", "later"] : ["reply", "task", "archive", "later"];
+}
+
+export function actionLabel(channel: Channel, action: MessageAction): string {
+  switch (action) {
+    case "reply":
+      return channel === "slack" ? "Reply in Slack" : "Reply in Gmail";
+    case "task":
+      return "Make task";
+    case "later":
+      return "Later";
+    case "archive":
+      return "Archive";
+    case "read":
+      return "Mark read";
+  }
+}
+
+/** The dashboard's existing replies are the personal inbox. */
+export function fromReplies(replies: Reply[]): Message[] {
+  return replies.flatMap((r) =>
+    r.id
+      ? [{
+          key: `personal:${r.id}`,
+          channel: "personal" as const,
+          sourceId: r.id,
+          from: r.from,
+          where: r.subject,
+          text: r.note,
+          age: r.age,
+          urgency: r.urgency,
+        }]
+      : [],
+  );
+}
+
+export interface ChannelCount {
+  channel: Channel;
+  count: number;
+}
+
+/** Per-channel counts in a fixed order; empty channels are left out. */
+export function channelCounts(messages: Message[]): ChannelCount[] {
+  return CHANNELS.map((c) => ({ channel: c.id, count: messages.filter((m) => m.channel === c.id).length })).filter(
+    (c) => c.count > 0,
+  );
+}
+
+
+/** "25m" → 25, "3h" → 180, "2d" → 2880. Unknown sorts last. */
+export function ageMinutes(age: string): number {
+  const m = /^(\d+(?:\.\d+)?)\s*([mhdw])/i.exec(age.trim());
+  if (!m) return Number.POSITIVE_INFINITY;
+  const n = Number(m[1]);
+  return n * { m: 1, h: 60, d: 1440, w: 10080 }[m[2].toLowerCase() as "m" | "h" | "d" | "w"];
+}
+
+/** Most urgent first, then newest. */
+export function sortMessages(messages: Message[]): Message[] {
+  return [...messages].sort(
+    (a, b) => a.urgency - b.urgency || ageMinutes(a.age) - ageMinutes(b.age),
+  );
+}
+
+/** Sample Slack, work and school messages for the prototype. Names are made up. */
+export function previewMessages(): Message[] {
+  const m = (channel: Channel, id: string, rest: Omit<Message, "key" | "channel" | "sourceId" | "preview">): Message => ({
+    key: `${channel}:${id}`,
+    channel,
+    sourceId: id,
+    preview: true,
+    ...rest,
+  });
+  return [
+    m("slack", "s1", {
+      from: "Jordan P.",
+      where: "DM",
+      text: "Can you review the onboarding flow before standup tomorrow?",
+      age: "25m",
+      urgency: 1,
+      suggestion: { action: "reply", reason: "asks for a review by tomorrow" },
+    }),
+    m("slack", "s2", {
+      from: "Riley K.",
+      where: "@you in #design",
+      text: "Which version of the nav did we land on?",
+      age: "5h",
+      urgency: 2,
+      suggestion: { action: "reply", reason: "a quick answer" },
+    }),
+    m("work", "w1", {
+      from: "Sam Lee",
+      where: "Client walkthrough",
+      text: "Does Thursday 2pm still work for the client walkthrough?",
+      age: "3h",
+      urgency: 1,
+      suggestion: { action: "reply", reason: "yes or no on a time" },
+    }),
+    m("work", "w2", {
+      from: "Studio newsletter",
+      where: "Weekly digest",
+      text: "This week in the studio: three new projects and a recap.",
+      age: "2d",
+      urgency: 3,
+      suggestion: { action: "archive", reason: "no reply needed" },
+    }),
+    m("school", "c1", {
+      from: "Course staff",
+      where: "Problem set 6",
+      text: "Reminder that the regrade window closes Friday at 5pm.",
+      age: "1d",
+      urgency: 2,
+      suggestion: { action: "task", reason: "due Friday 5pm" },
+    }),
+  ];
+}

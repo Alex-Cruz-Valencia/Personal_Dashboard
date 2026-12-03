@@ -10,6 +10,9 @@ const FORBIDDEN = [
   [/auth\/gmail\.(send|compose)\b/i, "a Gmail scope that grants sending"],
   [/["'`]https:\/\/mail\.google\.com\/["'`]/, "the full-mailbox Gmail scope"],
   [/\.send\(\s*\{[^}]*\b(raw|userId)\b/, "a Gmail client send call"],
+  // Composio can send on the user's behalf; the dashboard only reads and files (lib/composio/allowlist.ts).
+  [/\b(GMAIL|OUTLOOK)_(SEND|REPLY|FORWARD|CREATE_EMAIL_DRAFT)\w*/, "a Composio email send tool"],
+  [/\bSLACK_(SEND|POST|SCHEDULE|CHAT_POST|REPLY|UPDATE_A_MESSAGE)\w*/, "a Composio Slack posting tool"],
 ];
 
 function* files(dir) {

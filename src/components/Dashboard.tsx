@@ -4,6 +4,8 @@ import type { DashboardData } from "@/lib/types";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
 import { MOCK_TODAY } from "@/lib/mock-data";
 import { AttentionStrip } from "./AttentionStrip";
+import { CalendarAlerts, MessagesStrip, OverdueChip } from "./MessagesStrip";
+import { fromReplies, previewMessages } from "@/lib/messages";
 import { SkyTint } from "./SkyTint";
 import { ClockCard } from "./ClockCard";
 import { DayCalendar } from "./DayCalendar";
@@ -29,13 +31,17 @@ interface DashboardProps {
   settings: DashboardSettings;
   /** Coming back from a Google sign-in that didn't work. */
   connectFailed?: boolean;
+  /** `?comms=preview`: Messages with sample Slack, work and school rows, before Composio is set up. */
+  commsPreview?: boolean;
 }
 
 /**
  * The full morning view. Layout and class names mirror the Claude Design
  * source exactly — see `globals.css` for the ported stylesheet.
  */
-export function Dashboard({ data, settings: chosen, connectFailed = false }: DashboardProps) {
+export function Dashboard({ data, settings: chosen, connectFailed = false, commsPreview = false }: DashboardProps) {
+  // Messages replaces "Needs attention" once Composio is set up; `?comms=preview` shows it with sample rows.
+  const comms = data.comms || commsPreview;
   // "timed" resolves to light or dark by the sun for this render; AutoRefresh's
   // minute re-render flips it at sunrise / sunset. The panel still sees the choice.
   // Picking Night under ⚙ Sky time always shows the dark page, since that's what the night sky is made for.
@@ -123,6 +129,21 @@ export function Dashboard({ data, settings: chosen, connectFailed = false }: Das
           ) : null}
 
           {/* Sample rows never count as things that need you; the notice above says what's missing. */}
+          {comms ? (
+            <MessagesStrip
+              messages={[
+                ...data.messages,
+                ...(data.sources.email === "live" ? fromReplies(data.replies) : []),
+                ...(data.comms ? [] : previewMessages()),
+              ]}
+              canTask={data.canAddTasks}
+              todayIso={data.today.iso}
+              waiting={data.waiting}
+              nudges={data.nudges}
+              aiDraft={data.ai}
+              theme={settings.theme}
+            />
+          ) : (
           <AttentionStrip
             agenda={data.sources.calendar === "mock" ? [] : data.agenda}
             tasks={data.sources.tasks === "mock" ? [] : data.tasks}
@@ -139,10 +160,12 @@ export function Dashboard({ data, settings: chosen, connectFailed = false }: Das
             todayIso={data.today.iso}
             use24={use24}
           />
+          )}
 
           <div className="twocol">
             {/* A failed source shows why, never sample rows that look like yours. */}
             <DayCalendar
+              headExtra={comms && data.sources.calendar === "live" ? <CalendarAlerts agenda={data.agenda} okShared={data.okConflicts} nowHour={data.today.nowHour} todayIso={data.today.iso} theme={settings.theme} use24={use24} /> : null}
               agenda={data.sources.calendar === "mock" ? [] : data.agenda}
               error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
               allDay={data.allDay}
@@ -157,7 +180,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false }: Das
               sunset={data.weather.sunset}
               forecast={data.weather.tomorrow}
             />
-            <TaskList tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai} clarifyCount={data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live"} />
+            <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai} clarifyCount={data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live"} />
           </div>
 
           {data.week ? <WeekStrip days={data.week} use24={use24} gcal={settings.calLook === "google"} /> : null}
