@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { gmailUrl, looksBulk, mailWaiting, relativeAge, slackMatches, slackName, slackText, slackWaiting, type SlackMatch } from "./parse";
+
+const now = new Date("2026-12-03T20:00:00Z");
+const ts = (iso: string) => String(new Date(iso).getTime() / 1000);
+const dm = (id: string): SlackMatch["channel"] => ({ id, is_im: true });
+const msg = (over: Partial<SlackMatch> & { ts: string; channel: SlackMatch["channel"] }): SlackMatch => ({
+  text: "hi",
+  user: "U_THEM",
+  username: "jordan.p",
+  ...over,
+});
+
+describe("slackMatches", () => {
+  it("reads matches from data or data_preview", () => {
+    const m = msg({ ts: "1.0", channel: dm("D1") });
+    expect(slackMatches({ ok: true, messages: { matches: [m] } })).toHaveLength(1);
+    expect(slackMatches({ data_preview: { messages: { matches: [m] } } })).toHaveLength(1);
+  });
+  it("throws on Slack's ok:false (e.g. missing_scope), never an empty list", () => {
+    expect(() => slackMatches({ ok: false, error: "missing_scope" })).toThrow(/missing_scope/);
+  });
+});
+
+describe("slackText", () => {
+  it("turns markup into plain text", () => {
+    expect(slackText("hey <@U_ME> see <https://x.co/a|the doc> in <#C1|design> &amp; <!here>", "U_ME")).toBe(
+      "hey @you see the doc in #design & @here",
+    );
+  });
+  it("names people", () => expect(slackName("aoun.ali")).toBe("Aoun Ali"));
+});
+
+describe("slackWaiting", () => {
+  it("keeps a DM newer than my last reply, one row per conversation", () => {
+    const out = slackWaiting({
+      incoming: [
+        msg({ ts: ts("2026-12-03T19:00:00Z"), channel: dm("D1"), text: "can you look?" }),
+        msg({ ts: ts("2026-12-03T18:00:00Z"), channel: dm("D1") }),
+        msg({ ts: ts("2026-12-03T10:00:00Z"), channel: dm("D2") }),
+      ],
+      mentions: [],
+      outgoing: [msg({ ts: ts("2026-12-03T12:00:00Z"), channel: dm("D2"), user: "U_ME" })],
+      selfId: "U_ME",
+      now,
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ channel: "slack", where: "DM · 2 new", text: "can you look?", age: "1h", urgency: 1, sourceId: `D1:${ts("2026-12-03T19:00:00Z")}` });
+  });
+
+  it("labels channel mentions and drops my own messages", () => {
+    const out = slackWaiting({
+      incoming: [],
+      mentions: [
+        msg({ ts: ts("2026-12-03T17:00:00Z"), channel: { id: "C9", name: "design" }, text: "<@U_ME> which nav?" }),
+        msg({ ts: ts("2026-12-03T17:30:00Z"), channel: { id: "C8", name: "eng" }, user: "U_ME" }),
+      ],
+      outgoing: [],
+      selfId: "U_ME",
+      now,
+    });
+    expect(out.map((m) => m.where)).toEqual(["@you in #design"]);
+    expect(out[0].text).toBe("@you which nav?");
+  });
+});
+
+describe("mail", () => {
+  it("drops bulk categories and automated senders unless important", () => {
+    expect(looksBulk({ messageId: "a", labelIds: ["CATEGORY_UPDATES"] })).toBe(true);
+    expect(looksBulk({ messageId: "a", sender: "DALI <notifications@dali.edu>", labelIds: ["INBOX"] })).toBe(true);
+    expect(looksBulk({ messageId: "a", sender: "DALI <notifications@dali.edu>", labelIds: ["INBOX", "IMPORTANT"] })).toBe(false);
+    expect(looksBulk({ messageId: "a", sender: "Sam <sam@x.com>", labelIds: ["INBOX", "CATEGORY_PERSONAL"] })).toBe(false);
+  });
+
+  it("maps a message to a row that opens in the right account", () => {
+    const [row] = mailWaiting(
+      [{ messageId: "1a2b", sender: '"Sam Lee" <sam@x.com>', subject: "Walkthrough &amp; notes", labelIds: ["INBOX", "UNREAD"], messageTimestamp: "2026-12-03T17:00:00Z", preview: { body: "Does Thursday work?" } }],
+      "work",
+      "me@work.edu",
+      now,
+    );
+    expect(row).toMatchObject({ key: "work:1a2b", from: "Sam Lee", where: "Walkthrough & notes", text: "Does Thursday work?", age: "3h" });
+    expect(row.url).toBe(gmailUrl("1a2b", "me@work.edu"));
+    expect(row.url).toContain("me%40work.edu");
+  });
+
+  it("ages read like the inbox", () => {
+    expect(relativeAge(new Date("2026-12-01T20:00:00Z"), now)).toBe("2d");
+    expect(relativeAge(new Date("2026-12-03T19:58:00Z"), now)).toBe("2m");
+  });
+});

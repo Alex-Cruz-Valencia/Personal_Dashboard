@@ -1,3 +1,4 @@
+import type { Message } from "./messages";
 import type { SourceIssue } from "./source-issues";
 import type { EventColor } from "./event-colors";
 /**
@@ -148,7 +149,10 @@ export interface Section {
 }
 
 export interface AgendaEvent {
+  /** Set only for events the dashboard can open and edit (its own Google connection). */
   id?: string;
+  /** The invitation's iCalUID: the same on every calendar it's on, so copies can be dropped. */
+  uid?: string;
   name: string;
   /** Location / video link / attendee summary, e.g. "Zoom · 6 people". */
   where: string;
@@ -323,6 +327,10 @@ export interface DashboardData {
   replies: Reply[];
   /** Sent emails still waiting on an answer; empty when Gmail isn't connected or can't be read. */
   waiting: Waiting[];
+  /** Slack, work and school mail waiting on me (Composio); the personal inbox is `replies`. */
+  messages: Message[];
+  /** Composio is configured: Messages shows the real channels, not sample rows. */
+  comms: boolean;
   /** Today's conflicts marked "It's fine" on any device (`okKey`s); empty without a store. */
   okConflicts: string[];
   arc: ArcWindow;

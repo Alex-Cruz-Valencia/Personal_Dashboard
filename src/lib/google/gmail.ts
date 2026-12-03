@@ -259,6 +259,17 @@ export async function untrashMessage(id: string): Promise<void> {
   if (!res.ok) throw new Error(`Gmail untrash responded ${res.status}`);
 }
 
+/** Archive: out of the inbox, nothing else changes. `undo` puts it back. */
+export async function archiveMessage(id: string, undo = false): Promise<void> {
+  const change = undo ? { addLabelIds: ["INBOX"] } : { removeLabelIds: ["INBOX"] };
+  const res = await googleFetch(`${BASE}/messages/${id}/modify`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(change),
+  });
+  if (!res.ok) throw new Error(`Gmail modify responded ${res.status}`);
+}
+
 /** Undo of `moveMessageToLabel`: back in the inbox, off the label. */
 export async function unmoveMessage(id: string, labelName: string): Promise<void> {
   const labelId = await findOrCreateLabelId(labelName);

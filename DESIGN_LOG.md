@@ -18,6 +18,22 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-03 — "Needs attention" becomes Messages, across every channel
+
+**Problem.** My communication is spread over Slack (DALI), a work Gmail, a school Gmail and my personal Gmail, and the dashboard only saw the last one. "Needs attention" mixed that inbox with calendar conflicts and overdue tasks, so it read as a grab bag. Work and school calendars weren't on the page at all.
+
+**Decision.** Composio (where those accounts are already connected) feeds them in. The strip under the header is now only communication: **Messages**, one chip per channel with a count, plus Waiting on. A chip or "Show all" opens it in place into a full card of every message, most urgent first; open, the chips become a quiet tab row instead of repeating counts. Each row names its channel (the service's logo, a colored bar in the channel's calendar color), who, where (subject, DM, "@you in #design"), the message and its actions: **Reply** opens it in Slack or Gmail and wears that service's look (logo on a white tile, grape for Slack, the accent for Gmail); **Make task**, **Archive** (email, undoable) or **Mark read** (Slack), and **Later**. Conflicts and tight turnarounds moved into the calendar's header, overdue into the task card's. Work and school events join the calendar and week strip, each meeting once: the same invitation (iCalUID and start) or the same name and time is one event, and my own editable copy wins.
+
+**Why.** "What needs me" is mostly people waiting on an answer, so it gets the prime spot and a shape built for answering; conflicts are a calendar fact and read better next to the calendar. One list across channels beats four inboxes because urgency, not source, decides what I do next.
+
+**Guardrails.** Composio's key could send email or post to Slack, so the dashboard runs only an allowlist (`composio/allowlist.ts`): searches and reads, Slack's read cursor, and Gmail's INBOX/UNREAD labels on the connected account. Nothing sends, posts, drafts or deletes; `check-no-send` refuses those tool names in code. Slack's "waiting" is computed, not stored: the newest DM or mention in a conversation that's newer than my own last message there. Mail and messages are cached in RAM for a minute and never written anywhere.
+
+**How it connects.** The accounts were connected through Composio's chat connector, which lives in Composio's consumer project; a developer project key can't see them. Rather than reconnect five accounts in a new project, the dashboard calls the same MCP endpoint the connector uses, with the Connect key. Composio sends only a preview when an answer is large, so reads are kept small (40 Slack results, events without descriptions) and a preview counts as a failure, never a partial list.
+
+**Alternatives.** A separate Messages page (another place to check). One card per channel (four lists to scan). Keeping conflicts in the strip (dilutes it). Slack's unread state instead of "newer than my reply" (unread counts include every channel I lurk in).
+
+**Tradeoffs.** Work and school events are read-only here and open in Google Calendar: editing them would need write access through Composio. Slack has no "mark unread" in the allowed tools, so undo on Mark read only brings the row back; Slack stays read. Thread replies aren't tracked. The brand logos are the one exception to "no blue in light", like the Todoist P3 ring. Later and Mark read are remembered per browser.
+
 ## 2026-11-28 — Nothing fails quietly
 
 **Problem.** The Todoist token stopped working and the task card kept showing a list frozen 19 days earlier, completed tasks included. Next's data cache served the last good copy when a refresh failed (fixed in #96), but the bigger issue was the pattern: a configured source that failed fell back to sample data with a vague "Some live data isn't loading", and seven secondary reads (week strip, all-day banners, Waiting on, Clarify counts, shared "It's fine", Todoist project names) failed with no sign at all. In production nothing was even logged.

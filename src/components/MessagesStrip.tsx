@@ -1,0 +1,480 @@
+"use client";
+
+/**
+ * "Needs attention" is only about communication: Slack, work and school mail (Composio) and the
+ * personal inbox. Shown when Composio is configured; `?comms=preview` shows it with sample rows.
+ *
+ * - `MessagesStrip`: the line under the header, one chip per channel plus Waiting on. A chip or
+ *   "Show all" opens it in place into a full card of every message; the chips then filter it.
+ * - `CalendarAlerts`: conflicts and tight turnarounds, moved into the calendar's own header.
+ * - `OverdueChip`: overdue tasks, moved into the task card's header (opens the day review).
+ *
+ * Row actions: Archive (Gmail, undoable), Mark read (Slack's read cursor), Later (hidden 24h in
+ * this browser), Make task (Todoist, after a click). Reply opens the message in its own app; the
+ * dashboard never sends. Sample rows only hide in this tab.
+ */
+
+import { useEffect, useState } from "react";
+import { NewTaskForm } from "./NewTaskForm";
+import { attentionChips, buildAttention, type AttentionChip, type AttentionItem } from "@/lib/attention";
+import { useDismissedConflicts } from "@/lib/conflict-state";
+import {
+  actionLabel,
+  actionsFor,
+  channelCounts,
+  channelLabel,
+  CHANNELS,
+  sortMessages,
+  type Channel,
+  type Message,
+  type MessageAction,
+} from "@/lib/messages";
+import { gmailLink } from "@/lib/reply-actions";
+import { hideReply, showReply, snoozeReply, unsnoozeReply, useHiddenReplyIds } from "@/lib/reply-state";
+import { setReviewOpen } from "@/lib/review-state";
+import type { Theme } from "@/lib/settings";
+import { offerUndo, write } from "@/lib/undo";
+import type { AgendaEvent, Nudge, Task, Waiting } from "@/lib/types";
+import { ChipItems, ConflictCard, WaitingList } from "./AttentionStrip";
+
+const DONE_WORD: Record<MessageAction, string> = {
+  reply: "Replied",
+  task: "Task added",
+  later: "Hidden until tomorrow",
+  archive: "Archived",
+  read: "Marked read",
+};
+
+const OPEN_KEY = "dashboard_messages_open";
+/** Marked read or made into a task: off the list until something newer arrives there. */
+const DONE_HOURS = 24 * 30;
+
+/** The hide/snooze id: the personal inbox shares the reply queue's ids, others use their key. */
+const hideId = (m: Message) => (m.channel === "personal" ? m.sourceId : m.key);
+
+async function postAction(m: Message, action: "archive" | "unarchive" | "read"): Promise<string | null> {
+  try {
+    const res = await fetch("/api/messages/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ channel: m.channel, action, sourceId: m.sourceId }),
+    });
+    if (res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    return body.error || `That didn't go through (${res.status}).`;
+  } catch {
+    return "Couldn't reach the dashboard. Check the connection and try again.";
+  }
+}
+
+/** Whether the card was left open, per browser. Storage can be blocked; then it starts closed. */
+function readOpen(): boolean {
+  try {
+    return window.localStorage.getItem(OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveOpen(open: boolean) {
+  try {
+    window.localStorage.setItem(OPEN_KEY, open ? "1" : "0");
+  } catch {
+    /* A blocked store only means it starts closed next time. */
+  }
+}
+
+export function MessagesStrip({
+  messages,
+  waiting,
+  nudges,
+  aiDraft,
+  theme,
+  canTask,
+  todayIso,
+}: {
+  messages: Message[];
+  /** Todoist is connected: "Make task" is offered. */
+  canTask: boolean;
+  todayIso: string;
+  waiting: Waiting[];
+  nudges: Record<string, Nudge>;
+  aiDraft: boolean;
+  theme: Theme;
+}) {
+  const snoozed = useHiddenReplyIds();
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
+  const [expanded, setExpanded] = useState(false);
+  const [filter, setFilter] = useState<Channel | "all">("all");
+  const [waitingAt, setWaitingAt] = useState<HTMLElement | null>(null);
+  const [tasking, setTasking] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const setError = (key: string, msg: string | null) =>
+    setErrors((e) => {
+      const next = { ...e };
+      if (msg) next[key] = msg;
+      else delete next[key];
+      return next;
+    });
+  // Restore after hydration, so the server and first client render agree.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (readOpen()) setExpanded(true);
+  }, []);
+
+  const live = sortMessages(
+    messages.filter((m) => !cleared.has(m.key) && !snoozed.has(hideId(m))),
+  );
+  const stillWaiting = waiting.filter((w) => !snoozed.has(w.id));
+  const counts = channelCounts(live);
+  // A filter whose channel just emptied falls back to everything.
+  const shownFilter = filter === "all" || counts.some((c) => c.channel === filter) ? filter : "all";
+
+  const toggle = (next: boolean) => {
+    setExpanded(next);
+    saveOpen(next);
+  };
+  /** A chip filters the open card, or opens it on that channel; the active chip closes it again. */
+  const pick = (f: Channel | "all") => {
+    if (expanded && shownFilter === f) return toggle(false);
+    setFilter(f);
+    if (!expanded) toggle(true);
+  };
+
+  /** Sample rows only hide in this tab: nothing real to change. */
+  const clearPreview = (m: Message, action: MessageAction) => {
+    setCleared((s) => new Set(s).add(m.key));
+    offerUndo(`${DONE_WORD[action]} (sample, nothing changed): ${m.from}`, async () =>
+      setCleared((s) => {
+        const next = new Set(s);
+        next.delete(m.key);
+        return next;
+      }),
+    );
+  };
+
+  const act = async (m: Message, action: MessageAction) => {
+    if (m.preview) return clearPreview(m, action);
+    const id = hideId(m);
+    setError(m.key, null);
+    if (action === "task") return setTasking((k) => (k === m.key ? null : m.key));
+    if (action === "later") {
+      snoozeReply(id);
+      offerUndo(`Hidden until tomorrow: ${m.from}`, async () => unsnoozeReply(id));
+      return;
+    }
+    if (action !== "archive" && action !== "read") return;
+    hideReply(id); // at once; the write follows
+    const failed = await postAction(m, action);
+    if (failed) {
+      showReply(id);
+      setError(m.key, failed);
+      return;
+    }
+    if (action === "archive") {
+      offerUndo(`Archived: ${m.from}`, async () => {
+        await write("/api/messages/action", "POST", { channel: m.channel, action: "unarchive", sourceId: m.sourceId });
+        showReply(id);
+      });
+    } else {
+      // Slack has no "mark unread" through Composio's allowed tools, so undo only brings the row back.
+      snoozeReply(id, DONE_HOURS);
+      offerUndo(`Marked read in Slack: ${m.from}`, async () => {
+        unsnoozeReply(id);
+        showReply(id);
+      });
+    }
+  };
+
+  if (!live.length && !stillWaiting.length) {
+    return (
+      <section className="attn attn--clear msgs" aria-label="Messages">
+        <span className="attn__clear">No messages waiting on you. Slack and all three inboxes are clear.</span>
+      </section>
+    );
+  }
+
+  const open = expanded && live.length > 0;
+  return (
+    <section className={`attn msgs${open ? " msgs--open" : ""}`} aria-label="Messages">
+      {open ? (
+        // Open: the counts would repeat the list below, so the chips become a quiet tab row.
+        <div className="msgs__bar msgs__bar--open">
+          <h2 className="attn__title">Messages</h2>
+          <div className="msgs__tabs" role="group" aria-label="Show channel">
+            {[{ channel: "all" as const, count: live.length }, ...counts].map((c) => (
+              <button
+                key={c.channel}
+                type="button"
+                aria-pressed={shownFilter === c.channel}
+                className={`msgs__tab${shownFilter === c.channel ? " msgs__tab--on" : ""}`}
+                onClick={() => pick(c.channel)}
+              >
+                {c.channel === "all" ? "All" : CHANNELS.find((x) => x.id === c.channel)?.short}
+                <span className="msgs__tab-n">{c.count}</span>
+              </button>
+            ))}
+          </div>
+        {stillWaiting.length ? (
+          <button
+            type="button"
+            className="msgs__waiting"
+            aria-haspopup="dialog"
+            onClick={(e) => setWaitingAt(e.currentTarget)}
+          >
+            <span>
+              Waiting on {stillWaiting.length}
+            </span>
+          </button>
+        ) : null}
+          <button type="button" className="msgs__all" aria-expanded aria-controls="msgs-list" onClick={() => toggle(false)}>
+            Collapse
+          </button>
+        </div>
+      ) : (
+        <div className="msgs__bar">
+          <h2 className="attn__title">Messages</h2>
+          <ul className="attn__list">
+            {counts.map((c) => (
+              <li key={c.channel}>
+                <button
+                  type="button"
+                  className={`attn__chip msgs__chip msgs__chip--${c.channel}`}
+                  aria-expanded={false}
+                  aria-controls="msgs-list"
+                  onClick={() => pick(c.channel)}
+                >
+                  <span>
+                    <span className="attn__count">{c.count}</span> {CHANNELS.find((x) => x.id === c.channel)?.short}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {stillWaiting.length ? (
+              <li>
+                <button
+                  type="button"
+                  className="attn__chip attn__chip--waiting"
+                  aria-haspopup="dialog"
+                  onClick={(e) => setWaitingAt(e.currentTarget)}
+                >
+                  <span>
+                    Waiting on <span className="attn__count">{stillWaiting.length}</span>
+                  </span>
+                </button>
+              </li>
+            ) : null}
+          </ul>
+          {live.length ? (
+            <button type="button" className="msgs__all" aria-expanded={false} aria-controls="msgs-list" onClick={() => toggle(true)}>
+              Show all {live.length}
+            </button>
+          ) : null}
+        </div>
+      )}
+      {open ? (
+        <MessageList
+          messages={live.filter((m) => shownFilter === "all" || m.channel === shownFilter)}
+          ai={aiDraft}
+          onAction={act}
+          canTask={canTask}
+          tasking={tasking}
+          errors={errors}
+          todayIso={todayIso}
+          onTaskDone={(m) => {
+            setTasking(null);
+            snoozeReply(hideId(m), DONE_HOURS);
+            offerUndo(`Task added; ${m.from} is off the list`, async () => unsnoozeReply(hideId(m)));
+          }}
+        />
+      ) : null}
+      {waitingAt && stillWaiting.length ? (
+        <WaitingList waiting={stillWaiting} nudges={aiDraft ? nudges : {}} anchorEl={waitingAt} theme={theme} onClose={() => setWaitingAt(null)} />
+      ) : null}
+    </section>
+  );
+}
+
+/** Reply wears the service it opens: Slack in the dashboard's grape, Gmail in its accent. */
+const replyClass = (c: Channel) => (c === "slack" ? "msgs__reply msgs__reply--slack" : "msgs__reply msgs__reply--gmail");
+
+/**
+ * The service's own logo on its Reply button, on a small white tile so the full-color mark reads
+ * on the button's fill in every theme. Decorative: the label already names the service.
+ */
+function ServiceMark({ channel }: { channel: Channel }) {
+  return (
+    <span className="msgs__logo" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a 12px static icon; next/image adds nothing here */}
+      <img src={channel === "slack" ? "/icons/slack.png" : "/icons/gmail.svg"} alt="" width={12} height={12} />
+    </span>
+  );
+}
+
+/** Every message as a row in the open card, most urgent first. */
+function MessageList({
+  messages,
+  ai,
+  onAction,
+  canTask,
+  tasking,
+  errors,
+  todayIso,
+  onTaskDone,
+}: {
+  messages: Message[];
+  ai: boolean;
+  onAction: (m: Message, a: MessageAction) => void;
+  canTask: boolean;
+  /** The row whose "Make task" form is open. */
+  tasking: string | null;
+  errors: Record<string, string>;
+  todayIso: string;
+  onTaskDone: (m: Message) => void;
+}) {
+  return (
+    <div className="msgs__body" id="msgs-list">
+      <ul className="msgs__rows">
+        {messages.map((m) => (
+          <li key={m.key} className={`msgs__row msgs__row--${m.channel}`}>
+            <div className="msgs__main">
+              <div className="msgs__meta">
+                <span className="msgs__ch" title={channelLabel(m.channel)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a 14px static icon; next/image adds nothing here */}
+                  <img className="msgs__ch-icon" src={m.channel === "slack" ? "/icons/slack.png" : "/icons/gmail.svg"} alt="" width={14} height={14} />
+                  {m.channel === "slack" ? "Slack" : CHANNELS.find((x) => x.id === m.channel)?.short}
+                </span>
+                <span className="msgs__from">{m.from}</span>
+                <span className="msgs__where">{m.where}</span>
+                <span className="msgs__age">{m.age}</span>
+              </div>
+              <p className="msgs__text">{m.text}</p>
+              {ai && m.suggestion ? (
+                <p className="msgs__sug">
+                  <span className="msgs__sug-kicker">Suggested</span>{" "}
+                  <strong>{actionLabel(m.channel, m.suggestion.action).replace(/ in (Gmail|Slack)$/, "")}</strong>
+                  <span> · {m.suggestion.reason}</span>
+                </p>
+              ) : null}
+            </div>
+            <div className="msgs__acts">
+              {actionsFor(m.channel).filter((a) => a !== "task" || canTask || m.preview).map((a) =>
+                a === "reply" && !m.preview ? (
+                  <a key={a} className={`rq__btn ${replyClass(m.channel)}`} href={m.url ?? gmailLink(m.sourceId)} target="_blank" rel="noreferrer">
+                    <ServiceMark channel={m.channel} />
+                    {actionLabel(m.channel, a)}
+                  </a>
+                ) : (
+                  <button
+                    key={a}
+                    type="button"
+                    className={`rq__btn${a === "reply" ? ` ${replyClass(m.channel)}` : ""}`}
+                    aria-expanded={a === "task" ? tasking === m.key : undefined}
+                    onClick={() => onAction(m, a)}
+                  >
+                    {a === "reply" ? <ServiceMark channel={m.channel} /> : null}
+                    {actionLabel(m.channel, a)}
+                  </button>
+                ),
+              )}
+            </div>
+            {errors[m.key] ? (
+              <p className="msgs__err" role="alert">
+                {errors[m.key]}
+              </p>
+            ) : null}
+            {tasking === m.key ? (
+              <div className="msgs__task rq__draft rq__task">
+                <NewTaskForm
+                  todayIso={todayIso}
+                  initial={{
+                    content: `Reply to ${m.from.split(/\s/)[0]}: ${m.where}`.slice(0, 140),
+                    description: [`From ${m.from} (${channelLabel(m.channel)}): ${m.where}`, m.url].filter(Boolean).join("\n"),
+                  }}
+                  submitLabel="Add to Todoist"
+                  onCancel={() => onAction(m, "task")}
+                  onAdded={() => onTaskDone(m)}
+                />
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {messages.some((m) => m.preview) ? (
+        <p className="msgs__foot">Sample rows stand in for Slack, work and school until Composio is connected.</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Conflicts and tight turnarounds, as chips in the calendar's header. Same resolve card as before. */
+export function CalendarAlerts({
+  agenda,
+  okShared,
+  nowHour,
+  todayIso,
+  theme,
+  use24,
+}: {
+  agenda: AgendaEvent[];
+  okShared: string[];
+  nowHour: number;
+  todayIso: string;
+  theme: Theme;
+  use24: boolean;
+}) {
+  const ok = useDismissedConflicts(okShared);
+  const [picking, setPicking] = useState<{ chip: AttentionChip; el: HTMLElement } | null>(null);
+  const [resolving, setResolving] = useState<{ item: AttentionItem; el: HTMLElement } | null>(null);
+  const items = buildAttention({ agenda, tasks: [], replies: [], nowHour, todayIso }).filter(
+    (it) => (it.kind === "conflict" || it.kind === "tight") && !(it.okKey && ok.has(it.okKey)),
+  );
+  if (!items.length) return null;
+  return (
+    <div className="vcal__alerts">
+      {attentionChips(items).map((chip) => (
+        <button
+          key={chip.id}
+          type="button"
+          className={`attn__chip attn__chip--${chip.kind} vcal__alert`}
+          aria-haspopup="dialog"
+          title={chip.items.map((it) => it.title).join("; ")}
+          onClick={(e) => {
+            if (chip.items.length > 1) setPicking({ chip, el: e.currentTarget });
+            else setResolving({ item: chip.items[0], el: e.currentTarget });
+          }}
+        >
+          <span>
+            <span className="attn__count">{chip.count}</span> {chip.label}
+          </span>
+        </button>
+      ))}
+      {picking ? (
+        <ChipItems
+          chip={picking.chip}
+          anchorEl={picking.el}
+          theme={theme}
+          onPick={(item) => {
+            setResolving({ item, el: picking.el });
+            setPicking(null);
+          }}
+          onClose={() => setPicking(null)}
+        />
+      ) : null}
+      {resolving ? <ConflictCard item={resolving.item} anchorEl={resolving.el} theme={theme} use24={use24} onClose={() => setResolving(null)} /> : null}
+    </div>
+  );
+}
+
+/** Overdue tasks, as one chip in the task card's header; it opens the day review like before. */
+export function OverdueChip({ tasks }: { tasks: Task[] }) {
+  const n = tasks.filter((t) => (t.overdueDays ?? 0) > 0).length;
+  if (!n) return null;
+  return (
+    <button type="button" className="attn__chip attn__chip--overdue card__alert" onClick={() => setReviewOpen(true)}>
+      <span>
+        <span className="attn__count">{n}</span> overdue
+      </span>
+    </button>
+  );
+}

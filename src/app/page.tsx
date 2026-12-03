@@ -52,6 +52,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         data={sky ? { ...shown, weather: { ...shown.weather, sky } } : shown}
         settings={settings}
         connectFailed={typeof sp.google === "string" && sp.google.startsWith("error:")}
+        commsPreview={sp.comms === "preview"}
       />
       {/* The public demo has nothing to localize, so it doesn't ask for your position. */}
       {features.google || features.todoist ? <LocationSync /> : null}

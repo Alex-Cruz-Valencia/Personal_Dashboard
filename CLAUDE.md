@@ -141,6 +141,17 @@
     `POST /api/conflicts/ok` → `lib/conflict-ok-store.ts` (Redis set per day, 2-day expiry, or
     `.data/ok-conflicts.json`), read back as `DashboardData.okConflicts` and merged with the
     browser's own copy (`lib/conflict-state.ts`). Private deployments only; never writes to Google.
+  - **Messages / Composio (2026-12-03):** when `features.composio` (`COMPOSIO_API_KEY`), `MessagesStrip`
+    replaces `AttentionStrip`: Slack + work/school Gmail (`lib/composio/`) + personal `replies`, one list
+    (`lib/messages.ts`), opening in place into a card. Conflicts/tight go to `DayCalendar`'s header
+    (`CalendarAlerts`), overdue to `TaskList`'s (`OverdueChip`). Work/school calendars merge into
+    `agenda`/`allDay`/week via `mergeAgendas` (`lib/calendar-merge.ts`, uid+start or name+start+end; own
+    copy wins); they have no `id`, so they're read-only. Every Composio call passes `assertAllowed`
+    (`composio/allowlist.ts`) and goes through Composio Connect's MCP endpoint (`composio/client.ts`,
+    `x-consumer-api-key` = the `ck_` Connect key; `mcp.ts` unwraps, and a `data_preview` answer is an
+    error, so keep reads small): reads, Slack read cursor, Gmail INBOX/UNREAD only — never add a send/post/
+    draft/delete tool. Writes: `POST /api/messages/action` (`parseAction`). Later/Mark read/Make task hide
+    rows via `reply-state` (personal by message id, others by `Message.key`). `?comms=preview` = sample rows.
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.

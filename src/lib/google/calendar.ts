@@ -21,7 +21,7 @@ interface GCalDateTime {
   timeZone?: string;
 }
 
-interface GCalEvent {
+export interface GCalEvent {
   id: string;
   /** Shared by every copy of the same invitation across calendars. */
   iCalUID?: string;
@@ -278,6 +278,24 @@ export async function getAgenda(
     throw new Error("Every discovered calendar failed");
   }
 
+  return timedEvents(events, todayIso, timezone);
+}
+
+/**
+ * One calendar event and where it came from. `calendarId` is set for the dashboard's own Google
+ * connection (the event can be opened, moved and edited here); it's absent for calendars read
+ * through Composio, which are shown read-only and open in Google Calendar.
+ */
+export interface SourcedEvent {
+  calendarId?: string;
+  calendarColor?: EventColor;
+  event: GCalEvent;
+}
+
+const idFor = (calendarId: string | undefined, e: GCalEvent) => (calendarId ? compositeId(calendarId, e.id) : undefined);
+
+/** Today's timed events from any calendars, de-duplicated by invitation, earliest first. */
+export function timedEvents(events: SourcedEvent[], todayIso: string, timezone: string): AgendaEvent[] {
   return dedupeEvents(
     events.filter(
       ({ event: e }) => e.status !== "cancelled" && e.start?.dateTime && e.end?.dateTime && !isSkipped(e),
@@ -290,7 +308,8 @@ export async function getAgenda(
         // calendar id (not a positional index, which shifts if discovery
         // ever returns a different order) makes each id independently
         // resolvable for a later edit/delete. See `parseCompositeId`.
-        id: compositeId(calendarId, e.id),
+        id: idFor(calendarId, e),
+        uid: e.iCalUID,
         name: e.summary?.trim() || "(busy)",
         start: decimalHourForTimestamp(e.start.dateTime as string, todayIso, timezone),
         end: decimalHourForTimestamp(e.end.dateTime as string, todayIso, timezone),
@@ -301,6 +320,58 @@ export async function getAgenda(
     })
     .filter((e) => e.end > e.start)
     .sort((a, b) => a.start - b.start);
+}
+
+/** Today's all-day events from any calendars, as banners. */
+export function allDayEvents(events: SourcedEvent[], todayIso: string): AgendaEvent[] {
+  return dedupeEvents(events.filter(({ event: e }) => isBanner(e) && coversDay(e, todayIso))).map(({ calendarId, calendarColor, event }) =>
+    allDayEvent(calendarId, calendarColor, event),
+  );
+}
+
+/**
+ * Several days at once from each calendar's events for the whole range: one list per day, in
+ * order. An event that spans days appears in each, clipped to that day; all-day events appear as
+ * banners on every day they cover.
+ */
+export function weekFromEvents(lists: { calendarId?: string; calendarColor?: EventColor; events: GCalEvent[] }[], dayIsos: string[], timezone: string): AgendaEvent[][] {
+  const byDay: AgendaEvent[][] = dayIsos.map(() => []);
+  const seen = dayIsos.map(() => new Set<string>());
+  for (const { calendarId, calendarColor, events } of lists) {
+    for (const e of events) {
+      if (e.start?.date && isBanner(e)) {
+        dayIsos.forEach((day, d) => {
+          if (coversDay(e, day)) byDay[d].push(allDayEvent(calendarId, calendarColor, e));
+        });
+      }
+      if (e.status === "cancelled" || !e.start?.dateTime || !e.end?.dateTime || isSkipped(e)) continue;
+      const startTs = e.start.dateTime;
+      const endTs = e.end.dateTime;
+      dayIsos.forEach((day, d) => {
+        const start = decimalHourForTimestamp(startTs, day, timezone);
+        const end = decimalHourForTimestamp(endTs, day, timezone);
+        if (end <= start) return; // not on this day (both clamp to the same edge)
+        // One invitation on two calendars: same rule as `dedupeEvents`.
+        if (e.iCalUID) {
+          const key = `${e.iCalUID}|${startTs}`;
+          if (seen[d].has(key)) return;
+          seen[d].add(key);
+        }
+        const kind = classify(e);
+        byDay[d].push({
+          id: idFor(calendarId, e),
+          uid: e.iCalUID,
+          name: e.summary?.trim() || "(busy)",
+          start,
+          end,
+          kind,
+          color: eventColor(e, calendarColor),
+          ...cardFields(e, kind),
+        });
+      });
+    }
+  }
+  return byDay.map((list) => list.sort((a, b) => a.start - b.start));
 }
 
 /**
@@ -319,8 +390,7 @@ export async function getWeekAgendas(
   dayIsos: string[],
   timezone: string,
 ): Promise<AgendaEvent[][]> {
-  const byDay: AgendaEvent[][] = dayIsos.map(() => []);
-  if (dayIsos.length === 0) return byDay;
+  if (dayIsos.length === 0) return [];
 
   const { timeMin } = dayBoundsUtc(dayIsos[0], timezone);
   const { timeMax } = dayBoundsUtc(dayIsos[dayIsos.length - 1], timezone);
@@ -336,42 +406,11 @@ export async function getWeekAgendas(
     throw new Error("Every discovered calendar failed");
   }
 
-  const seen = dayIsos.map(() => new Set<string>());
-  results.forEach((result, i) => {
-    if (result.status !== "fulfilled") return;
-    for (const e of result.value) {
-      if (e.start?.date && isBanner(e)) {
-        dayIsos.forEach((day, d) => {
-          if (coversDay(e, day)) byDay[d].push(allDayEvent(calendarIds[i], calendars[i].color, e));
-        });
-      }
-      if (e.status === "cancelled" || !e.start?.dateTime || !e.end?.dateTime || isSkipped(e)) continue;
-      const startTs = e.start.dateTime;
-      const endTs = e.end.dateTime;
-      dayIsos.forEach((day, d) => {
-        const start = decimalHourForTimestamp(startTs, day, timezone);
-        const end = decimalHourForTimestamp(endTs, day, timezone);
-        if (end <= start) return; // not on this day (both clamp to the same edge)
-        // One invitation on two calendars: same rule as `dedupeEvents`.
-        if (e.iCalUID) {
-          const key = `${e.iCalUID}|${startTs}`;
-          if (seen[d].has(key)) return;
-          seen[d].add(key);
-        }
-        const kind = classify(e);
-        byDay[d].push({
-          id: compositeId(calendarIds[i], e.id),
-          name: e.summary?.trim() || "(busy)",
-          start,
-          end,
-          kind,
-          color: eventColor(e, calendars[i].color),
-          ...cardFields(e, kind),
-        });
-      });
-    }
-  });
-  return byDay.map((list) => list.sort((a, b) => a.start - b.start));
+  return weekFromEvents(
+    results.flatMap((r, i) => (r.status === "fulfilled" ? [{ calendarId: calendarIds[i], calendarColor: calendars[i].color, events: r.value }] : [])),
+    dayIsos,
+    timezone,
+  );
 }
 
 /** Does this all-day event cover `day`? Google's end date is the day after it finishes. */
@@ -381,10 +420,11 @@ function coversDay(e: GCalEvent, day: string): boolean {
   return Boolean(start && end && start <= day && day < end);
 }
 
-function allDayEvent(calendarId: string, color: EventColor | undefined, e: GCalEvent): AgendaEvent {
+function allDayEvent(calendarId: string | undefined, color: EventColor | undefined, e: GCalEvent): AgendaEvent {
   const kind = classify(e);
   return {
-    id: compositeId(calendarId, e.id),
+    id: idFor(calendarId, e),
+    uid: e.iCalUID,
     name: e.summary?.trim() || "(busy)",
     start: 0,
     end: 24,
@@ -407,12 +447,10 @@ export async function getAllDayEvents(todayIso: string, timezone: string): Promi
   const { timeMin, timeMax } = dayBoundsUtc(todayIso, timezone);
   const calendars = await discoverCalendars();
   const results = await Promise.allSettled(calendars.map((c) => fetchCalendarEvents(c.id, timeMin, timeMax)));
-  const found = results.flatMap((r, i) =>
-    r.status === "fulfilled"
-      ? r.value.filter((e) => isBanner(e) && coversDay(e, todayIso)).map((event) => ({ calendar: calendars[i], event }))
-      : [],
+  return allDayEvents(
+    results.flatMap((r, i) => (r.status === "fulfilled" ? r.value.map((event) => ({ calendarId: calendars[i].id, calendarColor: calendars[i].color, event })) : [])),
+    todayIso,
   );
-  return dedupeEvents(found).map(({ calendar, event }) => allDayEvent(calendar.id, calendar.color, event));
 }
 
 /* ---------- editing an event ---------- */

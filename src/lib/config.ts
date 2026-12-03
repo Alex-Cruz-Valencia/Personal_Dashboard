@@ -119,6 +119,21 @@ export const config = {
     model: str("LLM_MODEL"),
   },
 
+  /**
+   * Composio: Slack, work and school Gmail, and their calendars, through accounts already connected
+   * in the user's Composio project. Server-side only, never `NEXT_PUBLIC_`. Each account is its
+   * Composio word id (e.g. "slack_red-castle") or connected-account id ("ca_…"); an unset one is
+   * simply not shown. Reads, plus mark read / archive; nothing that sends (`lib/composio/allowlist.ts`).
+   */
+  composio: {
+    apiKey: str("COMPOSIO_API_KEY"),
+    slack: str("COMPOSIO_SLACK_ACCOUNT"),
+    workMail: str("COMPOSIO_WORK_GMAIL"),
+    schoolMail: str("COMPOSIO_SCHOOL_GMAIL"),
+    workCalendar: str("COMPOSIO_WORK_CALENDAR"),
+    schoolCalendar: str("COMPOSIO_SCHOOL_CALENDAR"),
+  },
+
   anthropic: {
     apiKey: str("ANTHROPIC_API_KEY"),
     model: str("ANTHROPIC_MODEL") ?? "claude-opus-5",
@@ -149,4 +164,5 @@ export const features = {
   google: !forceMock && google,
   anthropic: !forceMock && anthropic,
   llm: !forceMock && llm,
+  composio: !forceMock && Boolean(config.composio.apiKey),
 } as const;
