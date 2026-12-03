@@ -219,6 +219,8 @@ export interface Reply {
   age: string;
   /** Short reason chip, e.g. "Blocking her", "Answer yes/no". */
   note: string;
+  /** Gmail's own preview of the message text, entities decoded. */
+  snippet?: string;
   /** Still unread — shown with a small marker. */
   unread?: boolean;
   urgency: Urgency;
@@ -249,6 +251,8 @@ export interface TriageSuggestion {
   /** "file": the Gmail label to move it to. "reply": where to file it once answered (optional). */
   label?: string;
   reason: string;
+  /** What the message is about, in a line. */
+  summary?: string;
 }
 
 /** For a sent email nobody answered: follow up, or let it go. */

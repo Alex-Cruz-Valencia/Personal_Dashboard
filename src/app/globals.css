@@ -2863,7 +2863,8 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .msgs__text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
 .msgs__sug { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-soft); }
 .msgs__sug strong { color: var(--ink); }
-.msgs__sug-kicker { font-weight: 600; }
+.msgs__sug-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); }
+.msgs__sum { color: var(--ink); }
 .msgs__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding-top: 2px; }
 .msgs__acts .rq__btn { padding: 5px 10px; }
 .msgs__foot { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }

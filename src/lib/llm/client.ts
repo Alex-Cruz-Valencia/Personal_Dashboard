@@ -7,6 +7,15 @@ const TIMEOUT_MS = 30_000;
 
 export class LlmError extends Error {}
 
+/** Only the host of a redirect, e.g. "outage.dartmouth.edu"; never the full URL. */
+export function redirectHost(location: string | null): string {
+  try {
+    return location ? new URL(location).host || "another page" : "another page";
+  } catch {
+    return "another page";
+  }
+}
+
 /**
  * One chat completion against an OpenAI-compatible endpoint.
  * The key stays on the server. Errors never include the request or response
@@ -38,11 +47,19 @@ export async function chat(opts: {
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
+      // An API never redirects; a redirect means a login or outage page, which should say so.
+      redirect: "manual",
     });
   } catch {
     throw new LlmError("Couldn't reach the AI service.");
   }
+  if (res.status >= 300 && res.status < 400) {
+    throw new LlmError(`The AI service is unavailable: it redirects to ${redirectHost(res.headers.get("location"))}, not an answer.`);
+  }
   if (!res.ok) throw new LlmError(`The AI service answered ${res.status}.`);
+  if (!(res.headers.get("content-type") ?? "").includes("json")) {
+    throw new LlmError("The AI service is unavailable: it sent a web page, not an answer.");
+  }
 
   const body = (await res.json().catch(() => null)) as {
     choices?: { message?: { content?: string } }[];

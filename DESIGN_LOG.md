@@ -18,6 +18,16 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-03 — Every message row says what it's about, and the AI reads all channels
+
+**Problem.** Personal rows in Messages showed only the inbox's label ("Action needed", "FYI"), not what the email said, and no row showed the AI's read even though background triage existed: it only ran on the personal inbox and its results never reached Messages. Separately, the AI had been failing on every refresh with "returned nothing", which hid the real cause: Dartmouth Chat was down and redirecting to its outage page.
+
+**Decision.** Each row's text is the message's own opening lines (Gmail's preview for personal mail, as work and school already had). Under it, an **AI** line gives a one-line summary of what it's about and the suggested step with its reason ("AI Wants the onboarding flow reviewed · Suggested Reply: asks for a review by tomorrow"). Background triage now also covers Slack, work and school, using only the preview text the row already shows, keyed by the row; its actions map onto each row's buttons (file and trash become Archive on email, Mark read on Slack). A redirect or web page from the AI service is reported as "unavailable: it redirects to outage.dartmouth.edu".
+
+**Why.** The words themselves are the fastest way to know whether something matters; the AI line adds the gist and a next step without replacing them. Sending only the preview keeps what leaves for the AI to the minimum that's already on screen.
+
+**Tradeoffs.** Work, school and Slack previews now go to the same AI provider as personal mail. Summaries appear only once the AI is back and a refresh has triaged the row; until then rows show the preview alone. Suggestions stored before summaries existed are looked at again once.
+
 ## 2026-12-03 — "Needs attention" becomes Messages, across every channel
 
 **Problem.** My communication is spread over Slack (DALI), a work Gmail, a school Gmail and my personal Gmail, and the dashboard only saw the last one. "Needs attention" mixed that inbox with calendar conflicts and overdue tasks, so it read as a grab bag. Work and school calendars weren't on the page at all.

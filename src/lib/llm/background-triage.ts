@@ -1,10 +1,11 @@
 import "server-only";
 import { features, forceMock, isDemoMode } from "@/lib/config";
 import { getMessageForDraft, listGmailLabels } from "@/lib/google/gmail";
+import { channelLabel, type Message } from "@/lib/messages";
 import type { Nudge, Reply, TriageSuggestion, Waiting } from "@/lib/types";
 import { readEmailProfile } from "./email-profile";
 import { suggestNudge } from "./nudge";
-import { triageEmails } from "./triage";
+import { triageEmails, type TriageEmail } from "./triage";
 import { missingKeys, replyKey, waitingKey, type StoredTriage } from "./triage-keys";
 import { readTriage, writeTriage } from "./triage-store";
 import { classifyError, logLine, type IssueService } from "@/lib/source-issues";
@@ -54,14 +55,25 @@ async function pool(jobs: (() => Promise<void>)[]): Promise<void> {
   await Promise.all(Array.from({ length: Math.min(PARALLEL, jobs.length) }, worker));
 }
 
-/** What's already been worked out for this render's emails. Never calls the model. */
+/**
+ * Slack, work and school messages (Composio) as triage input, keyed by `Message.key`. Only the
+ * preview the row already shows is sent, never a full message.
+ */
+export function messageTriageInputs(messages: Message[]): TriageEmail[] {
+  return messages
+    .filter((m) => m.channel !== "personal" && !m.preview)
+    .map((m) => ({ id: m.key, from: m.from, subject: `${channelLabel(m.channel)}: ${m.where}`, body: m.text }));
+}
+
+/** What's already been worked out for this render's emails and messages. Never calls the model. */
 export async function storedTriage(
   replies: Reply[],
   waiting: Waiting[],
+  others: TriageEmail[] = [],
 ): Promise<{ triage: Record<string, TriageSuggestion | null>; nudges: Record<string, Nudge> }> {
   const empty = { triage: {}, nudges: {} };
   if (!enabled()) return empty;
-  const mail = replies.flatMap((r) => (r.id ? [r.id] : []));
+  const mail = [...replies.flatMap((r) => (r.id ? [r.id] : [])), ...others.map((o) => o.id)];
   const withLast = waiting.filter((w) => w.lastId);
   // A store that can't be read throws; the page reports it like any other failed read.
   const stored = await readTriage([...mail.map(replyKey), ...withLast.map((w) => waitingKey(w.lastId))]);
@@ -79,26 +91,28 @@ export async function storedTriage(
 }
 
 /** Look at everything not yet triaged. One pass at a time per server; a second call waits for it. */
-export function fillTriage(replies: Reply[], waiting: Waiting[]): Promise<void> {
-  if (!enabled() || (!replies.length && !waiting.length)) return Promise.resolve();
+export function fillTriage(replies: Reply[], waiting: Waiting[], others: TriageEmail[] = []): Promise<void> {
+  if (!enabled() || (!replies.length && !waiting.length && !others.length)) return Promise.resolve();
   if (!running) {
-    running = fill(replies, waiting).finally(() => {
+    running = fill(replies, waiting, others).finally(() => {
       running = null;
     });
   }
   return running;
 }
 
-async function fill(replies: Reply[], waiting: Waiting[]): Promise<void> {
-  const mail = replies.flatMap((r) => (r.id ? [replyKey(r.id)] : []));
+async function fill(replies: Reply[], waiting: Waiting[], others: TriageEmail[]): Promise<void> {
+  const mail = [...replies.flatMap((r) => (r.id ? [replyKey(r.id)] : [])), ...others.map((o) => replyKey(o.id))];
   const withLast = waiting.filter((w) => w.lastId);
   const stored = await readTriage([...mail, ...withLast.map((w) => waitingKey(w.lastId))]).catch((err: unknown) => {
     logFailure("store", "Background email triage (read)", err);
     return new Map<string, StoredTriage>();
   });
-  const replyIds = missingKeys(mail, stored).map((k) => k.slice(2));
+  const missing = new Set(missingKeys(mail, stored).map((k) => k.slice(2)));
+  const otherTodo = others.filter((o) => missing.has(o.id));
+  const replyIds = [...missing].filter((id) => !otherTodo.some((o) => o.id === id));
   const todo = withLast.filter((w) => !stored.has(waitingKey(w.lastId)));
-  if (!replyIds.length && !todo.length) return;
+  if (!replyIds.length && !todo.length && !otherTodo.length) return;
 
   const results = new Map<string, StoredTriage>();
   const jobs: (() => Promise<void>)[] = [];
@@ -123,6 +137,21 @@ async function fill(replies: Reply[], waiting: Waiting[]): Promise<void> {
         }
       });
     }
+  }
+
+  // Slack, work and school: the row's own text is the input, so no fetch. No Gmail labels apply
+  // to them (they're other accounts), so "file" can't be suggested.
+  for (let i = 0; i < otherTodo.length; i += BATCH) {
+    const batch = otherTodo.slice(i, i + BATCH);
+    jobs.push(async () => {
+      if (!takeCall()) return;
+      const profile = await readEmailProfile();
+      const suggestions = await triageEmails(batch, [], profile);
+      const at = Date.now();
+      for (const e of batch) {
+        results.set(replyKey(e.id), { kind: "reply", at, suggestion: suggestions.find((s) => s.id === e.id) ?? null });
+      }
+    });
   }
 
   for (const w of todo) {

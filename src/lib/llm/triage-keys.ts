@@ -32,7 +32,10 @@ export function cleanStored(raw: unknown, now: number): StoredTriage | null {
     const id = str(s.id, 64);
     if (!action || !id) return null;
     const label = str(s.label, 120);
-    return { kind: "reply", at, suggestion: { id, action, reason: str(s.reason, 140), ...(label ? { label } : {}) } };
+    const summary = str(s.summary, 140);
+    // Stored before summaries existed: look at it again so the row gets one.
+    if (!summary) return null;
+    return { kind: "reply", at, suggestion: { id, action, reason: str(s.reason, 140), summary, ...(label ? { label } : {}) } };
   }
   if (r.kind === "waiting") {
     const n = (r.nudge ?? {}) as Record<string, unknown>;

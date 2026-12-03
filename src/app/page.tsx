@@ -5,7 +5,7 @@ import { Dashboard } from "@/components/Dashboard";
 import { LocationSync } from "@/components/LocationSync";
 import { config, features } from "@/lib/config";
 import { getDashboardData } from "@/lib/dashboard-data";
-import { fillTriage } from "@/lib/llm/background-triage";
+import { fillTriage, messageTriageInputs } from "@/lib/llm/background-triage";
 import { DAY_PARTS, partHour } from "@/lib/day-part";
 import { parseLocationOverride } from "@/lib/location";
 import { parseSkyPreview } from "@/lib/weather/codes";
@@ -35,10 +35,13 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   });
   // Once the page is out: triage any email or Waiting on thread not looked at yet, so the queue opens
   // already filled in. Only when this render has real mail (`email` live) and something is missing.
-  if (data.sources.email === "live") {
-    const fresh = data.replies.filter((r) => r.id && !(r.id in data.triage));
-    const freshWaiting = data.waiting.filter((w) => !(w.id in data.nudges));
-    if (fresh.length || freshWaiting.length) after(() => fillTriage(fresh, freshWaiting));
+  // Slack, work and school messages too, from the text their rows already show.
+  {
+    const live = data.sources.email === "live";
+    const fresh = live ? data.replies.filter((r) => r.id && !(r.id in data.triage)) : [];
+    const freshWaiting = live ? data.waiting.filter((w) => !(w.id in data.nudges)) : [];
+    const freshOthers = messageTriageInputs(data.messages).filter((o) => !(o.id in data.triage));
+    if (fresh.length || freshWaiting.length || freshOthers.length) after(() => fillTriage(fresh, freshWaiting, freshOthers));
   }
   const sky = parseSkyPreview(sp) ?? (settings.skyWeather === "auto" ? null : { ...data.weather.sky, kind: settings.skyWeather });
   // Preview only: ?now=14.5 shows the page as if it were 2:30pm (greeting, scenes, curve), and ?part=golden
