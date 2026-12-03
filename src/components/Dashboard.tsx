@@ -69,6 +69,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           data-theme={settings.theme === "system" ? undefined : settings.theme}
           data-palette={settings.lightPalette}
           data-lightsky={settings.lightSky}
+          data-logos={settings.sourceLogos}
         >
           {/* Everything above is unchanged. Experiment: below it, the day arc and
               the three columns (tasks / plan / replies) are replaced by a

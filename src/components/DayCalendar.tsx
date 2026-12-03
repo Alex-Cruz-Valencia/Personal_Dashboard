@@ -19,6 +19,7 @@ import { EndOfDay } from "./EndOfDay";
 import { useEventDetail } from "./EventDetail";
 import { formatClock, useFocus } from "./Focus";
 import { Popover } from "./Popover";
+import { SourceMark } from "./SourceMark";
 import { StaleTag } from "./StaleTag";
 import { DayDetail } from "./WeekStrip";
 
@@ -477,6 +478,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     <section ref={cardRef} className={`card vcal${collapsed ? "" : " vcal--full"}`} style={lockH ? { height: lockH } : undefined} aria-label="Today's calendar">
       <div className="vcal__head">
         <h2 className="card__title">
+          <SourceMark source="gcal" />
           Today
           <span className="vcal__date">{dateLineFor(today.iso)}</span>
           <StaleTag source={source} reconnect={reconnect} />

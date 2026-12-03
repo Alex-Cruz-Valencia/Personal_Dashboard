@@ -18,6 +18,20 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-03 — Todoist and Google Calendar logos on their cards
+
+**Problem.** The Messages strip's Gmail and Slack icons made it obvious where each row comes from, and that read well. The task and calendar cards gave no such cue, so the page said where messages came from but not where tasks and events lived, or where an edit would land.
+
+**Decision.** A 14px full-color logo sits before each heading: Todoist's on "Today's tasks", Google Calendar's on the calendar's "Today". On by default; ⚙ **Source logos** (`settings.sourceLogos`, `?logos=color|off`) turns them off. They're decorative (`aria-hidden`, a "From Todoist" tooltip), so the headings keep their accessible names.
+
+**Why.** The heading is where a source label belongs: it covers the whole card, costs no row space and pushes nothing down. Full color matches the Messages rows, so every source on the page is marked the same way, and the real brand colors are what makes a 14px mark recognizable at a glance.
+
+**Alternatives considered.** A prototype compared four treatments in daylight, clay and dark, clean and cards: one-color grey that turns to brand color on hover ("quiet"), brand color at half opacity ("faint"), full color, and none. Quiet was the most restrained, but hover doesn't exist on touch, and grey marks are harder to tell apart. Faint looked like a disabled state, especially in dark. A logo in the card's top-right corner would crowd the counts and the Now button.
+
+**Sources.** Google Calendar's icon is Google's 2020 product icon, via Wikimedia Commons (`File:Google_Calendar_icon_(2020).svg`). Todoist's mark is the Simple Icons shape (CC0, taken from doist.com/press) in Todoist's brand red `#E44332` on a white tile. Both are their owners' trademarks, used only to name the source.
+
+**Tradeoffs.** The calendar logo brings Google's blue into light mode, the one deliberate exception to "no blue in light" besides the Todoist P3 ring and the light sky: it's the brand's own mark, not a token, and it's switchable. Two small images per page load (cached, about 1–2 KB each).
+
 ## 2026-12-03 — Every message row says what it's about, and the AI reads all channels
 
 **Problem.** Personal rows in Messages showed only the inbox's label ("Action needed", "FYI"), not what the email said, and no row showed the AI's read even though background triage existed: it only ran on the personal inbox and its results never reached Messages. Separately, the AI had been failing on every refresh with "returned nothing", which hid the real cause: Dartmouth Chat was down and redirecting to its outage page.

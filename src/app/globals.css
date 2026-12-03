@@ -2891,3 +2891,11 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .msgs__reply--gmail:hover, .msgs__reply--slack:hover { color: var(--surface); filter: brightness(1.08); }
 .msgs__ch { display: inline-flex; align-items: center; gap: 5px; }
 .msgs__ch-icon { width: 14px; height: 14px; object-fit: contain; flex: none; }
+
+/* ===== SOURCE MARKS (⚙ Source logos, ?logos=color|off) =====
+   Todoist and Google Calendar marks in brand color before the task and calendar headings, like
+   the Messages strip's Gmail/Slack icons. */
+.srcmark { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -1px; flex: none; }
+.srcmark img { width: 14px; height: 14px; display: block; object-fit: contain; }
+.morning--clean .srcmark { margin-right: 7px; }
+.morning[data-logos="off"] .srcmark { display: none; }

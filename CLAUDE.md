@@ -96,6 +96,9 @@
 - **Calendar look "google"** (⚙ Calendar, `settings.calLook`, `?cal=google`): `.morning--gcal` layer
   at the end of `globals.css` plus `lib/gcal-look.ts` (`cascade()`, `hourLabel`, `shortSpan`), applied
   in `DayCalendar` and `WeekStrip`. Default stays "dashboard".
+- **Source logos** (2026-12-03): `SourceMark.tsx` puts a 14px full-color Todoist / Google Calendar logo
+  (`public/icons/todoist.svg`, `google-calendar.svg`) before the task and calendar headings; on by default,
+  ⚙ Source logos (`settings.sourceLogos`, `?logos=off`) → `data-logos` on `.morning` hides them.
 - **Hiding banners:** × on an all-day banner hides it from `DayCalendar` only (`lib/banner-state.ts`,
   localStorage `dashboard_hidden_banners`, 90 days, with undo). Never writes to Google.
 - **All-day events**: `getAllDayEvents()` → `DashboardData.allDay` (banners in `DayCalendar`), and

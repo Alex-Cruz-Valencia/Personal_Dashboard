@@ -19,6 +19,7 @@ import { StaleTag } from "./StaleTag";
 import { useTaskDetail } from "./TaskDetail";
 import { ClarifyPanel } from "./Clarify";
 import { DayReview } from "./DayReview";
+import { SourceMark } from "./SourceMark";
 
 interface TaskListProps {
   /** Extra controls in the header (PROTOTYPE: the overdue chip). */
@@ -115,7 +116,10 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
   return (
     <section className="card column--tasks">
       <div className="card__head">
-        <h2 className="card__title">Today&rsquo;s tasks</h2>
+        <h2 className="card__title">
+          <SourceMark source="todoist" />
+          Today&rsquo;s tasks
+        </h2>
         {headExtra}
         {source === "mock" ? null : <div className="card__count">{taskCountLabel(rows)}</div>}
         <StaleTag source={source} />
