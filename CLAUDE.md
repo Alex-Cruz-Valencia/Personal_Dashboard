@@ -152,8 +152,9 @@
     copy wins); they have no `id`, so they're read-only. Every Composio call passes `assertAllowed`
     (`composio/allowlist.ts`) and goes through Composio Connect's MCP endpoint (`composio/client.ts`,
     `x-consumer-api-key` = the `ck_` Connect key; `mcp.ts` unwraps, and a `data_preview` answer is an
-    error, so keep reads small): reads, Slack read cursor, Gmail INBOX/UNREAD only — never add a send/post/
-    draft/delete tool. Writes: `POST /api/messages/action` (`parseAction`). Later/Mark read/Make task hide
+    error, so keep reads small): reads, Slack read cursor, Gmail INBOX/UNREAD only (per message, or per
+    thread via `GMAIL_MODIFY_THREAD_LABELS`) — never add a send/post/draft/delete tool. Archive takes the
+    whole conversation (`Message.threadId`; `archiveThread` for personal), like Gmail's button. Writes: `POST /api/messages/action` (`parseAction`). Later/Mark read/Make task hide
     rows via `reply-state` (personal by message id, others by `Message.key`). `?comms=preview` = sample rows.
     Row text is the message's own preview (`Reply.snippet` for personal). Background triage covers Composio
     rows too (`messageTriageInputs`: preview text only, keyed by `Message.key`) and returns a `summary`;

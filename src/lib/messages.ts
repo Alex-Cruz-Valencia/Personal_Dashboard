@@ -29,6 +29,8 @@ export interface Message {
   channel: Channel;
   /** The source's own id (Gmail message id, Slack ts), for the real actions. */
   sourceId: string;
+  /** Email only: the Gmail conversation, so Archive clears all of it, as Gmail's own button does. */
+  threadId?: string;
   from: string;
   /** Where it was said: an email subject, "DM", "@you in #design". */
   where: string;
@@ -75,6 +77,7 @@ export function fromReplies(replies: Reply[]): Message[] {
           key: `personal:${r.id}`,
           channel: "personal" as const,
           sourceId: r.id,
+          ...(r.threadId ? { threadId: r.threadId } : {}),
           from: r.from,
           where: r.subject,
           // The email's own opening lines; the inbox's short label only when Gmail sent none.

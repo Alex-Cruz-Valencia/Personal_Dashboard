@@ -9,7 +9,7 @@
  * - `CalendarAlerts`: conflicts and tight turnarounds, moved into the calendar's own header.
  * - `OverdueChip`: overdue tasks, moved into the task card's header (opens the day review).
  *
- * Row actions: Archive (Gmail, undoable), Mark read (Slack's read cursor), Later (hidden 24h in
+ * Row actions: Archive (the whole Gmail conversation, undoable), Mark read (Slack's read cursor), Later (hidden 24h in
  * this browser), Make task (Todoist, after a click). Reply opens the message in its own app; the
  * dashboard never sends. Sample rows only hide in this tab.
  */
@@ -57,7 +57,7 @@ async function postAction(m: Message, action: "archive" | "unarchive" | "read"):
     const res = await fetch("/api/messages/action", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ channel: m.channel, action, sourceId: m.sourceId }),
+      body: JSON.stringify({ channel: m.channel, action, sourceId: m.sourceId, ...(m.threadId ? { threadId: m.threadId } : {}) }),
     });
     if (res.ok) return null;
     const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -65,6 +65,12 @@ async function postAction(m: Message, action: "archive" | "unarchive" | "read"):
   } catch {
     return "Couldn't reach the dashboard. Check the connection and try again.";
   }
+}
+
+/** The hide ids of every row in this message's conversation (just its own without a thread). */
+function threadIds(messages: Message[], m: Message): string[] {
+  if (!m.threadId) return [hideId(m)];
+  return messages.filter((x) => x.channel === m.channel && x.threadId === m.threadId).map(hideId);
 }
 
 /** Whether the card was left open, per browser. Storage can be blocked; then it starts closed. */
@@ -164,17 +170,24 @@ export function MessagesStrip({
       return;
     }
     if (action !== "archive" && action !== "read") return;
-    hideReply(id); // at once; the write follows
+    // Archive takes the whole conversation, so its other rows go with it.
+    const ids = action === "archive" ? threadIds(messages, m) : [id];
+    ids.forEach(hideReply); // at once; the write follows
     const failed = await postAction(m, action);
     if (failed) {
-      showReply(id);
+      ids.forEach(showReply);
       setError(m.key, failed);
       return;
     }
     if (action === "archive") {
       offerUndo(`Archived: ${m.from}`, async () => {
-        await write("/api/messages/action", "POST", { channel: m.channel, action: "unarchive", sourceId: m.sourceId });
-        showReply(id);
+        await write("/api/messages/action", "POST", {
+          channel: m.channel,
+          action: "unarchive",
+          sourceId: m.sourceId,
+          ...(m.threadId ? { threadId: m.threadId } : {}),
+        });
+        ids.forEach(showReply);
       });
     } else {
       // Slack has no "mark unread" through Composio's allowed tools, so undo only brings the row back.

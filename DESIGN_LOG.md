@@ -18,6 +18,18 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-03 — Archive clears the whole conversation, like Gmail
+
+**Problem.** Archive on a Messages row only took that one email out of the inbox. Gmail shows a conversation in the inbox while any message in it is still there, so archiving the latest reply in a longer thread from the dashboard could leave the thread sitting in Gmail's inbox. That isn't what "Archive" means anywhere else.
+
+**Decision.** Archive now moves the whole conversation out of the inbox, the same as Gmail's own button, for personal mail (the dashboard's Gmail connection) and for work and school (Composio's thread-level label change). Any other rows from the same conversation leave the list with it, and undo puts the conversation back. A row without a known conversation still archives just its message.
+
+**Why.** Matching Gmail's meaning means a row the dashboard cleared is also clear in Gmail. A new reply still lands in the inbox and brings the conversation back, so nothing gets lost.
+
+**Alternatives considered.** Archiving each message of the thread one at a time through Composio (needs an extra read to list them, and several writes per click); leaving it per message and explaining it (surprising, and the reason to have Archive here is to clear the inbox).
+
+**Tradeoffs.** One more Composio write tool on the allowlist, held to the same INBOX/UNREAD labels and the connected account. Undo returns every message in the thread to the inbox, including any that were archived before, which is also what Gmail's undo does.
+
 ## 2026-12-03 — Messages summary chips carry their service's logo
 
 **Problem.** The Messages bar was the one place on the page where sources weren't marked by their logo: each chip was a colored tick, a count and a name ("| 2 Slack"), while the rows below and the task and calendar cards all showed Slack, Gmail, Todoist and Google Calendar marks. It also looked plainer than the rest of the bar's neighbors.

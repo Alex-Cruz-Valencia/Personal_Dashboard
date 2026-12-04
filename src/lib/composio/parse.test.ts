@@ -84,6 +84,20 @@ describe("mail", () => {
     expect(row.url).toContain("me%40work.edu");
   });
 
+  it("keeps the conversation id, so Archive clears the whole thread", () => {
+    const [withThread, without] = mailWaiting(
+      [
+        { messageId: "1a2b", threadId: "1a00", sender: "Sam <sam@x.com>", subject: "Hi", labelIds: ["INBOX"] },
+        { messageId: "3c4d", sender: "Sam <sam@x.com>", subject: "Hi", labelIds: ["INBOX"] },
+      ],
+      "school",
+      undefined,
+      now,
+    );
+    expect(withThread.threadId).toBe("1a00");
+    expect(without).not.toHaveProperty("threadId");
+  });
+
   it("ages read like the inbox", () => {
     expect(relativeAge(new Date("2026-12-01T20:00:00Z"), now)).toBe("2d");
     expect(relativeAge(new Date("2026-12-03T19:58:00Z"), now)).toBe("2m");

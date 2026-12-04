@@ -212,6 +212,8 @@ export interface EventDetails {
 
 export interface Reply {
   id?: string;
+  /** Gmail thread id: Archive clears the whole conversation. */
+  threadId?: string;
   /** Display name of the sender. */
   from: string;
   subject: string;

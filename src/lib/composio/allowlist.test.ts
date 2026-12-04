@@ -23,12 +23,21 @@ describe("assertAllowed", () => {
     expect(() => assertAllowed("GMAIL_ADD_LABEL_TO_EMAIL", { message_id: "a1" })).toThrow();
   });
 
+  it("holds whole-conversation archive to the same labels and account", () => {
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", remove_label_ids: ["INBOX"] })).not.toThrow();
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", add_label_ids: ["INBOX"] })).not.toThrow();
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", add_label_ids: ["TRASH"] })).toThrow();
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", remove_label_ids: ["INBOX", "Label_3"] })).toThrow();
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1" })).toThrow();
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", remove_label_ids: ["INBOX"], user_id: "someone@example.com" })).toThrow(/connected account/);
+  });
+
   it("keeps Gmail on the connected account", () => {
     expect(() => assertAllowed("GMAIL_FETCH_EMAILS", { user_id: "someone@example.com" })).toThrow(/connected account/);
     expect(() => assertAllowed("GMAIL_FETCH_EMAILS", { user_id: "me" })).not.toThrow();
   });
 
   it("has a write list with only the two state changes", () => {
-    expect([...WRITE_TOOLS].sort()).toEqual(["GMAIL_ADD_LABEL_TO_EMAIL", "SLACK_SET_READ_CURSOR_IN_A_CONVERSATION"]);
+    expect([...WRITE_TOOLS].sort()).toEqual(["GMAIL_ADD_LABEL_TO_EMAIL", "GMAIL_MODIFY_THREAD_LABELS", "SLACK_SET_READ_CURSOR_IN_A_CONVERSATION"]);
   });
 });
