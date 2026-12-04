@@ -3,14 +3,8 @@ import { NextResponse } from "next/server";
 import { features } from "@/lib/config";
 import { badId, rejectCrossSite, validTaskId } from "@/lib/request-guard";
 import { resolveLocation } from "@/lib/location";
-import {
-  deleteTask,
-  moveTask,
-  rescheduleTask,
-  TODOIST_TAG,
-  updateTask,
-  type TaskPatch,
-} from "@/lib/tasks/todoist";
+import { applyTaskEdit, deleteTask, TODOIST_TAG, type TaskPatch } from "@/lib/tasks/todoist";
+import { taskPatchProblem } from "@/lib/tasks/validate";
 
 function notConfigured() {
   return NextResponse.json(
@@ -55,40 +49,12 @@ export async function PATCH(
   }
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
-  if (body.priority !== undefined && ![1, 2, 3].includes(body.priority)) {
-    return NextResponse.json(
-      { error: "priority must be 1 (urgent), 2 (normal) or 3 (someday)" },
-      { status: 400 },
-    );
-  }
-
-  // Same limits as creating a task (POST /api/tasks), so a bad value is a
-  // clear 400 here rather than a vague Todoist error.
-  const isIso = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
-  const problem =
-    (body.content !== undefined && !(typeof body.content === "string" && body.content.trim() && body.content.length <= 500) && "content must be non-empty text") ||
-    (body.description !== undefined && !(typeof body.description === "string" && body.description.length <= 16000) && "description is too long") ||
-    (body.due !== undefined && body.due !== null && !(typeof body.due === "string" && body.due.length <= 100) && "due is too long") ||
-    (body.deadline !== undefined && body.deadline !== null && !isIso(body.deadline) && "deadline must be YYYY-MM-DD") ||
-    (body.durationMinutes !== undefined && body.durationMinutes !== null &&
-      !(Number.isInteger(body.durationMinutes) && body.durationMinutes > 0 && body.durationMinutes <= 1440) && "durationMinutes must be 1–1440") ||
-    (body.labels !== undefined &&
-      !(Array.isArray(body.labels) && body.labels.length <= 20 && body.labels.every((l) => typeof l === "string" && l.length <= 60)) && "labels must be a short list of names") ||
-    (body.projectId !== undefined && typeof body.projectId !== "string" && "projectId must be a string") ||
-    (body.sectionId !== undefined && !(typeof body.sectionId === "string" && validTaskId(body.sectionId)) && "sectionId must be an id") ||
-    (body.todoistPriority !== undefined && ![1, 2, 3, 4].includes(body.todoistPriority) && "todoistPriority must be 1–4") ||
-    (body.date !== undefined && body.date !== null && !isIso(body.date) && "date must be YYYY-MM-DD");
+  // Same limits as creating a task (POST /api/tasks) and the MCP's task tools.
+  const problem = taskPatchProblem(body as unknown as Record<string, unknown>);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
-  const { projectId, sectionId, date, ...patch } = body;
-  if (patch.content !== undefined) patch.content = patch.content.trim();
-
   try {
-    // Todoist keeps "move" separate from "update" — do the move first.
-    if (projectId || sectionId) await moveTask(id, { projectId, sectionId });
-    if (date !== undefined) await rescheduleTask(id, date, (await resolveLocation()).timezone);
-    const hasPatch = Object.values(patch).some((v) => v !== undefined);
-    const task = hasPatch ? await updateTask(id, patch) : null;
+    const task = await applyTaskEdit(id, body, (await resolveLocation()).timezone);
     revalidateTag(TODOIST_TAG, { expire: 0 });
     return NextResponse.json({ ok: true, task });
   } catch (err) {

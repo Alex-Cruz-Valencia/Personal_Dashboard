@@ -368,7 +368,7 @@ before they reach Todoist, Google or Gmail.
 
 The dashboard is also an MCP server, so Claude can read it: today (events, conflicts,
 free time, tasks, weather), messages with their AI summaries, the week ahead, tomorrow,
-and Hevy training. Read-only for now.
+Hevy training, and a "what next" breakdown. Read-only unless you turn on task writes.
 
 It's off until you give it a token, and it stays on your computer: on Vercel it also needs
 `DASHBOARD_MCP_REMOTE=true`, which phase one doesn't use.
@@ -387,8 +387,16 @@ It's off until you give it a token, and it stays on your computer: on Vercel it 
 
 3. In Claude Code, ask "what's on my dashboard today?" The dev server must be running.
 
-Tools: `get_today`, `get_messages` (`channel?`, `limit?`), `get_week`, `get_tomorrow`,
-`get_health`. A slice that couldn't be read comes back empty with a note saying why, never
+Tools: `get_today`, `get_focus` (what to do next: ranked tasks with reasons, the next free
+stretch and what fits, a recommended action per calendar conflict, messages to answer),
+`get_messages` (`channel?`, `limit?`), `get_week`, `get_tomorrow`, `get_health`.
+
+**Task writes (opt-in).** With `DASHBOARD_MCP_WRITES=true` in `.env.local` (restart the
+dev server), Claude can also `create_task` (with `fromMessage` to turn a message into a
+task, its sender, subject and link in the notes), `update_task`, `complete_task`,
+`reopen_task` and `list_projects`. Todoist only, with the same checks as the page's task
+routes; there's no delete, nothing sends, and nothing books calendar time. Claude Code asks
+before each call unless you've allowed the tool. A slice that couldn't be read comes back empty with a note saying why, never
 as sample data. Message text is marked as third-party content. Sleep, energy and water
 check-ins live in the browser only, so the MCP can't see them.
 

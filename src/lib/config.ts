@@ -142,6 +142,8 @@ export const config = {
   mcp: {
     token: str("DASHBOARD_MCP_TOKEN"),
     remote: str("DASHBOARD_MCP_REMOTE") === "true",
+    /** Task writes (create, edit, complete, reopen). Off unless turned on; reads work either way. */
+    writes: str("DASHBOARD_MCP_WRITES") === "true",
   },
 
   anthropic: {

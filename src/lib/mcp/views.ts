@@ -43,6 +43,7 @@ const PRIORITY_NAME = { 1: "P1", 2: "P2", 3: "P3", 4: "P4" } as const;
 
 function task(x: Task) {
   return {
+    ...(x.id ? { id: x.id } : {}),
     name: x.name,
     ...(x.todoistPriority ? { priority: PRIORITY_NAME[x.todoistPriority] } : {}),
     project: x.section ? `${x.meta} / ${x.section}` : x.meta,
@@ -107,6 +108,7 @@ export function messagesView(data: DashboardData, opts: { channel?: Channel; lim
   return {
     count: picked.length,
     messages: picked.map((m) => ({
+      key: m.key,
       channel: channelLabel(m.channel),
       from: m.from,
       where: m.where,

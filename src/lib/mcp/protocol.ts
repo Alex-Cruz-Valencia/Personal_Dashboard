@@ -12,8 +12,8 @@ export interface McpTool {
   title?: string;
   description: string;
   inputSchema: { type: "object"; properties?: Record<string, unknown>; required?: string[]; additionalProperties?: boolean };
-  /** Hints for clients: every tool here only reads. */
-  annotations?: { readOnlyHint?: boolean; openWorldHint?: boolean; title?: string };
+  /** Hints for clients, e.g. whether a tool only reads. */
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean; title?: string };
   run(args: Record<string, unknown>): Promise<unknown>;
 }
 

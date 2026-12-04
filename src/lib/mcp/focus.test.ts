@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { MOCK_ARC, MOCK_TODAY, MOCK_USER, MOCK_WEATHER } from "../mock-data";
+import type { DashboardData, Task } from "../types";
+import { fitInto, focusView, rankTasks } from "./focus";
+
+const task = (over: Partial<Task>): Task => ({ name: "Task", priority: 2, meta: "Work", due: "Today", dueHour: null, ...over });
+
+function data(over: Partial<DashboardData> = {}): DashboardData {
+  return {
+    user: MOCK_USER,
+    today: { ...MOCK_TODAY, iso: "2026-12-04", nowHour: 9 },
+    weather: MOCK_WEATHER,
+    dayNote: "",
+    tasks: [],
+    agenda: [],
+    replies: [],
+    waiting: [],
+    messages: [],
+    comms: false,
+    okConflicts: [],
+    arc: MOCK_ARC,
+    weatherArc: MOCK_ARC,
+    googleReconnect: false,
+    week: null,
+    ai: false,
+    canAddTasks: true,
+    clarifyCount: null,
+    allDay: [],
+    triage: {},
+    nudges: {},
+    issues: [],
+    sources: { weather: "live", tasks: "live", calendar: "live", email: "live", summary: "live" },
+    ...over,
+  };
+}
+
+describe("rankTasks", () => {
+  it("puts overdue first, then deadlines, then due soon, then priority", () => {
+    const ranked = rankTasks(
+      [
+        task({ id: "p1", name: "Urgent", todoistPriority: 1 }),
+        task({ id: "soon", name: "Call", dueHour: 10.5, todoistPriority: 4 }),
+        task({ id: "late", name: "Old", overdueDays: 2, todoistPriority: 4 }),
+        task({ id: "dl", name: "Report", deadline: "2026-12-04", todoistPriority: 4 }),
+        task({ id: "plain", name: "Someday", todoistPriority: 4 }),
+      ],
+      "2026-12-04",
+      9,
+    );
+    expect(ranked.map((r) => r.id)).toEqual(["late", "dl", "soon", "p1", "plain"]);
+    expect(ranked[0].why).toEqual(["overdue 2 days"]);
+    expect(ranked[2].why).toEqual(["due at 10:30am"]);
+    expect(ranked[4].why).toEqual(["due today"]);
+  });
+
+  it("counts a task with no planned time as 30 minutes", () => {
+    expect(rankTasks([task({})], "2026-12-04", 9)[0].minutes).toBe(30);
+    expect(rankTasks([task({ durationMinutes: 50 })], "2026-12-04", 9)[0].minutes).toBe(50);
+  });
+});
+
+describe("fitInto", () => {
+  it("takes tasks in rank order, skipping one that's too long", () => {
+    const r = rankTasks(
+      [task({ id: "a", todoistPriority: 1, durationMinutes: 40 }), task({ id: "b", todoistPriority: 2, durationMinutes: 60 }), task({ id: "c", todoistPriority: 3 })],
+      "2026-12-04",
+      9,
+    );
+    expect(fitInto(r, 75).map((x) => x.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("focusView", () => {
+  it("finds the next free stretch and what fits, without booking anything", () => {
+    const v = focusView(
+      data({
+        tasks: [task({ id: "a", name: "Write memo", todoistPriority: 1 })],
+        agenda: [{ name: "Standup", where: "", start: 10, end: 10.5, kind: "meeting" }],
+      }),
+      21,
+    );
+    expect(v.commitment).toBe("Next: Standup (60 min away)");
+    expect(v.nextFreeTime).toEqual({ from: "9:00am", until: "10:00am", minutes: 60 });
+    expect(v.fitsInNextFreeTime).toEqual(["Write memo (30 min)"]);
+    expect(v.focusNext[0]).toEqual({ id: "a", name: "Write memo", project: "Work", minutes: 30, why: ["P1"] });
+    expect(v.notes).toContain("A suggestion only: nothing is booked on the calendar.");
+  });
+
+  it("gives a recommended action for a conflict", () => {
+    const v = focusView(
+      data({
+        agenda: [
+          { name: "Review", where: "", start: 11, end: 12, kind: "meeting" },
+          { name: "Lunch", where: "", start: 11.5, end: 12.5, kind: "personal" },
+        ],
+      }),
+      21,
+    );
+    expect(v.calendarFlags[0]).toMatchObject({ kind: "conflict", title: "Review overlaps Lunch" });
+    expect(v.calendarFlags[0].recommended).toContain("Lunch starts at 11:30am while Review runs until 12:00pm");
+  });
+
+  it("ranks nothing from sample tasks, and flags the evening", () => {
+    const v = focusView(data({ tasks: [task({})], sources: { weather: "live", tasks: "mock", calendar: "live", email: "live", summary: "live" }, today: { ...MOCK_TODAY, iso: "2026-12-04", nowHour: 22 } }), 21);
+    expect(v.focusNext).toEqual([]);
+    expect(v.nextFreeTime).toBeNull();
+    expect(v.windDown).toContain("past wind-down");
+  });
+
+  it("lists messages that need an answer, with their keys", () => {
+    const v = focusView(
+      data({
+        replies: [{ id: "m1", from: "Sam", subject: "Thursday?", age: "1h", note: "Answer yes/no", urgency: 1 }],
+        triage: { m1: { id: "m1", action: "reply", reason: "asks", summary: "Checks Thursday" } },
+      }),
+      21,
+    );
+    expect(v.answerSoon).toEqual([{ key: "personal:m1", channel: "Personal mail", from: "Sam", where: "Thursday?", summary: "Checks Thursday", suggests: "reply" }]);
+  });
+});
