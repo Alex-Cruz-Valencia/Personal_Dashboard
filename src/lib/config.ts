@@ -134,6 +134,16 @@ export const config = {
     schoolCalendar: str("COMPOSIO_SCHOOL_CALENDAR"),
   },
 
+  /**
+   * The dashboard's own MCP server (`/api/mcp`), read-only. Fails closed: no token, no MCP.
+   * Local-first: on Vercel it also needs `DASHBOARD_MCP_REMOTE=true`, so a token copied into a
+   * deployment's env by accident doesn't open it to the internet.
+   */
+  mcp: {
+    token: str("DASHBOARD_MCP_TOKEN"),
+    remote: str("DASHBOARD_MCP_REMOTE") === "true",
+  },
+
   anthropic: {
     apiKey: str("ANTHROPIC_API_KEY"),
     model: str("ANTHROPIC_MODEL") ?? "claude-opus-5",

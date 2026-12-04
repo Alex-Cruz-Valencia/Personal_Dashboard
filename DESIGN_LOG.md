@@ -18,6 +18,18 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-04 — Claude can read the dashboard (MCP, read-only, local first)
+
+**Problem / trigger** — Claude already reaches Todoist, Gmail and Calendar through their own connectors, but not what only the dashboard knows: conflicts across three calendars, one Messages list over Slack, work, school and personal mail with AI summaries, free time before wind-down, the week's load, and Hevy training. Asking Claude "what should I do next?" meant it rebuilt all of that badly, or couldn't.
+
+**Decision** — The dashboard is now an MCP server at `/api/mcp` with five read-only tools (today, messages, week, tomorrow, training). It calls the same loaders the page uses, so every existing safeguard still applies. It is off without a token, refuses web pages from other sites, and stays off on Vercel unless remote use is turned on separately. Phase one is for Claude Code on this computer.
+
+**Reasoning** — Read-only first because it's useful right away and doesn't change who can write to my accounts. The page's honesty rules carry over: a source that failed returns nothing plus the reason, never the sample rows the page also hides, and text other people wrote is labelled as data, since an email could try to instruct Claude. A small hand-written handler (about 100 lines, tools only, no streams or sessions) replaced the official SDK, which brings Express, Hono and a dozen other packages into a deployment that holds my inbox.
+
+**Alternatives considered** — A separate stdio script (duplicates every loader and guard, and can't be reached remotely later); the official MCP SDK (heavier, more surface for little gain at this size); starting with write tools (changes the "a human click before any write" rule, so it gets its own decision).
+
+**Tradeoffs / open questions** — Each call loads the whole dashboard, a few seconds and every source, the same as a page view. Sleep, energy and water check-ins are browser-only, so Claude can't see them. Reaching it from claude.ai or a phone needs the private deployment opened to MCP (Vercel's protection bypass) and likely OAuth, which are later phases.
+
 ## 2026-12-03 — Archive clears the whole conversation, like Gmail
 
 **Problem.** Archive on a Messages row only took that one email out of the inbox. Gmail shows a conversation in the inbox while any message in it is still there, so archiving the latest reply in a longer thread from the dashboard could leave the thread sitting in Gmail's inbox. That isn't what "Archive" means anywhere else.
