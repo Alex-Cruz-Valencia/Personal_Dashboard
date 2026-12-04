@@ -210,6 +210,7 @@ export function MessagesStrip({
                 className={`msgs__tab${shownFilter === c.channel ? " msgs__tab--on" : ""}`}
                 onClick={() => pick(c.channel)}
               >
+                {c.channel === "all" ? null : <ChannelLogo channel={c.channel} />}
                 {c.channel === "all" ? "All" : CHANNELS.find((x) => x.id === c.channel)?.short}
                 <span className="msgs__tab-n">{c.count}</span>
               </button>
@@ -244,9 +245,9 @@ export function MessagesStrip({
                   aria-controls="msgs-list"
                   onClick={() => pick(c.channel)}
                 >
-                  <span>
-                    <span className="attn__count">{c.count}</span> {CHANNELS.find((x) => x.id === c.channel)?.short}
-                  </span>
+                  <ChannelLogo channel={c.channel} />
+                  <span className="msgs__chip-label">{CHANNELS.find((x) => x.id === c.channel)?.short}</span>
+                  <span className="attn__count msgs__chip-n">{c.count}</span>
                 </button>
               </li>
             ))}
@@ -254,13 +255,12 @@ export function MessagesStrip({
               <li>
                 <button
                   type="button"
-                  className="attn__chip attn__chip--waiting"
+                  className="attn__chip attn__chip--waiting msgs__chip"
                   aria-haspopup="dialog"
                   onClick={(e) => setWaitingAt(e.currentTarget)}
                 >
-                  <span>
-                    Waiting on <span className="attn__count">{stillWaiting.length}</span>
-                  </span>
+                  <span className="msgs__chip-label">Waiting on</span>
+                  <span className="attn__count msgs__chip-n">{stillWaiting.length}</span>
                 </button>
               </li>
             ) : null}
@@ -297,6 +297,14 @@ export function MessagesStrip({
 
 /** Reply wears the service it opens: Slack in the dashboard's grape, Gmail in its accent. */
 const replyClass = (c: Channel) => (c === "slack" ? "msgs__reply msgs__reply--slack" : "msgs__reply msgs__reply--gmail");
+
+/** The channel's service logo (Slack, or Gmail for the three inboxes) in the summary chips and tabs. Decorative. */
+function ChannelLogo({ channel }: { channel: Channel }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a 16px static icon; next/image adds nothing here
+    <img className="msgs__chip-logo" src={channel === "slack" ? "/icons/slack.png" : "/icons/gmail.svg"} alt="" width={16} height={16} />
+  );
+}
 
 /**
  * The service's own logo on its Reply button, on a small white tile so the full-color mark reads

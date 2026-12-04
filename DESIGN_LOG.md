@@ -18,6 +18,18 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-03 — Messages summary chips carry their service's logo
+
+**Problem.** The Messages bar was the one place on the page where sources weren't marked by their logo: each chip was a colored tick, a count and a name ("| 2 Slack"), while the rows below and the task and calendar cards all showed Slack, Gmail, Todoist and Google Calendar marks. It also looked plainer than the rest of the bar's neighbors.
+
+**Decision.** Each channel chip is now a soft pill: the service's logo (Slack, or Gmail for work, school and personal mail), the channel's name, then its count in a small round badge tinted with the channel's color (the same grape / sage / tangerine / graphite as that channel's rows). Waiting on gets the same pill with a neutral badge. Open, the tab row shows the logos too. Same in clean and cards, light, clay and dark.
+
+**Why.** The logo is the fastest way to recognize a service, and it matches every other source mark on the page now. Three inboxes share Gmail's logo, so the tinted count keeps them apart and still ties each chip to its rows. Name first, count second reads as "Slack, 2", like a tab with a badge.
+
+**Alternatives considered.** Keeping the colored tick beside the logo (two markers for one thing, busier); a separate logo per inbox (there isn't one: all three are Gmail); logo with the count before the name, as before (the number then sits between two marks).
+
+**Tradeoffs.** Pills take a little more width than the old text chips, so on a phone the bar wraps one chip sooner.
+
 ## 2026-12-03 — Todoist and Google Calendar logos on their cards
 
 **Problem.** The Messages strip's Gmail and Slack icons made it obvious where each row comes from, and that read well. The task and calendar cards gave no such cue, so the page said where messages came from but not where tasks and events lived, or where an edit would land.
