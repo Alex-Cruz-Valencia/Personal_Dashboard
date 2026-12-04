@@ -32,6 +32,7 @@ interface GmailMessage {
   /** Gmail's preview of the text, HTML entities encoded. */
   snippet?: string;
   id: string;
+  threadId?: string;
   internalDate: string;
   labelIds?: string[];
   payload?: { headers?: { name: string; value: string }[] };
@@ -159,6 +160,7 @@ export async function getReplies(): Promise<Reply[]> {
       const { note, urgency } = classify(msg, subject);
       return {
         id: msg.id,
+        threadId: msg.threadId,
         from: displayName(header(msg, "From")),
         subject,
         age: relativeAge(new Date(Number(msg.internalDate)), now),
@@ -481,6 +483,15 @@ async function modifyThread(id: string, change: { addLabelIds?: string[]; remove
     body: JSON.stringify(change),
   });
   if (!res.ok) throw new Error(`Gmail modify responded ${res.status}`);
+}
+
+/**
+ * Archive the whole conversation, like Gmail's own button: every message in it leaves the inbox,
+ * so the thread doesn't linger there through an earlier message. `undo` puts the thread back.
+ * A later reply still arrives in the inbox and brings the conversation back.
+ */
+export async function archiveThread(id: string, undo = false): Promise<void> {
+  await modifyThread(id, undo ? { addLabelIds: ["INBOX"] } : { removeLabelIds: ["INBOX"] });
 }
 
 /** Clarified: the thread leaves the to-do label. Everything else about it stays as it was. */

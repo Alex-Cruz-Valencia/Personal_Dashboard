@@ -2,7 +2,8 @@
  * The one write route for Messages, `POST /api/messages/action`: checks a request body before
  * anything reaches Slack or Gmail. Pure, tested directly.
  *
- * - archive / unarchive: email only (work, school, personal); unarchive is the undo.
+ * - archive / unarchive: email only (work, school, personal); unarchive is the undo. With a
+ *   `threadId` the whole conversation moves, as Gmail's own Archive does; without, the one message.
  * - read: Slack only; moves the conversation's read cursor to that message.
  */
 
@@ -15,6 +16,8 @@ export interface ActionRequest {
   action: WriteAction;
   /** Gmail: the message id. Slack: the channel id and message ts. */
   messageId?: string;
+  /** Email: the conversation, when the row knows it. */
+  threadId?: string;
   slack?: { channel: string; ts: string };
 }
 
@@ -25,7 +28,7 @@ const MAIL: Channel[] = ["work", "school", "personal"];
 
 /** The request, or null when anything about it is off. */
 export function parseAction(body: unknown): ActionRequest | null {
-  const b = body as { channel?: unknown; action?: unknown; sourceId?: unknown } | null;
+  const b = body as { channel?: unknown; action?: unknown; sourceId?: unknown; threadId?: unknown } | null;
   if (!b || typeof b.sourceId !== "string") return null;
   const channel = b.channel as Channel;
   const action = b.action as WriteAction;
@@ -38,7 +41,9 @@ export function parseAction(body: unknown): ActionRequest | null {
   }
   if (action === "archive" || action === "unarchive") {
     if (!MAIL.includes(channel) || !GMAIL_ID.test(b.sourceId)) return null;
-    return { channel, action, messageId: b.sourceId };
+    if (b.threadId === undefined || b.threadId === null) return { channel, action, messageId: b.sourceId };
+    if (typeof b.threadId !== "string" || !GMAIL_ID.test(b.threadId)) return null;
+    return { channel, action, messageId: b.sourceId, threadId: b.threadId };
   }
   return null;
 }

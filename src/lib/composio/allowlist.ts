@@ -1,7 +1,7 @@
 /**
  * The only Composio tools the dashboard may run. Composio's key can do far more (send email,
  * post to Slack), so this list is the real guarantee: reads, marking a Slack conversation read,
- * and moving a Gmail message in or out of the inbox. Nothing that sends, posts, replies, drafts
+ * and moving a Gmail message or conversation in or out of the inbox. Nothing that sends, posts, replies, drafts
  * or deletes. Pure, so it is tested directly; `client.ts` checks every call against it.
  */
 
@@ -17,6 +17,8 @@ export const WRITE_TOOLS = [
   "SLACK_SET_READ_CURSOR_IN_A_CONVERSATION",
   /** Limited below to INBOX and UNREAD: archive, unarchive (undo), mark read. */
   "GMAIL_ADD_LABEL_TO_EMAIL",
+  /** The same, for a whole conversation: Archive clears the thread, as Gmail's own button does. */
+  "GMAIL_MODIFY_THREAD_LABELS",
 ] as const;
 
 export type ComposioTool = (typeof READ_TOOLS)[number] | (typeof WRITE_TOOLS)[number];
@@ -38,14 +40,14 @@ const labelList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : 
 /** Throws unless this exact call is one the dashboard is allowed to make. */
 export function assertAllowed(slug: string, args: Record<string, unknown>): asserts slug is ComposioTool {
   if (!ALLOWED.has(slug)) throw new ToolNotAllowedError(`Composio tool not allowed: ${slug}`);
-  if (slug === "GMAIL_ADD_LABEL_TO_EMAIL") {
+  if (slug === "GMAIL_ADD_LABEL_TO_EMAIL" || slug === "GMAIL_MODIFY_THREAD_LABELS") {
     const labels = [...labelList(args.add_label_ids), ...labelList(args.remove_label_ids)];
     if (!labels.length || labels.some((l) => !LABELS.has(l))) {
       throw new ToolNotAllowedError("Only INBOX and UNREAD may change through Composio");
     }
   }
   // Gmail reads stay on the connected account; never another mailbox by address.
-  if ((slug === "GMAIL_FETCH_EMAILS" || slug === "GMAIL_GET_PROFILE" || slug === "GMAIL_ADD_LABEL_TO_EMAIL") && args.user_id != null && args.user_id !== "me") {
+  if ((slug === "GMAIL_FETCH_EMAILS" || slug === "GMAIL_GET_PROFILE" || slug === "GMAIL_ADD_LABEL_TO_EMAIL" || slug === "GMAIL_MODIFY_THREAD_LABELS") && args.user_id != null && args.user_id !== "me") {
     throw new ToolNotAllowedError("Gmail calls must use the connected account (user_id \"me\")");
   }
 }

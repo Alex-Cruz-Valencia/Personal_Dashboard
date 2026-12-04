@@ -12,6 +12,15 @@ describe("fromReplies", () => {
     expect(withSnippet.text).toBe("Please confirm your start date by Friday.");
     expect(without.text).toBe("FYI");
   });
+
+  it("carries the Gmail thread for whole-conversation archive", () => {
+    const [a, b] = fromReplies([
+      { id: "p1", threadId: "t1", from: "A", subject: "S", age: "1d", note: "FYI", urgency: 3 },
+      { id: "p2", from: "B", subject: "S", age: "1d", note: "FYI", urgency: 3 },
+    ]);
+    expect(a.threadId).toBe("t1");
+    expect(b).not.toHaveProperty("threadId");
+  });
 });
 
 describe("attachTriage", () => {

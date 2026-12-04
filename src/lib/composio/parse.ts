@@ -186,6 +186,7 @@ export function mailWaiting(fetched: GmailFetched[], channel: Exclude<Channel, "
         key: `${channel}:${m.messageId}`,
         channel,
         sourceId: m.messageId,
+        ...(m.threadId ? { threadId: m.threadId } : {}),
         from: senderName(m.sender),
         where: subject,
         text: body || subject,

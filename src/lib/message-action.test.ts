@@ -7,6 +7,18 @@ describe("parseAction", () => {
     expect(parseAction({ channel: "personal", action: "unarchive", sourceId: "18c2f0a9b1d3e4f5" })?.action).toBe("unarchive");
   });
 
+  it("carries the conversation for whole-thread archive", () => {
+    expect(parseAction({ channel: "school", action: "archive", sourceId: "18c2f0a9b1d3e4f5", threadId: "18c2f0a9b1d3e4f0" })).toEqual({
+      channel: "school",
+      action: "archive",
+      messageId: "18c2f0a9b1d3e4f5",
+      threadId: "18c2f0a9b1d3e4f0",
+    });
+    expect(parseAction({ channel: "personal", action: "unarchive", sourceId: "18c2f0a9b1d3e4f5", threadId: "18c2f0a9b1d3e4f0" })?.threadId).toBe("18c2f0a9b1d3e4f0");
+    expect(parseAction({ channel: "work", action: "archive", sourceId: "18c2f0a9b1d3e4f5", threadId: "../x" })).toBeNull();
+    expect(parseAction({ channel: "work", action: "archive", sourceId: "18c2f0a9b1d3e4f5", threadId: 42 })).toBeNull();
+  });
+
   it("accepts mark read on Slack only", () => {
     expect(parseAction({ channel: "slack", action: "read", sourceId: "D0AB12CD3:1764790000.123456" })).toEqual({
       channel: "slack",
