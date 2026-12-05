@@ -388,6 +388,24 @@ export function updateTask(id: string, patch: TaskPatch): Promise<unknown> {
   return todoistWrite(`/tasks/${id}`, "POST", body);
 }
 
+/**
+ * One edit as `PATCH /api/tasks/[id]` and the MCP's `update_task` apply it, after `taskPatchProblem`:
+ * the move first (Todoist keeps it separate from "update"), then a date change that keeps the time
+ * and repeat, then the remaining fields.
+ */
+export async function applyTaskEdit(
+  id: string,
+  edit: TaskPatch & { projectId?: string; sectionId?: string; date?: string | null },
+  timezone: string,
+): Promise<unknown> {
+  const { projectId, sectionId, date, ...patch } = edit;
+  if (patch.content !== undefined) patch.content = patch.content.trim();
+  if (projectId || sectionId) await moveTask(id, { projectId, sectionId });
+  if (date !== undefined) await rescheduleTask(id, date, timezone);
+  const hasPatch = Object.values(patch).some((v) => v !== undefined);
+  return hasPatch ? updateTask(id, patch) : null;
+}
+
 /** Move a task to a project, or to a section (Todoist keeps this separate from update). */
 export function moveTask(id: string, to: { projectId?: string; sectionId?: string }): Promise<unknown> {
   return todoistWrite(

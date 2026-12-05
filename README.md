@@ -356,12 +356,49 @@ Routes: `POST /api/replies/[id]/draft`, `POST /api/replies/[id]/draft/save`,
 | `GET /api/auth/google` | start Google OAuth |
 | `GET /api/auth/google/callback` | OAuth redirect target |
 | `GET /api/auth/google/logout` | clear stored Google tokens (works typed into the address bar, not from a link on another site) |
+| `POST /api/mcp` | the dashboard's MCP server for Claude (read-only; needs `DASHBOARD_MCP_TOKEN`, see below) |
 
 Every route that writes (`POST`/`PATCH`/`DELETE`, and the logout link) refuses
 requests coming from another website with a 403 (`rejectCrossSite`,
 [`src/lib/request-guard.ts`](src/lib/request-guard.ts)), so a page open in the
 same browser can't act on a running dashboard. Ids in the path are validated
 before they reach Todoist, Google or Gmail.
+
+## Claude MCP
+
+The dashboard is also an MCP server, so Claude can read it: today (events, conflicts,
+free time, tasks, weather), messages with their AI summaries, the week ahead, tomorrow,
+Hevy training, and a "what next" breakdown. Read-only unless you turn on task writes.
+
+It's off until you give it a token, and it stays on your computer: on Vercel it also needs
+`DASHBOARD_MCP_REMOTE=true`, which phase one doesn't use.
+
+1. Add a long random token to `.env.local` (never commit it):
+
+   ```bash
+   printf '\nDASHBOARD_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env.local
+   ```
+
+2. Restart `npm run dev`, then connect Claude Code (user scope, so it works from any folder):
+
+   ```bash
+   claude mcp add --scope user --transport http morning-dashboard http://localhost:3000/api/mcp --header "Authorization: Bearer $(grep '^DASHBOARD_MCP_TOKEN=' .env.local | cut -d= -f2-)"
+   ```
+
+3. In Claude Code, ask "what's on my dashboard today?" The dev server must be running.
+
+Tools: `get_today`, `get_focus` (what to do next: ranked tasks with reasons, the next free
+stretch and what fits, a recommended action per calendar conflict, messages to answer),
+`get_messages` (`channel?`, `limit?`), `get_week`, `get_tomorrow`, `get_health`.
+
+**Task writes (opt-in).** With `DASHBOARD_MCP_WRITES=true` in `.env.local` (restart the
+dev server), Claude can also `create_task` (with `fromMessage` to turn a message into a
+task, its sender, subject and link in the notes), `update_task`, `complete_task`,
+`reopen_task` and `list_projects`. Todoist only, with the same checks as the page's task
+routes; there's no delete, nothing sends, and nothing books calendar time. Claude Code asks
+before each call unless you've allowed the tool. A slice that couldn't be read comes back empty with a note saying why, never
+as sample data. Message text is marked as third-party content. Sleep, energy and water
+check-ins live in the browser only, so the MCP can't see them.
 
 ## Scripts
 

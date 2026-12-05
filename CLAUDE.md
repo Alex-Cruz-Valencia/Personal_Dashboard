@@ -207,6 +207,20 @@
   60 background calls/hour per instance. The queue seeds from it (`seedTriage`/`cachedTriage`), so
   it opens filled in; `/api/replies/triage` is the fallback and writes to the same store.
   `npm run llm:models` lists model ids.
+- **Dashboard MCP** (`POST /api/mcp`, 2026-12-04): a stateless MCP server for Claude, read-only.
+  `lib/mcp/protocol.ts` is a hand-rolled JSON-RPC handler (initialize, ping, tools/list, tools/call;
+  JSON answers, no SSE or sessions; no SDK dependency). `lib/mcp/access.ts` fails closed: no
+  `DASHBOARD_MCP_TOKEN` → 404; on Vercel also needs `DASHBOARD_MCP_REMOTE=true`; a foreign `Origin` → 403;
+  `Authorization: Bearer` compared in equal time → 401. Tools in `lib/mcp/tools.ts` (`get_today`,
+  `get_messages`, `get_week`, `get_tomorrow`, `get_health`) call the page's own loaders; shapes are pure in
+  `lib/mcp/views.ts`. Rules: a slice that isn't `live` returns nothing plus a note (never sample rows);
+  third-party text carries `THIRD_PARTY_NOTE`; unexpected errors stay generic. Browser-only health
+  check-ins aren't reachable. `get_focus` (`lib/mcp/focus.ts`, pure `rankTasks`/`fitInto`) ranks tasks
+  (overdue > deadline > due within 3h > priority; 30 min when unplanned) and suggests, never books.
+  Writes only with `DASHBOARD_MCP_WRITES=true`: Todoist create/update/complete/reopen (+ `list_projects`),
+  no delete. They share the task routes' checks (`lib/tasks/validate.ts`) and apply step (`applyTaskEdit`);
+  args map in `lib/mcp/task-args.ts` (P1–P4; `fromMessage` adds a server-written source line). Any new write
+  tool must reuse an existing route's logic and guards, never send, and never book calendar time.
 - **Clarify** (`Clarify.tsx`, opened by a faint "Clarify" in the task card's footer, shown only when
   `DashboardData.clarifyCount` is above zero, with no count on the page): `ClarifyPanel` replaces the task card's contents, with the calendar
   still beside it, as a one-at-a-time queue of Inbox tasks
