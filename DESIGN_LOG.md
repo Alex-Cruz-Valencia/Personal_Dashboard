@@ -18,6 +18,30 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-04 — Claude can manage tasks and say what to do next (MCP writes, opt-in)
+
+**Problem / trigger** — With read access alone, Claude could say what mattered but then I still had to go and do it myself. I asked for task edits, a way to act on a message's suggested step, and a breakdown of what to focus on next.
+
+**Decision** — A `get_focus` tool ranks today's tasks with their reasons (overdue, then deadlines, then due within three hours, then priority), names the next free stretch and which top tasks fit in it, gives a recommended action for each calendar conflict or back-to-back, and lists up to three messages that need an answer. Behind a separate switch (`DASHBOARD_MCP_WRITES=true`), Claude can create, edit, complete and reopen Todoist tasks, and turn a message into a task.
+
+**Reasoning** — These are the writes with the smallest blast radius: every one can be undone (completing undoes a new task; reopen undoes a completion), and none is a delete. They go through exactly the checks and Todoist calls the page's task routes use, moved into one shared helper, so the MCP can't do anything the page wouldn't. The old rule, "a human click before any write", becomes Claude Code's own per-call permission prompt, which is still a person approving each change. The focus breakdown is deterministic rather than AI, so it's the same every time and Claude can explain it; it suggests and never books calendar time, since I don't want time blocks. When a task comes from a message, the server writes its source line from the message's own sender, subject and link, so the message's text can't put words in the task beyond its own subject.
+
+**Alternatives considered** — Archiving or marking messages read through the MCP (Gmail and Slack changes are harder to notice if Claude gets them wrong; next phase, with undo); creating or moving calendar events for conflicts (real events involve other people, and time blocks are something I avoid); an AI-written plan (slower, varies between calls, and the dashboard's own AI was down anyway).
+
+**Tradeoffs / open questions** — Writes are off by default and only work locally for now. Tasks made from personal email have no Gmail link yet (the Messages rows don't carry one). A recommended action for a conflict is text only, so acting on it still happens in Calendar.
+
+## 2026-12-04 — Claude can read the dashboard (MCP, read-only, local first)
+
+**Problem / trigger** — Claude already reaches Todoist, Gmail and Calendar through their own connectors, but not what only the dashboard knows: conflicts across three calendars, one Messages list over Slack, work, school and personal mail with AI summaries, free time before wind-down, the week's load, and Hevy training. Asking Claude "what should I do next?" meant it rebuilt all of that badly, or couldn't.
+
+**Decision** — The dashboard is now an MCP server at `/api/mcp` with five read-only tools (today, messages, week, tomorrow, training). It calls the same loaders the page uses, so every existing safeguard still applies. It is off without a token, refuses web pages from other sites, and stays off on Vercel unless remote use is turned on separately. Phase one is for Claude Code on this computer.
+
+**Reasoning** — Read-only first because it's useful right away and doesn't change who can write to my accounts. The page's honesty rules carry over: a source that failed returns nothing plus the reason, never the sample rows the page also hides, and text other people wrote is labelled as data, since an email could try to instruct Claude. A small hand-written handler (about 100 lines, tools only, no streams or sessions) replaced the official SDK, which brings Express, Hono and a dozen other packages into a deployment that holds my inbox.
+
+**Alternatives considered** — A separate stdio script (duplicates every loader and guard, and can't be reached remotely later); the official MCP SDK (heavier, more surface for little gain at this size); starting with write tools (changes the "a human click before any write" rule, so it gets its own decision).
+
+**Tradeoffs / open questions** — Each call loads the whole dashboard, a few seconds and every source, the same as a page view. Sleep, energy and water check-ins are browser-only, so Claude can't see them. Reaching it from claude.ai or a phone needs the private deployment opened to MCP (Vercel's protection bypass) and likely OAuth, which are later phases.
+
 ## 2026-12-03 — Archive clears the whole conversation, like Gmail
 
 **Problem.** Archive on a Messages row only took that one email out of the inbox. Gmail shows a conversation in the inbox while any message in it is still there, so archiving the latest reply in a longer thread from the dashboard could leave the thread sitting in Gmail's inbox. That isn't what "Archive" means anywhere else.
