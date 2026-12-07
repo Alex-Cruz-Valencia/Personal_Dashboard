@@ -32,6 +32,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     noteStyle: settings.noteStyle,
     use24: settings.timeFormat === "24-hour",
     windDown: settings.windDown,
+    off: settings.off,
   });
   // Once the page is out: triage any email or Waiting on thread not looked at yet, so the queue opens
   // already filled in. Only when this render has real mail (`email` live) and something is missing.
@@ -41,7 +42,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     const fresh = live ? data.replies.filter((r) => r.id && !(r.id in data.triage)) : [];
     const freshWaiting = live ? data.waiting.filter((w) => !(w.id in data.nudges)) : [];
     const freshOthers = messageTriageInputs(data.messages).filter((o) => !(o.id in data.triage));
-    if (fresh.length || freshWaiting.length || freshOthers.length) after(() => fillTriage(fresh, freshWaiting, freshOthers));
+    // The AI turned off in this browser means no background model calls either.
+    if (data.ai && (fresh.length || freshWaiting.length || freshOthers.length)) after(() => fillTriage(fresh, freshWaiting, freshOthers));
   }
   const sky = parseSkyPreview(sp) ?? (settings.skyWeather === "auto" ? null : { ...data.weather.sky, kind: settings.skyWeather });
   // Preview only: ?now=14.5 shows the page as if it were 2:30pm (greeting, scenes, curve), and ?part=golden
