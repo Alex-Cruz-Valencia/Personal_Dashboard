@@ -2605,13 +2605,26 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .clarify__raw { margin: 6px 0 2px; font-size: 16px; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
 .clarify__from { margin: 0; font-size: 13px; color: var(--ink-soft); }
 .clarify__body { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 170px; overflow-y: auto; }
-.clarify__decide { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.clarify__decide { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); outline: none; }
 .clarify__seg { display: flex; gap: 4px; }
 .clarify__seg-btn { flex: 1; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: none; color: var(--ink-soft); cursor: pointer; }
 .clarify__seg-btn.is-on { color: var(--ink); border-color: var(--ink-faint); background: var(--surface-2); font-weight: 700; }
 .clarify__others { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 .clarify__skip { margin-left: auto; }
 .clarify__note { margin: 8px 0 0; font-size: 13.5px; color: var(--ink-soft); }
+.clarify__issue strong { color: var(--ink); }
+/* The model's question (Clarify, 2026-12-06): answers to tap, 44px for touch, then your own words. */
+.clarify__ask { display: grid; gap: 8px; padding: 10px 12px; border-left: 2px solid var(--accent); background: var(--surface-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.clarify__ask-q { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.clarify__ask-round { font-weight: 400; color: var(--ink-soft); font-size: 12.5px; }
+.clarify__ask-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.clarify__choice { font: inherit; font-size: 13.5px; font-weight: 600; min-height: 44px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.clarify__choice:hover:not(:disabled) { border-color: var(--ink-faint); }
+.clarify__ask-own { display: flex; gap: 6px; }
+.clarify__ask-own .taskedit__text { flex: 1; min-width: 0; min-height: 44px; }
+.clarify__ask-own .rq__btn { min-height: 44px; }
+.clarify__ask-drop { justify-self: start; font: inherit; font-size: 12.5px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.clarify__ask-drop:hover:not(:disabled) { color: var(--ink); }
 .clarify__end { display: grid; justify-items: center; gap: 10px; padding: 48px 0; text-align: center; }
 .clarify__end-big { margin: 0; font-size: 21px; font-weight: 700; }
 /* Stacked layouts scroll the page, not the card (as the task list does), so the card grows to fit. */

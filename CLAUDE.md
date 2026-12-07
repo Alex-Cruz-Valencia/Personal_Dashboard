@@ -228,9 +228,15 @@
   (`config.google.todoLabel`, default `@@TO-DO`; `getTodoThreads`, threads not messages).
   `GET /api/clarify` lists, `GET /api/clarify/message/[id]` loads the text,
   `POST /api/clarify/thread/[id]` clears/files/trashes the thread. `POST /api/clarify/suggest`
-  (`lib/llm/clarify.ts`, `parseClarify`, six items per call) fills the form; writes are clicks
+  (`lib/llm/clarify.ts` sends; the pure prompt and `parseClarify` are in `clarify-parse.ts`, six items per
+  call) fills the form; writes are clicks
   on the normal task/event routes. An item leaves only with a real home: a project other than
   Inbox (`Project.inbox`), the calendar, a label, or finished. Skips last for the session.
+  The model may return `ask` (one question, 2–4 choices) beside its best guess; an answer re-runs that
+  item alone with `answers` (the route refuses answers on a multi-item request), kept in `<my_answers>`
+  after `<item>`, never inside it; prompt text has `<`/`>` stripped. `MAX_ROUNDS` (3) then forces a guess.
+  `/api/clarify` and `/suggest` return `issues` (SourceIssues), never a vague partial flag. Demo mode
+  serves `lib/clarify-sample.ts` items, canned suggestions and sample projects in `/api/tasks/meta`.
 - **Day review** (`DayReview.tsx`, `ReviewPrompt.tsx`, `lib/day-review.ts`, open state in `lib/review-state.ts`):
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue

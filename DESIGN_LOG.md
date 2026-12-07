@@ -18,6 +18,18 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-06 — Clarify asks when it can't tell
+
+**Problem / trigger** — Clarify is for a weekly Saturday session: turn the Inbox and to-do emails into real commitments, with the AI doing most of the work. But a rough note like "evie budget thing" doesn't say which project it belongs to, and the model had two choices: guess (and I'd fix it), or leave the field blank (and I'd fill it in). Either way the work came back to me, and a confident wrong guess was the worse of the two.
+
+**Decision** — The model can now ask one short question per item, with two to four answers to tap, and it still fills in its best guess beside the question. Tapping an answer (or pressing 1–4, or typing one) asks again about that item only, with everything I've answered so far. After three questions it has to settle on a guess, which stays editable. "Skip the question, use the guess" drops the question. The question sits above the form, the form stays filled in while it waits, and nothing is written until I click, as before.
+
+**Reasoning** — Asking only costs something when the model is unsure: questions arrive in the same batched call as the suggestions, so a confident batch costs nothing extra. My answers go to the model in their own `<my_answers>` block after the item, marked as mine and trusted, while the item stays untrusted inside `<item>`. Angle brackets are stripped from both, so an email can't close its own tag and pose as my answer. Each answer re-runs one item, so the prompt stays small and well under the 12k cap. A cap of three rounds keeps a vague item from turning into an interview.
+
+**Alternatives considered** — (b) A separate "ask" call for each low-confidence item: an extra call per item, and it depends on a confidence score the model doesn't report reliably. (c) A short chat thread per item: open-ended, more tokens, hard to check, and it turns a quick decision into a conversation. Both make the common case (the model knows) slower or costlier to help the rare one.
+
+**Tradeoffs / open questions** — Each answer is a model call against the shared hourly cap of 30, so a long session full of questions could hit it. If that happens, Clarify could get its own allowance. The model sometimes asks when it could just guess; the prompt tells it not to ask merely to confirm. Demo mode now shows three sample items, one of which asks, with canned answers and no model; saving refuses as every demo write does. A source that fails to load now says which one and why (a `SourceIssue`) instead of "one source didn't answer", and so do missing projects or labels behind a suggestion.
+
 ## 2026-12-04 — Claude can manage tasks and say what to do next (MCP writes, opt-in)
 
 **Problem / trigger** — With read access alone, Claude could say what mattered but then I still had to go and do it myself. I asked for task edits, a way to act on a message's suggested step, and a breakdown of what to focus on next.
