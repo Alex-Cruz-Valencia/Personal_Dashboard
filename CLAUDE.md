@@ -156,7 +156,12 @@
     thread via `GMAIL_MODIFY_THREAD_LABELS`) — never add a send/post/draft/delete tool. Archive takes the
     whole conversation (`Message.threadId`; `archiveThread` for personal), like Gmail's button. Writes: `POST /api/messages/action` (`parseAction`). Later/Mark read/Make task hide
     rows via `reply-state` (personal by message id, others by `Message.key`). `?comms=preview` = sample rows.
-    Row text is the message's own preview (`Reply.snippet` for personal). Background triage covers Composio
+    Row text is the message's own preview (`Reply.snippet` for personal). Clicking a row opens the whole message
+    in place (`MessageFull.tsx`, 2026-12-07): `GET /api/messages/full` (`parseFullRequest`, `rejectCrossSite`) loads
+    personal mail via `getMailConversation` (`googleFetch`, thread or message) and work/school/Slack via
+    `composio/full.ts` (read tools only; a too-large thread falls back to the one message; Slack thread from
+    `Message.threadTs`, parsed from the permalink). Pure shaping in `lib/full-message.ts`; rendered as text only
+    (`linkify`), never provider HTML. Background triage covers Composio
     rows too (`messageTriageInputs`: preview text only, keyed by `Message.key`) and returns a `summary`;
     `attachTriage` puts it on rows as the "AI" line. `llm/client.ts` reports redirects/HTML as unavailable.
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):

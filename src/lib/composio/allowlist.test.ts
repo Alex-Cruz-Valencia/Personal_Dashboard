@@ -34,6 +34,8 @@ describe("assertAllowed", () => {
 
   it("keeps Gmail on the connected account", () => {
     expect(() => assertAllowed("GMAIL_FETCH_EMAILS", { user_id: "someone@example.com" })).toThrow(/connected account/);
+    expect(() => assertAllowed("GMAIL_FETCH_MESSAGE_BY_THREAD_ID", { thread_id: "t1", user_id: "someone@example.com" })).toThrow(/connected account/);
+    expect(() => assertAllowed("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: "m1", user_id: "me" })).not.toThrow();
     expect(() => assertAllowed("GMAIL_FETCH_EMAILS", { user_id: "me" })).not.toThrow();
   });
 

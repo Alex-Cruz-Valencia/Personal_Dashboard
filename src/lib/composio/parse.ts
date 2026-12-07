@@ -3,6 +3,7 @@
  * tested directly. Composio returns the provider's own JSON, sometimes under `data_preview`.
  */
 
+import { threadFromPermalink } from "@/lib/full-message";
 import type { Channel, Message } from "@/lib/messages";
 import type { Urgency } from "@/lib/types";
 
@@ -105,10 +106,12 @@ export function slackWaiting(input: {
     const dm = m.channel.is_im;
     const where = dm ? "DM" : m.channel.is_mpim ? "Group DM" : mention ? `@you in #${m.channel.name ?? "channel"}` : `#${m.channel.name ?? "channel"}`;
     const urgency: Urgency = /\?/.test(text) || mention ? 1 : 2;
+    const threadTs = threadFromPermalink(m.permalink);
     return {
       key: `slack:${m.channel.id}:${m.ts}`,
       channel: "slack" as const,
       sourceId: `${m.channel.id}:${m.ts}`,
+      ...(threadTs && threadTs !== m.ts ? { threadTs } : {}),
       from: slackName(m.username),
       where: count > 1 ? `${where} · ${count} new` : where,
       text,

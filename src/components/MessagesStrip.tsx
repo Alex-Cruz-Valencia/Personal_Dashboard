@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { MessageFull } from "./MessageFull";
 import { NewTaskForm } from "./NewTaskForm";
 import { attentionChips, buildAttention, type AttentionChip, type AttentionItem } from "@/lib/attention";
 import { useDismissedConflicts } from "@/lib/conflict-state";
@@ -353,12 +354,64 @@ function MessageList({
   todayIso: string;
   onTaskDone: (m: Message) => void;
 }) {
+  // The rows opened to their whole message: the card's second level. Several can be open.
+  const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const toggleRead = (key: string) =>
+    setRead((s) => {
+      const next = new Set(s);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const actions = (m: Message) =>
+    actionsFor(m.channel)
+      .filter((a) => a !== "task" || canTask || m.preview)
+      .map((a) =>
+        a === "reply" && !m.preview ? (
+          <a key={a} className={`rq__btn ${replyClass(m.channel)}`} href={m.url ?? gmailLink(m.sourceId)} target="_blank" rel="noreferrer">
+            <ServiceMark channel={m.channel} />
+            {actionLabel(m.channel, a)}
+          </a>
+        ) : (
+          <button
+            key={a}
+            type="button"
+            className={`rq__btn${a === "reply" ? ` ${replyClass(m.channel)}` : ""}`}
+            aria-expanded={a === "task" ? tasking === m.key : undefined}
+            onClick={() => onAction(m, a)}
+          >
+            {a === "reply" ? <ServiceMark channel={m.channel} /> : null}
+            {actionLabel(m.channel, a)}
+          </button>
+        ),
+      );
   return (
     <div className="msgs__body" id="msgs-list">
       <ul className="msgs__rows">
-        {messages.map((m) => (
-          <li key={m.key} className={`msgs__row msgs__row--${m.channel}`}>
-            <div className="msgs__main">
+        {messages.map((m) => {
+          const isOpen = read.has(m.key);
+          return (
+          <li key={m.key} className={`msgs__row msgs__row--${m.channel}${isOpen ? " msgs__row--read" : ""}`}>
+            <div
+              className="msgs__main msgs__main--toggle"
+              role="button"
+              tabIndex={0}
+              aria-expanded={isOpen}
+              aria-controls={`mfull-${m.key}`}
+              aria-label={`${isOpen ? "Close" : "Read"} the full message from ${m.from}: ${m.where}`}
+              onClick={() => {
+                // Selecting text in the row shouldn't fold it.
+                if (window.getSelection()?.toString()) return;
+                toggleRead(m.key);
+              }}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  toggleRead(m.key);
+                }
+              }}
+            >
               <div className="msgs__meta">
                 <span className="msgs__ch" title={channelLabel(m.channel)}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- a 14px static icon; next/image adds nothing here */}
@@ -369,7 +422,7 @@ function MessageList({
                 <span className="msgs__where">{m.where}</span>
                 <span className="msgs__age">{m.age}</span>
               </div>
-              <p className="msgs__text">{m.text}</p>
+              {isOpen ? null : <p className="msgs__text">{m.text}</p>}
               {ai && m.suggestion ? (
                 <p className="msgs__sug">
                   <span className="msgs__sug-kicker">AI</span>{" "}
@@ -386,27 +439,12 @@ function MessageList({
                 </p>
               ) : null}
             </div>
-            <div className="msgs__acts">
-              {actionsFor(m.channel).filter((a) => a !== "task" || canTask || m.preview).map((a) =>
-                a === "reply" && !m.preview ? (
-                  <a key={a} className={`rq__btn ${replyClass(m.channel)}`} href={m.url ?? gmailLink(m.sourceId)} target="_blank" rel="noreferrer">
-                    <ServiceMark channel={m.channel} />
-                    {actionLabel(m.channel, a)}
-                  </a>
-                ) : (
-                  <button
-                    key={a}
-                    type="button"
-                    className={`rq__btn${a === "reply" ? ` ${replyClass(m.channel)}` : ""}`}
-                    aria-expanded={a === "task" ? tasking === m.key : undefined}
-                    onClick={() => onAction(m, a)}
-                  >
-                    {a === "reply" ? <ServiceMark channel={m.channel} /> : null}
-                    {actionLabel(m.channel, a)}
-                  </button>
-                ),
-              )}
-            </div>
+            <div className="msgs__acts">{actions(m)}</div>
+            {isOpen ? (
+              <div className="msgs__full" id={`mfull-${m.key}`}>
+                <MessageFull m={m} url={m.url ?? (m.channel === "personal" && !m.preview ? gmailLink(m.sourceId) : undefined)} actions={actions(m)} />
+              </div>
+            ) : null}
             {errors[m.key] ? (
               <p className="msgs__err" role="alert">
                 {errors[m.key]}
@@ -427,7 +465,8 @@ function MessageList({
               </div>
             ) : null}
           </li>
-        ))}
+          );
+        })}
       </ul>
       {messages.some((m) => m.preview) ? (
         <p className="msgs__foot">Sample rows stand in for Slack, work and school until Composio is connected.</p>

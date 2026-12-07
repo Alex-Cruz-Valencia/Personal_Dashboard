@@ -18,6 +18,36 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-07 — A message row opens in place to the whole message, looking like Gmail or Slack
+
+**Problem.** A Messages row shows a line or two of preview. That's often not enough to decide whether to
+reply, archive or make a task, so every decision meant leaving for Gmail or Slack.
+
+**Decision.**
+- Clicking a row (or Enter/Space on it) opens a second level under it: the whole message, loaded once on
+  first open from `GET /api/messages/full` and kept for the page's life. Several rows can be open.
+- Email reads like Gmail: subject, sender and address, to/cc, time, the full body, attachments as chips,
+  earlier mail in the conversation folded to one line each (click to unfold), the sender's quoted
+  history behind a "···" toggle. Slack reads like Slack: name, time, text, files; the thread when the
+  message is in one, the last few messages before it in a DM; the row's own message softly highlighted.
+- The row's actions (Reply in Gmail/Slack, Make task, Archive / Mark read, Later) stay at the top and
+  repeat under the message, so a long email doesn't need scrolling back up.
+- Everything renders as text. HTML email is converted to text on the server; only http(s) addresses in
+  the text become links. No provider HTML ever reaches the page.
+- Work, school and Slack read through five new Composio read tools on the allowlist (fetch message or
+  thread, Slack history, thread replies, user names). Nothing that sends, posts, drafts or deletes.
+
+**Reasoning.** Reading in place keeps the decision where the buttons are. Plain text is the safe choice
+for third-party mail: sanitizing HTML well is a large, risky surface for little gain on a dashboard.
+
+**Alternatives considered.** A popover (cramped for long mail, and the row's actions would be detached);
+rendering sanitized HTML in a sandboxed iframe (closer to Gmail visually, but heavier and riskier);
+fetching full bodies on every page render (slow, and Composio's size limit would fail the whole list).
+
+**Tradeoffs / open questions.** Long conversations show the newest eight emails; a Composio thread too big
+to send falls back to the single message. Attachments are listed, not downloadable (open in Gmail).
+Images and rich formatting are lost. Slack names cost one lookup per unknown person (cached an hour).
+
 ## 2026-12-06 — Claude chat connects through an MCP-only deployment you approve on the private one
 
 **Problem.** The dashboard's MCP worked only from Claude Code on this computer. Regular Claude chat runs
