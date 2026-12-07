@@ -2,19 +2,27 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 /**
  * Who may use `/api/mcp`. Fails closed at every step:
- * - no token configured: the MCP doesn't exist (404);
- * - on Vercel without `DASHBOARD_MCP_REMOTE=true`: same, so phase one stays on this computer;
+ * - neither a token nor Claude chat's sign-in configured: the MCP doesn't exist (404);
+ * - on Vercel without `DASHBOARD_MCP_REMOTE=true`: same, so a stray env var can't open it;
  * - a browser request from another site: refused (403), like every write route;
- * - a missing or wrong `Authorization: Bearer <token>`: refused (401).
+ * - the local token (`DASHBOARD_MCP_TOKEN`, Claude Code): in;
+ * - any other bearer, with sign-in on: the route checks it against the store (`via: "chat"`);
+ * - otherwise: refused (401).
  * Pure apart from hashing, so tests cover each rule.
  */
 export interface McpAccessSettings {
   token: string | undefined;
+  /** Claude chat's sign-in is configured (`lib/mcp/oauth.ts`). */
+  oauth?: boolean;
   remote: boolean;
   onVercel: boolean;
 }
 
-export type McpAccess = { ok: true } | { ok: false; status: 401 | 403 | 404; error: string };
+export type McpAccess =
+  | { ok: true; via: "token" }
+  /** Not the local token: an access token from Claude chat's sign-in, if the store knows it. */
+  | { ok: "check"; bearer: string }
+  | { ok: false; status: 401 | 403 | 404; error: string };
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
@@ -24,7 +32,7 @@ export function sameSecret(given: string, expected: string): boolean {
 }
 
 export function mcpAccess(headers: Headers, settings: McpAccessSettings): McpAccess {
-  if (!settings.token || (settings.onVercel && !settings.remote)) return { ok: false, status: 404, error: "Not found." };
+  if ((!settings.token && !settings.oauth) || (settings.onVercel && !settings.remote)) return { ok: false, status: 404, error: "Not found." };
 
   // MCP clients don't send Origin; a web page does. Any page other than the dashboard's own is refused,
   // which also covers DNS rebinding alongside `proxy.ts`'s host check.
@@ -41,6 +49,7 @@ export function mcpAccess(headers: Headers, settings: McpAccessSettings): McpAcc
 
   const auth = headers.get("authorization") ?? "";
   const m = /^Bearer\s+(\S+)\s*$/i.exec(auth);
-  if (!m || !sameSecret(m[1], settings.token)) return { ok: false, status: 401, error: "Missing or wrong token." };
-  return { ok: true };
+  if (m && settings.token && sameSecret(m[1], settings.token)) return { ok: true, via: "token" };
+  if (m && settings.oauth) return { ok: "check", bearer: m[1] };
+  return { ok: false, status: 401, error: "Missing or wrong token." };
 }

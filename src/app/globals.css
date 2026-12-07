@@ -687,6 +687,8 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .conn__switch:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 999px; }
 .conn__extra { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .conn__line { display: grid; gap: 2px; }
+.conn__disconnect { justify-self: start; min-height: 44px; margin-left: 4px; padding: 0 10px; font: inherit; font-size: 12px; font-weight: 600; color: var(--negative); background: none; border: 0; cursor: pointer; }
+.conn__disconnect:hover { text-decoration: underline; }
 
 /* ---------- reply actions: trash / move to a label (not in the static reference) ---------- */
 .reply__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -2998,3 +3000,11 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .msgs__tab { align-items: center; }
 .msgs__tab .msgs__chip-logo { width: 14px; height: 14px; }
 @media (max-width: 600px) { .morning--clean .attn__list:has(.msgs__chip) { margin-left: 0; } }
+
+/* ============================================================
+   CLAUDE CHAT ALLOW PAGE (/mcp/approve) — token-only
+   ============================================================ */
+.oauth__actions { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+.oauth__actions button { min-height: 44px; padding: 0 22px; border-radius: var(--radius-sm); font: inherit; font-weight: 600; cursor: pointer; }
+.oauth__allow { background: var(--accent); color: var(--canvas); border: 1px solid var(--accent); }
+.oauth__deny { background: transparent; color: var(--ink); border: 1px solid var(--line, currentColor); }

@@ -225,4 +225,10 @@ const WRITE_TOOLS: McpTool[] = [
   },
 ];
 
-if (config.mcp.writes) MCP_TOOLS.push(...WRITE_TOOLS);
+/**
+ * What a caller sees. Claude Code on this computer (the local token) gets task writes when they're
+ * on; Claude chat, signed in from outside, gets reads only.
+ */
+export function toolsFor(via: "token" | "chat"): McpTool[] {
+  return via === "token" && config.mcp.writes ? [...MCP_TOOLS, ...WRITE_TOOLS] : MCP_TOOLS;
+}

@@ -400,6 +400,44 @@ before each call unless you've allowed the tool. A slice that couldn't be read c
 as sample data. Message text is marked as third-party content. Sleep, energy and water
 check-ins live in the browser only, so the MCP can't see them.
 
+### Claude chat (remote, read-only)
+
+Claude chat runs on Anthropic's servers, so it can't reach `localhost`, and the private
+deployment's Vercel Authentication turns it away. It connects through a **second Vercel project**
+that serves only the MCP and its sign-in. You approve the connection on the private deployment,
+so Vercel's sign-in is what stands between it and your data. Remote callers get the read tools
+only. Disconnect any time from the Connections window (footer).
+
+1. **Make the client credentials** (once, on your computer; nothing is printed):
+
+   ```bash
+   printf 'claude-%s\n' "$(openssl rand -hex 6)" > /tmp/mcp-client-id
+   openssl rand -hex 32 > /tmp/mcp-client-secret
+   ```
+
+2. **Create the MCP project.** In Vercel, choose Add New Project, import this repo again and name it, e.g.,
+   `dashboard-mcp`. Give it the private project's env vars (integrations, Redis, LLM), then add:
+   - `DASHBOARD_MCP_ONLY=true` and `DASHBOARD_MCP_REMOTE=true`;
+   - `DASHBOARD_MCP_CLIENT_ID` and `DASHBOARD_MCP_CLIENT_SECRET` (from the two files);
+   - `DASHBOARD_MCP_PUBLIC_URL`: this project's production URL;
+   - `DASHBOARD_MCP_APPROVE_URL`: the private project's URL.
+
+   Leave `DASHBOARD_MCP_TOKEN` and `DASHBOARD_MCP_WRITES` unset there. Under Deployment Protection,
+   use **Standard Protection**, which keeps previews behind Vercel's sign-in and leaves the
+   production domain open. Redis is required: both projects must use the same one.
+3. **On the private project**, add the same four `DASHBOARD_MCP_CLIENT_ID` / `_CLIENT_SECRET` /
+   `_PUBLIC_URL` / `_APPROVE_URL` values and redeploy. Its protection stays as it is.
+4. **In Claude**, go to Settings → Connectors → Add custom connector. Use the URL
+   `<DASHBOARD_MCP_PUBLIC_URL>/api/mcp`, and under Advanced settings paste the client ID and
+   secret. Connect: you land on the dashboard's **Allow** page (sign in to Vercel if asked), press
+   Allow, and you're back in Claude. Then `rm /tmp/mcp-client-id /tmp/mcp-client-secret`.
+
+The MCP project answers only `/api/mcp`, `/api/mcp/oauth/authorize|token` and the two
+`/.well-known/oauth-*` documents, and 404s everything else. The same applies to any request for
+`DASHBOARD_MCP_PUBLIC_URL`'s host, even if `DASHBOARD_MCP_ONLY` is forgotten. Codes last five minutes
+and work once; access tokens last an hour, refresh tokens 30 days and rotate. Only hashes of these
+are stored. Disconnect deletes the grant, and every token stops working on its next call.
+
 ## Scripts
 
 ```bash
