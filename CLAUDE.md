@@ -254,6 +254,11 @@
   after `<item>`, never inside it; prompt text has `<`/`>` stripped. `MAX_ROUNDS` (3) then forces a guess.
   `/api/clarify` and `/suggest` return `issues` (SourceIssues), never a vague partial flag. Demo mode
   serves `lib/clarify-sample.ts` items, canned suggestions and sample projects in `/api/tasks/meta`.
+- **Clarify fields** (phase 2): suggestions also carry `sectionId`, `taskLabels`, `duration`, `deadline`,
+  `waiting {who, followUp}`, `calendarId` (from `ClarifyChoices`: real sections/labels/writable calendars only) and
+  `clash` (server-computed by `clashWith` from `getAgenda`, never from the model; `GET /api/events/day` re-checks in the
+  form). Writes go through `planTaskEdit`/`planWaiting` (`clarify-batch.ts`), which return the patch and its exact undo;
+  labels are only added. `POST /api/events` takes `calendarId`, checked against `listWritableCalendars()`.
 - **Day review** (`DayReview.tsx`, `ReviewPrompt.tsx`, `lib/day-review.ts`, open state in `lib/review-state.ts`):
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
