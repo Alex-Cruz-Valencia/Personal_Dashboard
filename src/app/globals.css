@@ -2629,6 +2629,39 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .clarify__end-big { margin: 0; font-size: 21px; font-weight: 700; }
 /* Stacked layouts scroll the page, not the card (as the task list does), so the card grows to fit. */
 @media (max-width: 900px) { .twocol > .column--tasks:has(.clarify) { max-height: none; } }
+/* Clarify, wide (2026-12-06): it takes the calendar and task area. A list to pick from on the
+   left, the open item's form on the right; both scroll on their own. Stacks under 900px. */
+.clarify-wide { display: flex; flex-direction: column; height: min(84vh, 880px); min-height: 480px; overflow: hidden; }
+.clarify-wide .clarify { min-height: 0; }
+.clarify__tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.clarify__batch { display: flex; gap: 6px; flex-wrap: wrap; }
+.clarify__batch .rq__btn { min-height: 36px; }
+.clarify__notes { padding: 0 24px; }
+.clarify__notes:empty { display: none; }
+.clarify__split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); margin-top: 10px; border-top: 1px solid var(--line); }
+.clarify__list { list-style: none; margin: 0; padding: 0; overflow-y: auto; border-right: 1px solid var(--line); overscroll-behavior: contain; }
+.clarify__row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.clarify__row:hover { background: var(--row-hover, var(--surface-2)); }
+.clarify__row.is-on { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+.clarify__tick { flex: none; width: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.clarify__tick input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--accent); }
+.clarify__tick input:disabled { cursor: default; opacity: 0.35; }
+.clarify__row-main { flex: 1; min-width: 0; min-height: 44px; display: grid; gap: 3px; align-content: center; padding: 10px 16px 10px 0; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.clarify__row-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.clarify__row-kind { flex: none; font-size: 11.5px; font-weight: 700; color: var(--ink-soft); }
+.clarify__row-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clarify__row-age { flex: none; font-size: 12px; color: var(--ink-faint); }
+.clarify__row-ai { font-size: 12.5px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clarify__row-ai--ask { color: var(--ink); font-weight: 600; }
+.clarify__row-ai--wait, .clarify__row-ai--none { color: var(--ink-faint); }
+.clarify__detail { min-width: 0; overflow-y: auto; padding: 16px 24px 20px; overscroll-behavior: contain; }
+.clarify__detail .clarify__body { max-height: 260px; }
+@media (max-width: 900px) {
+  .clarify-wide { height: auto; min-height: 0; overflow: visible; }
+  .clarify__split { grid-template-columns: minmax(0, 1fr); }
+  .clarify__list { max-height: 42vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  .clarify__detail { overflow: visible; padding: 16px 20px 20px; scroll-margin-top: 12px; }
+}
 
 /* A task's block dragged past the calendar: it lifts off and follows the pointer. */
 .vcal__event--popped { opacity: 0.3; box-shadow: none; }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { batchReady, findHomes, nextAfter, suggestionLine, type Homes } from "@/lib/clarify-batch";
 import { MAX_ROUNDS, type ClarifyAnswer, type ClarifySuggestion } from "@/lib/llm/clarify-parse";
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
 import type { SourceIssue } from "@/lib/source-issues";
@@ -21,6 +22,7 @@ import { TaskFieldsMenu, type TaskFields } from "./TaskMenu";
 type Filter = "all" | ClarifyItem["kind"];
 type Suggestion = ClarifySuggestion;
 
+/** Rows asked about per model call, so a full queue costs a few calls, not one each. */
 const BATCH = 6;
 const LINK = /\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/[^\s)<>]+)/g;
 /** Punctuation right after a bare link belongs to the sentence, not the address. */
@@ -71,20 +73,97 @@ interface Taken {
   undo: () => Promise<void>;
 }
 
+/** Everything `applySuggestion` needs beyond the item itself. */
+interface ApplyContext {
+  inboxId: string;
+  homes: Homes;
+}
+
+/**
+ * Apply a suggestion as it stands, the same writes the form makes, for a batch of ticked rows.
+ * Only suggestions `batchReady` accepts get here. Returns its undo: a real reverse write.
+ */
+async function applySuggestion(item: ClarifyItem, s: Suggestion, { inboxId, homes }: ApplyContext): Promise<Taken> {
+  const isEmail = item.kind === "email";
+  const source = isEmail ? `From ${item.from}: ${item.title}\n${gmailLink(item.id)}` : "";
+  const finish = async (): Promise<() => Promise<void>> => {
+    await (isEmail ? send(`/api/clarify/thread/${item.id}`, "POST", { action: "clear" }) : send(`/api/tasks/${item.id}/complete`, "POST"));
+    return () => (isEmail ? write(`/api/clarify/thread/${item.id}`, "POST", { action: "restore" }) : write(`/api/tasks/${item.id}/reopen`, "POST"));
+  };
+  // A link in the rough title would vanish with the rewrite, so it moves to the notes.
+  const notes = item.detail ?? "";
+  const lost = linksIn(item.title).filter((u) => !notes.includes(u) && !s.title.includes(u));
+  const kept = lost.length ? [notes, ...lost].filter(Boolean).join("\n") : null;
+  const due = s.date ? (s.start ? `${s.date} ${s.start}` : s.date) : "";
+
+  switch (s.outcome) {
+    case "task": {
+      if (isEmail) {
+        const { task } = await send("/api/tasks", "POST", { content: s.title, projectId: s.projectId, todoistPriority: s.priority, ...(due ? { due } : {}), description: source });
+        const unfinish = await finish();
+        return { text: "", undo: async () => { if (task?.id) await write(`/api/tasks/${task.id}`, "DELETE"); await unfinish(); } };
+      }
+      await send(`/api/tasks/${item.id}`, "PATCH", { content: s.title, projectId: s.projectId, todoistPriority: s.priority, ...(due ? { due } : {}), ...(kept ? { description: kept } : {}) });
+      return {
+        text: "",
+        undo: () =>
+          write(`/api/tasks/${item.id}`, "PATCH", {
+            content: item.title,
+            ...(inboxId ? { projectId: inboxId } : {}),
+            todoistPriority: item.priority ?? 4,
+            ...(kept ? { description: notes } : {}),
+            ...(due ? { due: item.dueDate ?? null } : {}),
+          }),
+      };
+    }
+    case "event": {
+      const { id } = await send("/api/events", "POST", {
+        name: s.title,
+        date: s.date,
+        startTime: s.start,
+        endTime: s.end,
+        description: isEmail ? source : fitNotes(kept ?? notes) || undefined,
+      });
+      const unfinish = await finish();
+      return { text: "", undo: async () => { if (id) await write(`/api/events/${encodeURIComponent(id)}`, "DELETE"); await unfinish(); } };
+    }
+    case "waiting":
+    case "someday": {
+      const to = s.outcome === "waiting" ? homes.waitingId : homes.somedayId;
+      await send(`/api/tasks/${item.id}`, "PATCH", { projectId: to });
+      return { text: "", undo: async () => { if (inboxId) await write(`/api/tasks/${item.id}`, "PATCH", { projectId: inboxId }); } };
+    }
+    case "file": {
+      const { inbox } = await send(`/api/clarify/thread/${item.id}`, "POST", { action: "file", label: s.label });
+      return { text: "", undo: () => write(`/api/clarify/thread/${item.id}`, "POST", { action: "restore", label: s.label, inbox }) };
+    }
+    case "done":
+      return { text: "", undo: await finish() };
+    default:
+      throw new Error("That suggestion needs opening first.");
+  }
+}
+
 export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }) {
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<ClarifyItem[] | null>(null);
   const [todayIso, setTodayIso] = useState("");
   const [issues, setIssues] = useState<SourceIssue[]>([]);
   const [sample, setSample] = useState(false);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
-  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  /** The row open on the right; any row, in any order. */
+  const [selected, setSelected] = useState<string | null>(null);
+  /** Rows ticked for "Apply". */
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const [applying, setApplying] = useState(false);
+  const [batchNote, setBatchNote] = useState<string | null>(null);
   const [cleared, setCleared] = useState(0);
   const [suggestions, setSuggestions] = useState<ReadonlyMap<string, Suggestion | null>>(new Map());
   const [aiFailed, setAiFailed] = useState(false);
+  const [fetching, setFetching] = useState(false);
   /** Answers given so far, per item; they go back with that item's next suggestion. */
   const [answers, setAnswers] = useState<ReadonlyMap<string, ClarifyAnswer[]>>(new Map());
   /** The item whose answer is being thought about, and a note when that failed. */
@@ -129,12 +208,35 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   }, []);
 
   const shown = (items ?? []).filter((i) => filter === "all" || i.kind === filter);
-  const waiting = shown.filter((i) => !skipped.has(i.id));
-  const current = waiting[0] ?? null;
+  const shownIds = shown.map((i) => i.id);
+  const current = shown.find((i) => i.id === selected) ?? shown[0] ?? null;
+  const homes = findHomes(projects);
+  const ready = (i: ClarifyItem) => batchReady(i, suggestions.get(i.id), homes);
+  const readyShown = shown.filter(ready);
+  const ticked = shown.filter((i) => checked.has(i.id) && ready(i));
 
-  const skip = useCallback(() => {
-    if (current) setSkipped((s) => new Set(s).add(current.id));
-  }, [current]);
+  /** Open a row; on a narrow screen the form is below the list, so it scrolls there. */
+  const open = (id: string | null, reveal = false) => {
+    setSelected(id);
+    if (reveal && window.matchMedia("(max-width: 900px)").matches) {
+      requestAnimationFrame(() => detail.current?.scrollIntoView({ block: "start" }));
+    }
+  };
+
+  /** The next row, wrapping to the top, so "Next" never runs out while anything is left. */
+  const step = (by: 1 | -1) => {
+    if (!current || shownIds.length < 2) return;
+    const i = shownIds.indexOf(current.id);
+    open(shownIds[(i + by + shownIds.length) % shownIds.length]);
+  };
+
+  const toggle = (id: string) =>
+    setChecked((c) => {
+      const next = new Set(c);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   // Demo mode has canned suggestions, so it reads like AI is on (no reply drafts, though).
   const suggesting = ai || sample;
@@ -189,14 +291,21 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     const onKey = (e: KeyboardEvent) => {
       // The rest of the page is still in use, so only keys pressed in here count.
       const el = e.target as HTMLElement;
-      if (!root.current?.contains(el) || e.metaKey || e.ctrlKey) return;
+      if (!root.current?.contains(el) || e.metaKey || e.ctrlKey || e.altKey) return;
       // In a field, Esc only leaves the field, so a half-typed title isn't lost to one key.
-      if (el.matches("input, textarea, select")) {
+      if (el.matches("input:not([type=checkbox]), textarea, select")) {
         if (e.key === "Escape") root.current.focus({ preventScroll: true });
         return;
       }
+      const key = e.key.toLowerCase();
       if (e.key === "Escape") onExit();
-      else if (e.key.toLowerCase() === "s") skip();
+      else if (key === "s" || key === "j" || e.key === "ArrowDown") {
+        e.preventDefault();
+        step(1);
+      } else if (key === "k" || e.key === "ArrowUp") {
+        e.preventDefault();
+        step(-1);
+      } else if (key === "x" && current && ready(current)) toggle(current.id);
       else if (/^[1-4]$/.test(e.key) && current) {
         // 1–4 pick an answer to the question on screen, like tapping it.
         const choice = suggestions.get(current.id)?.ask?.choices[Number(e.key) - 1];
@@ -208,21 +317,24 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onExit, skip, answer, current, suggestions]);
+  });
 
-  // Suggestions come in batches ahead of where you are, so the form is ready on arrival.
-  const nextId = current?.id;
-
-  // Each item starts at its top, and the keys carry on after the last one's button is gone.
+  // Each item opens at its top, and the keys carry on after a cleared row's buttons are gone.
+  const currentId = current?.id;
   useEffect(() => {
-    body.current?.scrollTo(0, 0);
+    detail.current?.scrollTo(0, 0);
     if (document.activeElement === document.body) root.current?.focus({ preventScroll: true });
-  }, [nextId]);
+  }, [currentId]);
 
+  // Suggestions for every row, a batch at a time, the open row first, so the list fills in.
   useEffect(() => {
-    if (!suggesting || aiFailed || !nextId || asked.current.has(nextId)) return;
-    const batch = waiting.filter((i) => !asked.current.has(i.id)).slice(0, BATCH);
+    if (!suggesting || aiFailed || fetching || !items) return;
+    const unasked = (i: ClarifyItem) => !asked.current.has(i.id);
+    const order = current ? [current, ...shown.filter((i) => i.id !== current.id)] : shown;
+    const batch = order.filter(unasked).slice(0, BATCH);
+    if (!batch.length) return;
     batch.forEach((i) => asked.current.add(i.id));
+    setFetching(true);
     fetch("/api/clarify/suggest", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -237,12 +349,19 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
           return next;
         });
       })
-      .catch(() => setAiFailed(true));
+      .catch(() => setAiFailed(true))
+      .finally(() => setFetching(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggesting, aiFailed, nextId]);
+  }, [suggesting, aiFailed, fetching, items, filter, currentId]);
+
+  const forget = (ids: Set<string>) => {
+    setItems((list) => list && list.filter((i) => !ids.has(i.id)));
+    setChecked((c) => new Set([...c].filter((id) => !ids.has(id))));
+  };
 
   const remove = (item: ClarifyItem, taken?: Taken | void) => {
-    setItems((list) => list && list.filter((i) => i.id !== item.id));
+    open(nextAfter(shownIds, item.id));
+    forget(new Set([item.id]));
     setCleared((n) => n + 1);
     // What it became shows up on the calendar and task list right away.
     router.refresh();
@@ -254,90 +373,183 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     });
   };
 
+  /** Apply every ticked suggestion as it stands. One undo takes the whole batch back. */
+  const applyTicked = async () => {
+    const batch = ticked;
+    if (!batch.length || applying) return;
+    setApplying(true);
+    setBatchNote(null);
+    const ctx = { inboxId, homes };
+    const done: { item: ClarifyItem; taken: Taken }[] = [];
+    const failedTitles: string[] = [];
+    // One at a time, in list order: Todoist and Google rate-limit bursts.
+    for (const item of batch) {
+      const s = suggestions.get(item.id);
+      if (!s) continue;
+      try {
+        done.push({ item, taken: await applySuggestion(item, s, ctx) });
+      } catch {
+        failedTitles.push(plain(s.title || item.title));
+      }
+    }
+    setApplying(false);
+    if (failedTitles.length) {
+      setBatchNote(`${failedTitles.length === 1 ? "One" : failedTitles.length} didn't go through and stayed in the list: ${failedTitles.join(", ")}.`);
+    }
+    if (!done.length) return;
+    const gone = new Set(done.map((d) => d.item.id));
+    if (current && gone.has(current.id)) open(shownIds.find((id) => !gone.has(id)) ?? null);
+    forget(gone);
+    setCleared((n) => n + done.length);
+    router.refresh();
+    offerUndo(`${done.length} ${done.length === 1 ? "item" : "items"} clarified`, async () => {
+      // Newest first, the reverse of how they were made.
+      for (const d of [...done].reverse()) await d.taken.undo();
+      setItems((list) => (list ? [...done.map((d) => d.item), ...list] : list));
+      setCleared((n) => n - done.length);
+    });
+  };
+
   const total = (items ?? []).length;
   const count = (k: Filter) => (items ?? []).filter((i) => k === "all" || i.kind === k).length;
   const pct = total + cleared > 0 ? Math.round((cleared / (total + cleared)) * 100) : 0;
+  const allReadyTicked = readyShown.length > 0 && readyShown.every((i) => checked.has(i.id));
+
+  const rowLine = (i: ClarifyItem): { text: string; tone: "" | "wait" | "ask" | "none" } => {
+    if (!suggesting) return { text: "", tone: "" };
+    if (!suggestions.has(i.id)) return { text: aiFailed ? "" : "Reading…", tone: "wait" };
+    const s = suggestions.get(i.id);
+    if (asking === i.id) return { text: "Thinking about your answer…", tone: "wait" };
+    if (!s) return { text: "No suggestion", tone: "none" };
+    if (s.ask) return { text: `Question: ${s.ask.question}`, tone: "ask" };
+    return { text: suggestionLine(s, projects, todayIso), tone: "" };
+  };
 
   return (
-    <div ref={root} className="clarify" tabIndex={-1} role="region" aria-label="Clarify">
+    <div ref={root} className="clarify clarify--wide" tabIndex={-1} role="region" aria-label="Clarify">
       <div className="card__head">
         <h2 className="card__title">Clarify</h2>
-        {items ? <div className="card__count">{waiting.length} left</div> : null}
+        {items ? <div className="card__count">{total} left</div> : null}
         <button type="button" className="tasks__add clarify__back" onClick={onExit}>
           Back to tasks
         </button>
       </div>
       <div className="clarify__bar">
-        <div className="clarify__tabs" role="tablist">
-          {(["all", "task", "email"] as Filter[]).map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={filter === k} className={`clarify__tab${filter === k ? " is-on" : ""}`} onClick={() => setFilter(k)}>
-              {k === "all" ? "All" : k === "task" ? "Inbox" : "Email"} <span>{count(k)}</span>
-            </button>
-          ))}
+        <div className="clarify__tools">
+          <div className="clarify__tabs" role="tablist" aria-label="Show">
+            {(["all", "task", "email"] as Filter[]).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={filter === k} className={`clarify__tab${filter === k ? " is-on" : ""}`} onClick={() => setFilter(k)}>
+                {k === "all" ? "All" : k === "task" ? "Inbox" : "Email"} <span>{count(k)}</span>
+              </button>
+            ))}
+          </div>
+          {suggesting && readyShown.length ? (
+            <div className="clarify__batch">
+              <button
+                type="button"
+                className="rq__btn"
+                disabled={applying}
+                onClick={() => setChecked(allReadyTicked ? new Set() : new Set(readyShown.map((i) => i.id)))}
+                title="Tick every row whose suggestion can be applied as it is"
+              >
+                {allReadyTicked ? "Clear ticks" : `Tick all ready (${readyShown.length})`}
+              </button>
+              <button type="button" className="rq__btn rq__btn--primary" disabled={applying || !ticked.length} onClick={applyTicked}>
+                {applying ? "Applying…" : ticked.length ? `Apply ${ticked.length}` : "Apply"}
+              </button>
+            </div>
+          ) : null}
         </div>
         <div className="clarify__progress" aria-hidden="true">
           <i style={{ width: `${pct}%` }} />
         </div>
       </div>
 
-      <div ref={body} className="card__body">
-      {failed ? <p className="clarify__note">Couldn&apos;t load your Inbox and emails. Close this and try again.</p> : null}
-      {sample ? <p className="clarify__note">Sample items. Nothing here is saved.</p> : null}
-      {issues.map((i) => (
-        <p key={`${i.service}|${i.what}`} className="clarify__note clarify__issue" role="status">
-          <strong>{i.what}</strong> didn&apos;t load: {i.reason}.{" "}
-          {i.fix?.href ? (
-            <a href={i.fix.href} target={i.fix.href.startsWith("/") ? undefined : "_blank"} rel="noreferrer">
-              {i.fix.text}
-            </a>
-          ) : (
-            i.fix?.text
-          )}
-        </p>
-      ))}
-      {!items && !failed ? <p className="clarify__note">Gathering everything…</p> : null}
+      <div className="clarify__notes">
+        {failed ? <p className="clarify__note">Couldn&apos;t load your Inbox and emails. Close this and try again.</p> : null}
+        {sample ? <p className="clarify__note">Sample items. Nothing here is saved.</p> : null}
+        {batchNote ? <p className="clarify__note clarify__issue" role="status">{batchNote}</p> : null}
+        {issues.map((i) => (
+          <p key={`${i.service}|${i.what}`} className="clarify__note clarify__issue" role="status">
+            <strong>{i.what}</strong> didn&apos;t load: {i.reason}.{" "}
+            {i.fix?.href ? (
+              <a href={i.fix.href} target={i.fix.href.startsWith("/") ? undefined : "_blank"} rel="noreferrer">
+                {i.fix.text}
+              </a>
+            ) : (
+              i.fix?.text
+            )}
+          </p>
+        ))}
+        {!items && !failed ? <p className="clarify__note">Gathering everything…</p> : null}
+      </div>
 
-      {current ? (
-        <ClarifyCard
-          key={current.id}
-          item={current}
-          suggestion={suggestions.get(current.id) ?? null}
-          thinking={suggesting && !aiFailed && !suggestions.has(current.id)}
-          asking={asking === current.id}
-          answered={answers.get(current.id)?.length ?? 0}
-          askNote={askNote?.id === current.id ? askNote.text : null}
-          onAnswer={(text) => answer(current, text)}
-          onDropAsk={() => dropAsk(current.id)}
-          projects={projects}
-          labels={labels}
-          todayIso={todayIso}
-          nowHour={nowHour}
-          inboxId={inboxId}
-          ai={ai}
-          onCleared={(taken) => remove(current, taken)}
-          onSkip={skip}
-        />
-      ) : items && !failed ? (
+      {items && !failed && shown.length === 0 ? (
         <div className="clarify__end">
-          {shown.length > 0 ? (
-            <>
-              <p className="clarify__end-big">You skipped {shown.length === 1 ? "one" : shown.length}.</p>
-              <button type="button" className="rq__btn rq__btn--primary" onClick={() => setSkipped(new Set())}>
-                Go through {shown.length === 1 ? "it" : "them"} again
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="clarify__end-big">All clear.</p>
-              <p className="clarify__note">Nothing here needs clarifying.</p>
-              <button type="button" className="rq__btn" onClick={onExit}>
-                Back to tasks
-              </button>
-            </>
-          )}
+          <p className="clarify__end-big">All clear.</p>
+          <p className="clarify__note">{total ? "Nothing here in this view." : "Nothing here needs clarifying."}</p>
+          <button type="button" className="rq__btn" onClick={onExit}>
+            Back to tasks
+          </button>
         </div>
       ) : null}
-      </div>
+
+      {shown.length ? (
+        <div className="clarify__split">
+          <ul className="clarify__list" aria-label="Waiting to be clarified">
+            {shown.map((i) => {
+              const line = rowLine(i);
+              const canTick = ready(i);
+              const on = current?.id === i.id;
+              return (
+                <li key={i.id} className={`clarify__row${on ? " is-on" : ""}`}>
+                  <label className="clarify__tick" title={canTick ? "Include in Apply (X)" : "Open it to decide: this suggestion needs something from you"}>
+                    <input
+                      type="checkbox"
+                      checked={canTick && checked.has(i.id)}
+                      disabled={!canTick || applying}
+                      aria-label={`Include "${plain(i.title)}" in Apply`}
+                      onChange={() => toggle(i.id)}
+                    />
+                  </label>
+                  <button type="button" className="clarify__row-main" aria-current={on ? "true" : undefined} onClick={() => open(i.id, true)}>
+                    <span className="clarify__row-top">
+                      <span className="clarify__row-kind">{i.kind === "email" ? "Email" : "Inbox"}</span>
+                      <span className="clarify__row-title">{plain(i.title)}</span>
+                      <span className="clarify__row-age">{age(i.addedAt)}</span>
+                    </span>
+                    {line.text ? <span className={`clarify__row-ai${line.tone ? ` clarify__row-ai--${line.tone}` : ""}`}>{line.tone === "" ? `→ ${line.text}` : line.text}</span> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div ref={detail} className="clarify__detail">
+            {current ? (
+              <ClarifyCard
+                key={current.id}
+                item={current}
+                suggestion={suggestions.get(current.id) ?? null}
+                thinking={suggesting && !aiFailed && !suggestions.has(current.id)}
+                asking={asking === current.id}
+                answered={answers.get(current.id)?.length ?? 0}
+                askNote={askNote?.id === current.id ? askNote.text : null}
+                onAnswer={(text) => answer(current, text)}
+                onDropAsk={() => dropAsk(current.id)}
+                projects={projects}
+                labels={labels}
+                todayIso={todayIso}
+                nowHour={nowHour}
+                inboxId={inboxId}
+                ai={ai}
+                onCleared={(taken) => remove(current, taken)}
+                onNext={shown.length > 1 ? () => step(1) : undefined}
+              />
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -358,7 +570,7 @@ function ClarifyCard({
   inboxId,
   ai,
   onCleared,
-  onSkip,
+  onNext,
   asking,
   answered,
   askNote,
@@ -382,7 +594,8 @@ function ClarifyCard({
   inboxId: string;
   ai: boolean;
   onCleared: (taken?: Taken | void) => void;
-  onSkip: () => void;
+  /** Open the next row; absent when this is the only one. */
+  onNext?: () => void;
 }) {
   const isEmail = item.kind === "email";
   const [outcome, setOutcome] = useState<"task" | "event" | "reply" | "file">("task");
@@ -768,9 +981,11 @@ function ClarifyCard({
               {isEmail ? "Trash" : "Delete"}
             </button>
           )}
-          <button type="button" className="rq__btn clarify__skip" disabled={busy} onClick={onSkip} title="Press S">
-            Skip
-          </button>
+          {onNext ? (
+            <button type="button" className="rq__btn clarify__skip" disabled={busy} onClick={onNext} title="Press S or J (K goes back)">
+              Next
+            </button>
+          ) : null}
         </div>
       </section>
     </div>
