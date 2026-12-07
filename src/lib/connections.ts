@@ -119,6 +119,16 @@ export interface McpCall {
   at: number;
   /** The tool's name; never its arguments. */
   tool: string;
+  /** Claude Code with the local token, or Claude chat through its sign-in. */
+  via?: "token" | "chat";
+}
+
+export interface ChatStatus {
+  /** Signed in (a grant exists), or set up and waiting for you to connect from Claude. */
+  state: "connected" | "waiting";
+  /** Epoch ms of the Allow, when connected. */
+  since: number | null;
+  detail: string;
 }
 
 export interface McpStatus {
@@ -126,6 +136,8 @@ export interface McpStatus {
   writes: boolean;
   last: McpCall | null;
   detail: string;
+  /** Claude chat's connector, when its sign-in is set up on this deployment. */
+  chat: ChatStatus | null;
 }
 
 /** "just now", "4 min ago", "3 h ago", "2 days ago". */
@@ -138,13 +150,28 @@ export function ago(at: number, now: number): string {
   return `${Math.round(h / 24)} days ago`;
 }
 
+const usedBy = (last: McpCall | null, via: "token" | "chat", now: number) =>
+  last && (last.via ?? "token") === via ? `last used ${ago(last.at, now)} (${last.tool})` : "not used yet";
+
 /** Whether Claude can reach the dashboard's MCP server here, and when it last did. */
-export function mcpStatus(input: { token: boolean; remote: boolean; onVercel: boolean; writes: boolean; last: McpCall | null; now: number }): McpStatus {
+export function mcpStatus(input: {
+  token: boolean;
+  remote: boolean;
+  onVercel: boolean;
+  writes: boolean;
+  last: McpCall | null;
+  now: number;
+  chat?: { configured: boolean; since: number | null };
+}): McpStatus {
   const { token, remote, onVercel, writes, last, now } = input;
-  if (!token) return { state: "off", writes: false, last, detail: "Off: no DASHBOARD_MCP_TOKEN" };
-  if (onVercel && !remote) return { state: "local-only", writes, last, detail: "Not reachable on this deployment (DASHBOARD_MCP_REMOTE isn't true)" };
-  const used = last ? `last used ${ago(last.at, now)} (${last.tool})` : "not used yet";
-  return { state: "on", writes, last, detail: `On, ${writes ? "task writes on" : "read-only"}, ${used}` };
+  const chat: ChatStatus | null = input.chat?.configured
+    ? input.chat.since
+      ? { state: "connected", since: input.chat.since, detail: `Connected ${ago(input.chat.since, now)}, read-only, ${usedBy(last, "chat", now)}` }
+      : { state: "waiting", since: null, detail: "Set up; add the connector in Claude and press Allow" }
+    : null;
+  if (!token) return { state: "off", writes: false, last, detail: "Off: no DASHBOARD_MCP_TOKEN", chat };
+  if (onVercel && !remote) return { state: "local-only", writes, last, detail: "Not reachable on this deployment (DASHBOARD_MCP_REMOTE isn't true)", chat };
+  return { state: "on", writes, last, detail: `On, ${writes ? "task writes on" : "read-only"}, ${usedBy(last, "token", now)}`, chat };
 }
 
 export interface VersionInfo {

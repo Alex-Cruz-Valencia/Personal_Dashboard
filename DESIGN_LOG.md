@@ -18,6 +18,38 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-06 — Claude chat connects through an MCP-only deployment you approve on the private one
+
+**Problem.** The dashboard's MCP worked only from Claude Code on this computer. Regular Claude chat runs
+on Anthropic's servers: it can't reach `localhost`, and Vercel Authentication on the private
+deployment turns it away. Chat's connectors sign in with OAuth and can't send the fixed token
+Claude Code uses.
+
+**Decision.**
+- A second Vercel project from the same repo serves only the MCP and its sign-in (`DASHBOARD_MCP_ONLY`,
+  plus a lock on its public host).
+- Its `authorize` step sends you to an Allow page on the **private** deployment. Because that page sits
+  behind Vercel's sign-in, only you can approve.
+- One pre-registered client whose ID and secret are pasted into Claude, with PKCE (S256).
+- Codes are one-time. Access tokens last an hour and refresh tokens rotate; all are stored hashed in
+  the shared Redis.
+- Remote callers get read tools only.
+- The Connections window shows "Claude chat: connected, last used" with a Disconnect.
+
+**Reasoning.** The private deployment's protection already guards the inbox, so the sign-in rests on
+it instead of adding a password or account system of our own. Splitting the deployment means the
+page itself is never on an unprotected domain. Remote writes wait until reads have been used for a while.
+
+**Alternatives.**
+- A secret in the connector's URL: an hour's work, but the secret is logged and there's no clean disconnect.
+- Vercel's protection bypass secret: it has to ride in the URL too, and it opens the whole dashboard.
+- Dropping Vercel Authentication for a login of our own: much bigger, and a mistake exposes everything.
+- Dynamic client registration: anyone could register a client, and Claude re-registers on every connection.
+
+**Tradeoffs.** A second project to keep in step: same env vars, same Redis, and every push deploys both.
+Only one Claude connection at a time (one grant). On the free plan, Standard Protection leaves the MCP
+project's production domain open by design; its proxy then 404s everything but the MCP routes.
+
 ## 2026-12-06 — A Connections window shows what's working, and turns sources off
 
 **Problem.** After a deploy there was no way to tell from the page which version was running,

@@ -22,7 +22,11 @@ const KEEP_SECONDS = 30 * 86_400;
 export const storeKind = (): "redis" | "file" => (kv ? "redis" : "file");
 
 const valid = (v: unknown): v is McpCall =>
-  Boolean(v) && typeof (v as McpCall).at === "number" && typeof (v as McpCall).tool === "string" && /^[a-z_]{1,40}$/.test((v as McpCall).tool);
+  Boolean(v) &&
+  typeof (v as McpCall).at === "number" &&
+  typeof (v as McpCall).tool === "string" &&
+  /^[a-z_]{1,40}$/.test((v as McpCall).tool) &&
+  ((v as McpCall).via === undefined || (v as McpCall).via === "token" || (v as McpCall).via === "chat");
 
 export async function readMcpLastCall(): Promise<McpCall | null> {
   if (kv) {
@@ -38,8 +42,8 @@ export async function readMcpLastCall(): Promise<McpCall | null> {
 }
 
 /** Remember this call. `tool` must be one of the server's own tool names. */
-export async function recordMcpCall(tool: string): Promise<void> {
-  const call: McpCall = { at: Date.now(), tool };
+export async function recordMcpCall(tool: string, via: "token" | "chat"): Promise<void> {
+  const call: McpCall = { at: Date.now(), tool, via };
   if (!valid(call)) return;
   if (kv) {
     await kv.set(KEY, call, { ex: KEEP_SECONDS });

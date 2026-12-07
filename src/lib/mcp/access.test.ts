@@ -6,7 +6,7 @@ const h = (init: Record<string, string>) => new Headers({ host: "localhost:3000"
 
 describe("mcpAccess", () => {
   it("lets a client with the right token in", () => {
-    expect(mcpAccess(h({ authorization: "Bearer s3cret-token" }), local)).toEqual({ ok: true });
+    expect(mcpAccess(h({ authorization: "Bearer s3cret-token" }), local)).toEqual({ ok: true, via: "token" });
   });
 
   it("refuses a missing or wrong token", () => {
@@ -22,12 +22,21 @@ describe("mcpAccess", () => {
   it("stays off on Vercel unless remote use is turned on", () => {
     const auth = h({ authorization: "Bearer s3cret-token" });
     expect(mcpAccess(auth, { ...local, onVercel: true })).toMatchObject({ ok: false, status: 404 });
-    expect(mcpAccess(auth, { ...local, onVercel: true, remote: true })).toEqual({ ok: true });
+    expect(mcpAccess(auth, { ...local, onVercel: true, remote: true })).toEqual({ ok: true, via: "token" });
   });
 
   it("refuses a web page from another site, even with the token", () => {
     expect(mcpAccess(h({ authorization: "Bearer s3cret-token", origin: "https://evil.example" }), local)).toMatchObject({ ok: false, status: 403 });
     expect(mcpAccess(h({ authorization: "Bearer s3cret-token", origin: "null" }), local)).toMatchObject({ ok: false, status: 403 });
-    expect(mcpAccess(h({ authorization: "Bearer s3cret-token", origin: "http://localhost:3000" }), local)).toEqual({ ok: true });
+    expect(mcpAccess(h({ authorization: "Bearer s3cret-token", origin: "http://localhost:3000" }), local)).toEqual({ ok: true, via: "token" });
+  });
+
+  it("hands other bearers to the sign-in check only when Claude chat's sign-in is on", () => {
+    const chat = { token: undefined, oauth: true, remote: true, onVercel: true };
+    expect(mcpAccess(h({ authorization: "Bearer abc" }), chat)).toEqual({ ok: "check", bearer: "abc" });
+    expect(mcpAccess(h({}), chat)).toMatchObject({ ok: false, status: 401 });
+    expect(mcpAccess(h({ authorization: "Bearer abc" }), { ...chat, remote: false })).toMatchObject({ ok: false, status: 404 });
+    expect(mcpAccess(h({ authorization: "Bearer abc" }), { ...chat, oauth: false })).toMatchObject({ ok: false, status: 404 });
+    expect(mcpAccess(h({ authorization: "Bearer abc", origin: "https://evil.example" }), chat)).toMatchObject({ ok: false, status: 403 });
   });
 });

@@ -144,6 +144,18 @@ export const config = {
     remote: str("DASHBOARD_MCP_REMOTE") === "true",
     /** Task writes (create, edit, complete, reopen). Off unless turned on; reads work either way. */
     writes: str("DASHBOARD_MCP_WRITES") === "true",
+    /**
+     * Set on the MCP-only deployment: it answers `/api/mcp`, its sign-in and metadata, and
+     * nothing else (`proxy.ts`), so it can run without Vercel protection.
+     */
+    only: str("DASHBOARD_MCP_ONLY") === "true",
+    /** Claude chat's connector (`lib/mcp/oauth.ts`): all four, on both deployments, or it's off. */
+    oauth: {
+      clientId: str("DASHBOARD_MCP_CLIENT_ID"),
+      clientSecret: str("DASHBOARD_MCP_CLIENT_SECRET"),
+      publicUrl: str("DASHBOARD_MCP_PUBLIC_URL"),
+      approveUrl: str("DASHBOARD_MCP_APPROVE_URL"),
+    },
   },
 
   anthropic: {

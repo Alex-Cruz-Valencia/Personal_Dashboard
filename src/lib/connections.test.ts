@@ -59,12 +59,20 @@ describe("mcpStatus", () => {
   const now = 1_000_000_000;
   it("is off without a token, local-only on Vercel without the remote switch", () => {
     expect(mcpStatus({ token: false, remote: true, onVercel: false, writes: true, last: null, now }).state).toBe("off");
+    expect(mcpStatus({ token: false, remote: true, onVercel: false, writes: true, last: null, now }).chat).toBeNull();
     expect(mcpStatus({ token: true, remote: false, onVercel: true, writes: false, last: null, now }).state).toBe("local-only");
   });
   it("says when and which tool it was last used for", () => {
     const s = mcpStatus({ token: true, remote: false, onVercel: false, writes: true, last: { at: now - 4 * 60_000, tool: "get_focus" }, now });
     expect(s.detail).toBe("On, task writes on, last used 4 min ago (get_focus)");
     expect(mcpStatus({ token: true, remote: true, onVercel: true, writes: false, last: null, now }).detail).toBe("On, read-only, not used yet");
+  });
+  it("tells Claude chat's calls from Claude Code's, and says when chat was connected", () => {
+    const last = { at: now - 2 * 60_000, tool: "get_today", via: "chat" as const };
+    const s = mcpStatus({ token: true, remote: false, onVercel: false, writes: false, last, now, chat: { configured: true, since: now - 3 * 86_400_000 } });
+    expect(s.chat).toMatchObject({ state: "connected", detail: "Connected 3 days ago, read-only, last used 2 min ago (get_today)" });
+    expect(s.detail).toBe("On, read-only, not used yet");
+    expect(mcpStatus({ token: false, remote: false, onVercel: true, writes: false, last: null, now, chat: { configured: true, since: null } }).chat?.state).toBe("waiting");
   });
   it("reads time short", () => {
     expect(ago(now, now)).toBe("just now");

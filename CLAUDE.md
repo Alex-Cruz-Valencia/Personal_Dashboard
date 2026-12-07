@@ -221,6 +221,13 @@
   no delete. They share the task routes' checks (`lib/tasks/validate.ts`) and apply step (`applyTaskEdit`);
   args map in `lib/mcp/task-args.ts` (P1–P4; `fromMessage` adds a server-written source line). Any new write
   tool must reuse an existing route's logic and guards, never send, and never book calendar time.
+- **Claude chat MCP sign-in** (2026-12-06, `lib/mcp/oauth.ts` pure, `oauth-store.ts` Redis/`.data`): OAuth for a custom
+  connector. An MCP-only Vercel project (`DASHBOARD_MCP_ONLY=true`, and any request for `DASHBOARD_MCP_PUBLIC_URL`'s host,
+  `mcpOnlyPath` in `proxy.ts`) serves `/api/mcp`, `/api/mcp/oauth/authorize|token`, `/.well-known/oauth-*`. `authorize` → the
+  private deployment's `/mcp/approve` (behind Vercel Auth) → `POST /api/mcp/oauth/consent` (Origin required) → one-time code
+  to `REDIRECT_URIS` only. Tokens hashed, grant-bound; `POST /api/mcp/oauth/revoke` (Connections "Disconnect") deletes the
+  grant. `mcpAccess` returns `via: "token"` (Claude Code) or `check` (chat bearer); `toolsFor("chat")` is reads only. Never
+  add dynamic registration, a non-Claude redirect, or remote writes without a design entry.
 - **Connections window** (`ConnectionsPanel.tsx` in `Footline`, `lib/connections.ts`, 2026-12-06): footer button
   with a health dot (ok/warn/bad from `DashboardData.connections`). The window shows the running commit (`versionInfo`, Vercel env),
   each service's state (working/ready/problem/off/missing, built from `issues` by `issueConnection`), the MCP state with

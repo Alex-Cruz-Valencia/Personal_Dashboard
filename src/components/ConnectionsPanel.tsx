@@ -28,6 +28,7 @@ export function ConnectionsPanel({ view, off, shownTheme }: { view: ConnectionsV
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   // Flipped at once; the refresh that follows brings the real state.
   const [pending, setPending] = useState<ConnectionKey[] | null>(null);
+  const [chatNote, setChatNote] = useState<string | null>(null);
   const shownOff = pending ?? off;
 
   const toggle = () => setAnchor((a) => (a ? null : (btnRef.current?.getBoundingClientRect() ?? null)));
@@ -37,6 +38,18 @@ export function ConnectionsPanel({ view, off, shownTheme }: { view: ConnectionsV
     setPending(next);
     writePrefs({ off: next });
     router.refresh();
+  };
+
+  /** Signs Claude chat out: its tokens stop working at once. Connecting again needs another Allow. */
+  const disconnect = async () => {
+    setChatNote("Disconnecting…");
+    try {
+      const res = await fetch("/api/mcp/oauth/revoke", { method: "POST" });
+      setChatNote(res.ok ? "Disconnected. Claude chat needs a new Allow to connect again." : "Couldn't disconnect; try again.");
+      if (res.ok) router.refresh();
+    } catch {
+      setChatNote("Couldn't disconnect; try again.");
+    }
   };
 
   const { version, mcp, storage } = view;
@@ -128,10 +141,26 @@ export function ConnectionsPanel({ view, off, shownTheme }: { view: ConnectionsV
             <div className={`conn__line conn__line--${mcp.state}`}>
               <span className="conn__name">
                 <i className="conn__dot" aria-hidden="true" />
-                Dashboard MCP
+                {mcp.chat ? "Claude Code" : "Dashboard MCP"}
               </span>
               <span className="conn__does">{mcp.detail}</span>
             </div>
+            {mcp.chat ? (
+              <div className={`conn__line conn__line--${mcp.chat.state === "connected" ? "on" : "off"}`}>
+                <span className="conn__name">
+                  <i className="conn__dot" aria-hidden="true" />
+                  Claude chat
+                </span>
+                <span className="conn__does" role="status">
+                  {chatNote ?? mcp.chat.detail}
+                </span>
+                {mcp.chat.state === "connected" && !chatNote ? (
+                  <button type="button" className="conn__disconnect" onClick={disconnect}>
+                    Disconnect
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <div className={`conn__line conn__line--${storage.problem ? "problem" : "on"}`}>
               <span className="conn__name">
                 <i className="conn__dot" aria-hidden="true" />

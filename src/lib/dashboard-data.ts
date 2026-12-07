@@ -10,6 +10,7 @@ import { sampleClarifyItems } from "./clarify-sample";
 import { config, features, forceMock, isDemoMode } from "./config";
 import { buildConnections, connectionsHealth, issueConnection, mcpStatus, versionInfo, type ConnectionKey, type ConnectionsView, type McpCall } from "./connections";
 import { readMcpLastCall, storeKind as mcpStoreKind } from "./mcp/last-call";
+import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
@@ -192,7 +193,9 @@ export async function getDashboardData(
   const log = issueLog();
   const { soft } = log;
   // When Claude last used the dashboard's MCP; only worth a read when it's set up.
-  const mcpLast: Promise<McpCall | null> = config.mcp.token ? soft("store", "MCP last used", readMcpLastCall(), null) : Promise.resolve(null);
+  const chatOn = Boolean(oauthConfig());
+  const mcpLast: Promise<McpCall | null> = config.mcp.token || chatOn ? soft("store", "MCP last used", readMcpLastCall(), null) : Promise.resolve(null);
+  const chatGrant = chatOn ? soft("store", "Claude chat sign-in", readGrant(), null) : Promise.resolve(null);
 
   // The week strip reads the next six days on its own, in parallel. A failure there
   // blanks only the strip, and is reported like any other.
@@ -374,12 +377,12 @@ export async function getDashboardData(
     triage,
     nudges,
     issues: log.issues,
-    connections: connectionsView(log.issues, prefs.off ?? [], await mcpLast),
+    connections: connectionsView(log.issues, prefs.off ?? [], await mcpLast, await chatGrant),
   };
 }
 
 /** What each connection is doing on this load, for the Connections window. */
-function connectionsView(issues: SourceIssue[], off: readonly ConnectionKey[], last: McpCall | null): ConnectionsView {
+function connectionsView(issues: SourceIssue[], off: readonly ConnectionKey[], last: McpCall | null, grant: { createdAt: number } | null = null): ConnectionsView {
   const configured: Record<ConnectionKey, boolean> = {
     todoist: features.todoist,
     calendar: features.google,
@@ -397,7 +400,15 @@ function connectionsView(issues: SourceIssue[], off: readonly ConnectionKey[], l
   return {
     list,
     health: connectionsHealth(list, issues),
-    mcp: mcpStatus({ token: Boolean(config.mcp.token), remote: config.mcp.remote, onVercel: Boolean(process.env.VERCEL), writes: config.mcp.writes, last, now: Date.now() }),
+    mcp: mcpStatus({
+      token: Boolean(config.mcp.token),
+      remote: config.mcp.remote,
+      onVercel: Boolean(process.env.VERCEL),
+      writes: config.mcp.writes,
+      last,
+      now: Date.now(),
+      chat: { configured: Boolean(oauthConfig()), since: grant?.createdAt ?? null },
+    }),
     storage: { kind: mcpStoreKind(), problem: storeIssue ? `${storeIssue.what}: ${storeIssue.reason}` : null },
     version: versionInfo(process.env),
   };
