@@ -229,8 +229,11 @@
   `dashboard-data.ts` reads through its `use` map, so an off source is never fetched. Any new source gets a `CONNECTION_KEYS` entry
   and goes through `use`, never `features` directly.
 - **Clarify** (`Clarify.tsx`, opened by a faint "Clarify" in the task card's footer, shown only when
-  `DashboardData.clarifyCount` is above zero, with no count on the page): `ClarifyPanel` replaces the task card's contents, with the calendar
-  still beside it, as a one-at-a-time queue of Inbox tasks
+  `DashboardData.clarifyCount` is above zero, with no count on the page): while open (`lib/clarify-open.ts`),
+  `ClarifySwap` replaces the calendar and task cards with one wide card (2026-12-06): a list of every item with
+  its suggestion (`suggestionLine`) beside the open item's form, any order, J/K/S to move, X to tick. Ticked rows
+  that `batchReady` accepts (no question, a home, a full time; never reply or delete) apply in one click via
+  `applySuggestion`, the same writes as the form, with one undo for the batch. Items are Inbox tasks
   (`getInboxTasks`: no subtasks or repeating tasks) and threads under `GMAIL_TODO_LABEL`
   (`config.google.todoLabel`, default `@@TO-DO`; `getTodoThreads`, threads not messages).
   `GET /api/clarify` lists, `GET /api/clarify/message/[id]` loads the text,
