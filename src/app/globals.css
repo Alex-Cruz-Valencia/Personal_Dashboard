@@ -3008,3 +3008,58 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .oauth__actions button { min-height: 44px; padding: 0 22px; border-radius: var(--radius-sm); font: inherit; font-weight: 600; cursor: pointer; }
 .oauth__allow { background: var(--accent); color: var(--canvas); border: 1px solid var(--accent); }
 .oauth__deny { background: transparent; color: var(--ink); border: 1px solid var(--line, currentColor); }
+
+/* ===== MESSAGES: THE WHOLE MESSAGE (second level, MessageFull.tsx) =====
+   A row opens in place to its whole message: Gmail-like for mail, Slack-like for Slack.
+   Tokens only, so light, clay and dark all follow. */
+.msgs__main--toggle { cursor: pointer; border-radius: var(--radius-sm); margin: -4px -6px; padding: 4px 6px; }
+.msgs__main--toggle:hover { background: var(--row-hover, var(--surface-2)); }
+.msgs__main--toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.msgs__row--read .msgs__main--toggle { background: none; }
+.msgs__full { grid-column: 1 / -1; min-width: 0; }
+.mfull { max-width: 760px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 14px 16px 12px; }
+.mfull__loading, .mfull__more { margin: 0 0 8px; font-size: 13px; color: var(--ink-soft); }
+.mfull__more a, .mfull__body a { color: var(--accent); overflow-wrap: anywhere; }
+.mfull__subject { margin: 0 0 10px; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.mfull__list { list-style: none; margin: 0; padding: 0; }
+.mfull__msg { padding: 10px 0; border-top: 1px solid var(--line); }
+.mfull__msg:first-child { border-top: 0; padding-top: 0; }
+.mfull__head { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.mfull__head--btn { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; cursor: pointer; border-radius: var(--radius-sm); padding: 2px 0; }
+.mfull__head--btn:hover { background: var(--row-hover, var(--surface-2)); }
+.mfull__head--btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mfull__avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 14px; font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--bar) 30%, var(--surface)); flex: none; }
+.mfull__avatar--square { border-radius: 6px; width: 34px; height: 34px; }
+.mfull__who { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 14px; }
+.mfull__name { font-weight: 700; color: var(--ink); }
+.mfull__addr { font-size: 12.5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.mfull__snip { flex: 1 1 100%; min-width: 0; font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfull__time { font-size: 12.5px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mfull__to { margin: 2px 0 0 42px; font-size: 12.5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.mfull__body { margin: 10px 0 0 42px; font-size: 14px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mfull__empty { color: var(--ink-soft); font-style: italic; }
+.mfull__quoted { margin: 6px 0 0 42px; }
+.mfull__quoted > summary { list-style: none; display: inline-block; cursor: pointer; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; line-height: 14px; color: var(--ink-soft); background: var(--surface-2); border: 1px solid var(--line); }
+.mfull__quoted > summary::-webkit-details-marker { display: none; }
+.mfull__quoted > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mfull__body--quoted { margin-left: 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--ink-soft); }
+.mfull__files { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 42px; padding: 0; }
+.mfull__file, .mfull__file > a { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; font-size: 13px; color: var(--ink); text-decoration: none; }
+.mfull__file { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px 6px 6px; background: var(--surface-2); }
+.mfull__file > a:hover .mfull__file-name { text-decoration: underline; }
+.mfull__file-ext { display: inline-grid; place-items: center; min-width: 34px; height: 22px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--surface); background: var(--ink-soft); }
+.mfull__file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mfull__file-size { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.mfull__acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mfull__acts .rq__btn { padding: 5px 10px; }
+/* Slack: avatar beside name and time, text under; the row's own message softly marked. */
+.mfull--slack .mfull__list { display: grid; gap: 2px; }
+.mfull__smsg { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: var(--radius-sm); }
+.mfull__smsg--focus { background: color-mix(in srgb, var(--mark-warning) 14%, var(--surface)); box-shadow: inset 3px 0 0 var(--mark-warning); }
+.mfull__shead { display: flex; align-items: baseline; gap: 8px; font-size: 14.5px; }
+.mfull--slack .mfull__body, .mfull--slack .mfull__files { margin-left: 0; margin-top: 2px; }
+.mfull--slack .mfull__files { margin-top: 6px; }
+@media (max-width: 600px) {
+  .mfull { padding: 12px; }
+  .mfull__to, .mfull__body, .mfull__quoted, .mfull__files { margin-left: 0; }
+}

@@ -40,6 +40,10 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString
 
 /* ---------- Slack ---------- */
 
+/** My Slack user id, learned from my own messages on the last read; marks "You" in a thread. */
+let slackSelf: string | undefined;
+export const slackSelfId = () => slackSelf;
+
 function slackSearch(account: string, query: string) {
   return runTool<unknown>("SLACK_SEARCH_MESSAGES", account, { query, sort: "timestamp", sort_dir: "desc", count: SLACK_COUNT }).then(slackMatches);
 }
@@ -55,6 +59,7 @@ export async function getSlackMessages(): Promise<Message[]> {
       slackSearch(account, `from:me after:${daysAgo(30)}`),
     ]);
     const selfId = outgoing.find((m) => m.user)?.user;
+    if (selfId) slackSelf = selfId;
     const mentions = selfId ? await slackSearch(account, `<@${selfId}> after:${since}`) : [];
     return slackWaiting({ incoming, mentions, outgoing, selfId, now: new Date() });
   });
