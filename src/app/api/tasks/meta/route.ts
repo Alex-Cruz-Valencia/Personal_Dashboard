@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { features } from "@/lib/config";
+import { SAMPLE_PROJECTS } from "@/lib/clarify-sample";
+import { features, forceMock, isDemoMode } from "@/lib/config";
 import { listLabels, listProjects, listSections } from "@/lib/tasks/todoist";
 
 /** Projects, sections and labels for the task editor and menu. Fetched lazily when a task opens. */
 export async function GET() {
+  // Demo mode: sample projects so Clarify's sample items have somewhere to go. Writes still refuse.
+  if (forceMock || isDemoMode) return NextResponse.json({ projects: SAMPLE_PROJECTS, sections: [], labels: [] });
   if (!features.todoist) {
     return NextResponse.json({ projects: [], sections: [], labels: [] });
   }

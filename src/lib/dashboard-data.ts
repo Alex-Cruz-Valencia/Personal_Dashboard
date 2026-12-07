@@ -6,6 +6,7 @@
 
 import "server-only";
 import { getDaySummary } from "./anthropic/summary";
+import { sampleClarifyItems } from "./clarify-sample";
 import { config, features, forceMock, isDemoMode } from "./config";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
@@ -148,7 +149,8 @@ export async function getDashboardData(
       week: null,
       ai: false,
       canAddTasks: false,
-      clarifyCount: null,
+      // Clarify has sample items in demo mode, so the faint word shows and the flow can be tried.
+      clarifyCount: sampleClarifyItems().length,
       allDay: [],
       triage: {},
       nudges: {},

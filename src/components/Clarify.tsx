@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MAX_ROUNDS, type ClarifyAnswer, type ClarifySuggestion } from "@/lib/llm/clarify-parse";
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
+import type { SourceIssue } from "@/lib/source-issues";
 import { loadTaskMeta } from "@/lib/task-meta";
 import { offerUndo, write } from "@/lib/undo";
 import type { ClarifyItem, Project } from "@/lib/types";
@@ -13,23 +15,11 @@ import { TaskFieldsMenu, type TaskFields } from "./TaskMenu";
  * Clarify: go through rough Inbox tasks and to-do emails one at a time and decide what each one
  * really is. It takes over the task card, so the calendar stays beside it. An item stays in the queue until it has a real home (a project, the calendar, a
  * label) or is finished. With AI on, the form arrives filled in; nothing is written until a click.
+ * When the model can't tell, it asks one question with answers to tap; answering re-runs that item.
  */
 
-type Outcome = "task" | "event" | "reply" | "waiting" | "someday" | "file" | "done" | "trash";
 type Filter = "all" | ClarifyItem["kind"];
-
-interface Suggestion {
-  id: string;
-  outcome: Outcome;
-  title: string;
-  projectId: string | null;
-  date: string | null;
-  start: string | null;
-  end: string | null;
-  priority: 1 | 2 | 3 | 4;
-  label: string | null;
-  reason: string;
-}
+type Suggestion = ClarifySuggestion;
 
 const BATCH = 6;
 const LINK = /\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/[^\s)<>]+)/g;
@@ -87,13 +77,19 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const body = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<ClarifyItem[] | null>(null);
   const [todayIso, setTodayIso] = useState("");
-  const [partial, setPartial] = useState(false);
+  const [issues, setIssues] = useState<SourceIssue[]>([]);
+  const [sample, setSample] = useState(false);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [cleared, setCleared] = useState(0);
   const [suggestions, setSuggestions] = useState<ReadonlyMap<string, Suggestion | null>>(new Map());
   const [aiFailed, setAiFailed] = useState(false);
+  /** Answers given so far, per item; they go back with that item's next suggestion. */
+  const [answers, setAnswers] = useState<ReadonlyMap<string, ClarifyAnswer[]>>(new Map());
+  /** The item whose answer is being thought about, and a note when that failed. */
+  const [asking, setAsking] = useState<string | null>(null);
+  const [askNote, setAskNote] = useState<{ id: string; text: string } | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [inboxId, setInboxId] = useState("");
   const [nowHour, setNowHour] = useState(9);
@@ -104,12 +100,13 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     let alive = true;
     fetch("/api/clarify")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then((b: { items: ClarifyItem[]; todayIso: string; nowHour: number; todoLabel: string; partial: boolean }) => {
+      .then((b: { items: ClarifyItem[]; todayIso: string; nowHour: number; todoLabel: string; issues: SourceIssue[]; sample?: boolean }) => {
         if (!alive) return;
         setItems(b.items);
         setTodayIso(b.todayIso);
         setNowHour(b.nowHour);
-        setPartial(b.partial);
+        setIssues(b.issues ?? []);
+        setSample(Boolean(b.sample));
         // The to-do label itself is no place to file something out of it.
         loadLabels().then((l) => alive && setLabels(l.filter((x) => x.name.toLowerCase() !== b.todoLabel.toLowerCase())));
       })
@@ -139,6 +136,55 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     if (current) setSkipped((s) => new Set(s).add(current.id));
   }, [current]);
 
+  // Demo mode has canned suggestions, so it reads like AI is on (no reply drafts, though).
+  const suggesting = ai || sample;
+  const addIssues = (more: SourceIssue[] | undefined) => {
+    if (more?.length) setIssues((list) => [...list, ...more.filter((m) => !list.some((i) => i.what === m.what && i.reason === m.reason))]);
+  };
+
+  /** Drop the question and keep the best guess. */
+  const dropAsk = useCallback((id: string) => {
+    setSuggestions((m) => {
+      const s = m.get(id);
+      return s?.ask ? new Map(m).set(id, { ...s, ask: null }) : m;
+    });
+  }, []);
+
+  /** Answer the model's question: that one item is suggested again with every answer so far. */
+  const answer = useCallback(
+    (item: ClarifyItem, text: string) => {
+      const ask = suggestions.get(item.id)?.ask;
+      const a = text.trim();
+      if (!ask || !a || asking) return;
+      const given = [...(answers.get(item.id) ?? []), { q: ask.question, a }];
+      setAnswers((m) => new Map(m).set(item.id, given));
+      setAsking(item.id);
+      setAskNote(null);
+      fetch("/api/clarify/suggest", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ items: [{ kind: item.kind, id: item.id, messageId: item.messageId, answers: given }] }),
+      })
+        .then(async (r) => {
+          const b = (await r.json().catch(() => ({}))) as { suggestions?: Suggestion[]; issues?: SourceIssue[]; error?: string };
+          if (!r.ok) throw new Error(b.error || "Couldn't ask the AI again.");
+          addIssues(b.issues);
+          const next = b.suggestions?.find((x) => x.id === item.id);
+          if (next) setSuggestions((m) => new Map(m).set(item.id, next));
+          else {
+            dropAsk(item.id);
+            setAskNote({ id: item.id, text: "The AI didn't come back with anything new, so this is its earlier guess." });
+          }
+        })
+        .catch((e: Error) => {
+          dropAsk(item.id);
+          setAskNote({ id: item.id, text: `${e.message} The form keeps its earlier guess.` });
+        })
+        .finally(() => setAsking(null));
+    },
+    [suggestions, answers, asking, dropAsk],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The rest of the page is still in use, so only keys pressed in here count.
@@ -151,10 +197,18 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       }
       if (e.key === "Escape") onExit();
       else if (e.key.toLowerCase() === "s") skip();
+      else if (/^[1-4]$/.test(e.key) && current) {
+        // 1–4 pick an answer to the question on screen, like tapping it.
+        const choice = suggestions.get(current.id)?.ask?.choices[Number(e.key) - 1];
+        if (choice) {
+          e.preventDefault();
+          answer(current, choice);
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onExit, skip]);
+  }, [onExit, skip, answer, current, suggestions]);
 
   // Suggestions come in batches ahead of where you are, so the form is ready on arrival.
   const nextId = current?.id;
@@ -166,7 +220,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   }, [nextId]);
 
   useEffect(() => {
-    if (!ai || aiFailed || !nextId || asked.current.has(nextId)) return;
+    if (!suggesting || aiFailed || !nextId || asked.current.has(nextId)) return;
     const batch = waiting.filter((i) => !asked.current.has(i.id)).slice(0, BATCH);
     batch.forEach((i) => asked.current.add(i.id));
     fetch("/api/clarify/suggest", {
@@ -175,16 +229,17 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       body: JSON.stringify({ items: batch.map(({ kind, id, messageId }) => ({ kind, id, messageId })) }),
     })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then((b: { suggestions: Suggestion[] }) =>
+      .then((b: { suggestions: Suggestion[]; issues?: SourceIssue[] }) => {
+        addIssues(b.issues);
         setSuggestions((m) => {
           const next = new Map(m);
           for (const i of batch) next.set(i.id, b.suggestions.find((s) => s.id === i.id) ?? null);
           return next;
-        }),
-      )
+        });
+      })
       .catch(() => setAiFailed(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ai, aiFailed, nextId]);
+  }, [suggesting, aiFailed, nextId]);
 
   const remove = (item: ClarifyItem, taken?: Taken | void) => {
     setItems((list) => list && list.filter((i) => i.id !== item.id));
@@ -227,7 +282,19 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
 
       <div ref={body} className="card__body">
       {failed ? <p className="clarify__note">Couldn&apos;t load your Inbox and emails. Close this and try again.</p> : null}
-      {partial ? <p className="clarify__note">One source didn&apos;t answer, so this list is only part of it.</p> : null}
+      {sample ? <p className="clarify__note">Sample items. Nothing here is saved.</p> : null}
+      {issues.map((i) => (
+        <p key={`${i.service}|${i.what}`} className="clarify__note clarify__issue" role="status">
+          <strong>{i.what}</strong> didn&apos;t load: {i.reason}.{" "}
+          {i.fix?.href ? (
+            <a href={i.fix.href} target={i.fix.href.startsWith("/") ? undefined : "_blank"} rel="noreferrer">
+              {i.fix.text}
+            </a>
+          ) : (
+            i.fix?.text
+          )}
+        </p>
+      ))}
       {!items && !failed ? <p className="clarify__note">Gathering everything…</p> : null}
 
       {current ? (
@@ -235,7 +302,12 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
           key={current.id}
           item={current}
           suggestion={suggestions.get(current.id) ?? null}
-          thinking={ai && !aiFailed && !suggestions.has(current.id)}
+          thinking={suggesting && !aiFailed && !suggestions.has(current.id)}
+          asking={asking === current.id}
+          answered={answers.get(current.id)?.length ?? 0}
+          askNote={askNote?.id === current.id ? askNote.text : null}
+          onAnswer={(text) => answer(current, text)}
+          onDropAsk={() => dropAsk(current.id)}
           projects={projects}
           labels={labels}
           todayIso={todayIso}
@@ -287,10 +359,22 @@ function ClarifyCard({
   ai,
   onCleared,
   onSkip,
+  asking,
+  answered,
+  askNote,
+  onAnswer,
+  onDropAsk,
 }: {
   item: ClarifyItem;
   suggestion: Suggestion | null;
   thinking: boolean;
+  /** The answer to the model's question is being thought about. */
+  asking: boolean;
+  /** Questions already answered on this item. */
+  answered: number;
+  askNote: string | null;
+  onAnswer: (text: string) => void;
+  onDropAsk: () => void;
   projects: Project[];
   labels: LabelInfo[];
   todayIso: string;
@@ -351,6 +435,18 @@ function ClarifyCard({
   const touch = () => {
     touched.current = true;
     setError(null);
+  };
+
+  // The question's buttons vanish once answered; focus lands on the decision, not the page, so keys keep working.
+  const decide = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) decide.current?.focus({ preventScroll: true });
+  }, [asking, s]);
+
+  // An answer asks for a fresh suggestion, so the form takes it even after edits.
+  const answerWith = (text: string) => {
+    touched.current = false;
+    onAnswer(text);
   };
 
   const run = async (work: () => Promise<Taken | void>) => {
@@ -524,12 +620,20 @@ function ClarifyCard({
         ) : null}
       </article>
 
-      <section className="clarify__decide" aria-label="What this becomes">
+      <section ref={decide} className="clarify__decide" aria-label="What this becomes" tabIndex={-1}>
         {thinking ? <div className="rq__ai rq__ai--loading">Reading this one…</div> : null}
-        {s ? (
+        {asking ? (
+          <div className="rq__ai rq__ai--loading" role="status">
+            Thinking about your answer…
+          </div>
+        ) : s?.ask ? (
+          <AskBlock key={s.ask.question} ask={s.ask} round={answered + 1} busy={busy} onAnswer={answerWith} onDrop={onDropAsk} />
+        ) : null}
+        {askNote && !asking && !s?.ask ? <p className="clarify__note">{askNote}</p> : null}
+        {s && !asking ? (
           <div className={`rq__ai${s.outcome === "trash" ? " rq__ai--trash" : ""}`}>
             <span className="rq__ai-text">
-              <span className="rq__ai-kicker">Looks like:</span> <strong>{suggestName(s)}</strong>
+              <span className="rq__ai-kicker">{s.ask ? "Best guess so far:" : "Looks like:"}</span> <strong>{suggestName(s)}</strong>
               {s.reason ? <span className="rq__ai-why"> · {s.reason}</span> : null}
             </span>
             {quick && (quick.outcome !== "waiting" || waitingId) && (quick.outcome !== "someday" || somedayId) ? (
@@ -669,6 +773,74 @@ function ClarifyCard({
           </button>
         </div>
       </section>
+    </div>
+  );
+}
+
+/**
+ * The model's question: tap an answer (or press 1–4), type your own, or keep the guess. Targets
+ * are 44px for touch. The first answer takes focus when the question appears, if focus was
+ * already in Clarify, so keys keep working without reaching for the mouse.
+ */
+function AskBlock({
+  ask,
+  round,
+  busy,
+  onAnswer,
+  onDrop,
+}: {
+  ask: NonNullable<Suggestion["ask"]>;
+  round: number;
+  busy: boolean;
+  onAnswer: (text: string) => void;
+  onDrop: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [own, setOwn] = useState("");
+  const id = useId();
+
+  useEffect(() => {
+    const active = document.activeElement;
+    const inClarify = active === document.body || Boolean(active?.closest(".clarify"));
+    if (inClarify && !active?.matches("input, textarea, select")) ref.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div ref={ref} className="clarify__ask" role="group" aria-labelledby={id}>
+      <p id={id} className="clarify__ask-q">
+        {ask.question}
+        {round > 1 ? <span className="clarify__ask-round"> · question {round} of {MAX_ROUNDS}</span> : null}
+      </p>
+      <div className="clarify__ask-choices">
+        {ask.choices.map((c, i) => (
+          <button key={c} type="button" className="clarify__choice" disabled={busy} onClick={() => onAnswer(c)} title={`Press ${i + 1}`}>
+            {c}
+          </button>
+        ))}
+      </div>
+      <form
+        className="clarify__ask-own"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (own.trim()) onAnswer(own);
+        }}
+      >
+        <input
+          className="taskedit__text"
+          value={own}
+          maxLength={300}
+          placeholder="Or type an answer"
+          aria-label={`Your answer to: ${ask.question}`}
+          disabled={busy}
+          onChange={(e) => setOwn(e.target.value)}
+        />
+        <button type="submit" className="rq__btn" disabled={busy || !own.trim()}>
+          Answer
+        </button>
+      </form>
+      <button type="button" className="clarify__ask-drop" disabled={busy} onClick={onDrop}>
+        Skip the question, use the guess
+      </button>
     </div>
   );
 }

@@ -15,7 +15,20 @@ an afternoon, M a few days, L a week or more.
 
 ## Now
 
-Nothing in progress.
+### B-15. Finish Clarify for the Saturday session
+- **Problem:** Clarify turns one rough item into one thing, from two sources, and guesses when it
+  can't tell. The weekly session needs it to ask, to split an item into several outcomes, to fill
+  in every field, and to cover every inbox and the Notion in-tray.
+- **Plan (one PR each):** 1. clarifying questions (shipped, below); 2. fully specified tasks and
+  events (sections, duration, labels, calendar choice, conflict warning, "waiting" with who and
+  when); 3. several outcomes per item, written together with one undo; 4. school and DALI to-do
+  mail through Composio; 5. a Saturday batch of proposals (MCP tools first, cron later if wanted);
+  6. the Notion Notes in-tray; 7. session polish (keys, come back later, an end-of-session summary).
+  Learning from corrections stays a proposal.
+- **Open decisions:** drafts and trash on school/DALI mail (the hard no-send rule blocks Composio
+  drafts today), whether the to-do label has the same name in every inbox, Notion's token vs.
+  Composio, and whether Clarify needs its own AI hourly allowance.
+- **Impact / effort:** High on Saturdays / L in total
 
 ## Next
 
