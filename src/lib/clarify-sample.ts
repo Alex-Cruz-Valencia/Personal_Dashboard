@@ -31,11 +31,20 @@ export function sampleClarifyItems(now = Date.now()): ClarifyItem[] {
       addedAt: now - 3 * DAY,
     },
     { kind: "task", id: "sample-t2", title: "look into a new bike light", addedAt: now - 20 * DAY, priority: 4 },
+    { kind: "task", id: "sample-t3", title: "passport renewal??", addedAt: now - 6 * DAY, priority: 4 },
+    {
+      kind: "email",
+      id: "sample-e2",
+      messageId: "sample-m2",
+      title: "Your order has shipped",
+      from: "Bookshop",
+      detail: "Good news: your order is on its way and should arrive Tuesday. No action needed.",
+      addedAt: now - 1 * DAY,
+    },
   ];
 }
 
-export const sampleBody = (messageId: string) =>
-  messageId === "sample-m1" ? (sampleClarifyItems().find((i) => i.messageId === messageId)?.detail ?? "") : "";
+export const sampleBody = (messageId: string) => sampleClarifyItems().find((i) => i.messageId === messageId)?.detail ?? "";
 
 /** "YYYY-MM-DD" a few days after today, for the sample's dates. */
 function plusDays(todayIso: string, days: number): string {
@@ -63,6 +72,12 @@ export function sampleSuggestion(id: string, answers: ClarifyAnswer[], todayIso:
   }
   if (id === "sample-e1") {
     return { ...base, outcome: "event", title: "Lab meeting", date: plusDays(todayIso, 4), start: "15:00", end: "16:00", reason: "a meeting with a time" };
+  }
+  if (id === "sample-t3") {
+    return { ...base, outcome: "task", title: "Fill in the passport renewal form", projectId: "sample-home", date: plusDays(todayIso, 2), priority: 2, reason: "a clear next step" };
+  }
+  if (id === "sample-e2") {
+    return { ...base, outcome: "done", title: "Order shipped", reason: "a notice, nothing to do" };
   }
   if (id === "sample-t2") {
     return { ...base, outcome: "someday", title: "Look into a new bike light", reason: "an idea with no deadline" };

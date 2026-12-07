@@ -18,6 +18,18 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-06 — Clarify becomes a list you can work in any order
+
+**Problem / trigger** — Trying the questions, Clarify felt trapping. It showed one item at a time in the task card, in an order it chose; the only way past an item was Skip; there was no seeing the pile as a whole; and every obvious item ("order shipped", "renew passport") still took its own click-through.
+
+**Decision** — While it's open, Clarify takes the calendar and task area as one wide card. On the left is every item as a row: Inbox or Email, the title, its age, and the AI's suggestion in a few words ("→ Task · Home · Tue, Dec 8"), or its question. On the right is the open item's form. Click any row, or press J/K (S also moves on); filter by source as before. Suggestions fill in for the whole list, six per call, starting with the open item. A row whose suggestion is complete gets a tick box: no open question, a real home (a project, a calendar time, a label, Waiting on, Someday or Done). "Tick all ready" and "Apply N" save them all in one click, the same writes the form would make, with one undo that reverses the whole batch, newest first. Anything that fails stays in the list with a note saying which.
+
+**Reasoning** — Seeing everything at once is what makes it a session rather than a queue: you start with what's easy, leave what isn't, and watch the pile shrink. Bulk apply is still "nothing written until I click", because the click is on suggestions I can read in the list. It only accepts complete ones: replies need writing and deleting a Todoist task can't be undone, so neither is ever applied in a batch. One undo for the batch matches the page's one-slot undo.
+
+**Alternatives considered** — The same list inside the task card, keeping the calendar beside it: narrower, so each row would expand in place and the form would be cramped. A separate full-screen page: the most room, but it was tried on 2026-10-30 and felt like leaving the dashboard. Free order without bulk apply: less risk, but the easy items, the bulk of a Saturday pile, would still take a click-through each.
+
+**Tradeoffs / open questions** — The calendar is hidden while Clarify is open, which the 2026-10-30 "moves into the task card" decision valued for choosing event times. Phase 2's conflict warning on the event form is meant to replace that. A batch runs one write at a time to stay under Todoist's and Google's burst limits, so twenty items take a few seconds. Bulk apply takes the suggestion as it stands; to change one, open it.
+
 ## 2026-12-06 — Clarify asks when it can't tell
 
 **Problem / trigger** — Clarify is for a weekly Saturday session: turn the Inbox and to-do emails into real commitments, with the AI doing most of the work. But a rough note like "evie budget thing" doesn't say which project it belongs to, and the model had two choices: guess (and I'd fix it), or leave the field blank (and I'd fill it in). Either way the work came back to me, and a confident wrong guess was the worse of the two.

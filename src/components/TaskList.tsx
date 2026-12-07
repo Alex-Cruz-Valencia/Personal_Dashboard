@@ -17,7 +17,7 @@ import { Popover } from "./Popover";
 import { RambleButton } from "./Ramble";
 import { StaleTag } from "./StaleTag";
 import { useTaskDetail } from "./TaskDetail";
-import { ClarifyPanel } from "./Clarify";
+import { setClarifyOpen } from "@/lib/clarify-open";
 import { DayReview } from "./DayReview";
 import { SourceMark } from "./SourceMark";
 
@@ -50,7 +50,6 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
   const [done, setDone] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
-  const [clarifying, setClarifying] = useState(false);
   const reviewing = useReviewOpen();
 
   // Sample tasks keep their reference labels ("EOD"); live ones follow ⚙ Time.
@@ -101,14 +100,6 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
     return (
       <section className="card column--tasks">
         <DayReview tasks={reviewTasks(tasks, mode)} mode={mode} todayIso={todayIso} tomorrow={tomorrow} use24={use24} onExit={() => setReviewOpen(false)} />
-      </section>
-    );
-  }
-
-  if (clarifying) {
-    return (
-      <section className="card column--tasks">
-        <ClarifyPanel ai={ai} onExit={() => setClarifying(false)} />
       </section>
     );
   }
@@ -229,7 +220,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
         <AddTask theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} />
         {ai && source === "live" ? <RambleButton theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} /> : null}
         {clarifyCount ? (
-          <button type="button" className="tasks__add tasks__clarify" title={`${clarifyCount} in your Inbox and to-do emails to go through`} onClick={() => setClarifying(true)}>
+          <button type="button" className="tasks__add tasks__clarify" title={`${clarifyCount} in your Inbox and to-do emails to go through`} onClick={() => setClarifyOpen(true)}>
             Clarify
           </button>
         ) : null}

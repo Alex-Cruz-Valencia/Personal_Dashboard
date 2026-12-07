@@ -19,7 +19,8 @@ an afternoon, M a few days, L a week or more.
 - **Problem:** Clarify turns one rough item into one thing, from two sources, and guesses when it
   can't tell. The weekly session needs it to ask, to split an item into several outcomes, to fill
   in every field, and to cover every inbox and the Notion in-tray.
-- **Plan (one PR each):** 1. clarifying questions (shipped, below); 2. fully specified tasks and
+- **Plan (one PR each):** 1. clarifying questions (#104); 1b. a wide list in any order with bulk
+  apply and one undo (from trying #104: one-at-a-time felt trapping); 2. fully specified tasks and
   events (sections, duration, labels, calendar choice, conflict warning, "waiting" with who and
   when); 3. several outcomes per item, written together with one undo; 4. school and DALI to-do
   mail through Composio; 5. a Saturday batch of proposals (MCP tools first, cron later if wanted);
