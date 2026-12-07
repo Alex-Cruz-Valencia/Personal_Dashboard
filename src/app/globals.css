@@ -655,6 +655,39 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .settings__number:focus { border-color: var(--accent); }
 .settings__hour-hint { font-size: 11px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
 
+/* ---------- Connections window (2026-12-06): what the page reads and how this load went ---------- */
+.conn__trigger { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px; font: inherit; font-size: 12px; font-weight: 500; color: var(--ink-soft); background: none; border: 0; cursor: pointer; }
+.conn__trigger:hover { color: var(--ink); }
+.conn__trigger i { width: 7px; height: 7px; border-radius: 999px; background: var(--accent); }
+.conn__trigger--warn i { background: var(--mark-warning); }
+.conn__trigger--bad i { background: var(--mark-negative); }
+.conn { width: clamp(280px, 94vw, 380px); gap: 10px; }
+.conn__head { display: grid; gap: 2px; font-size: 14px; }
+.conn__version { font-size: 12px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.conn__version a { color: inherit; font-family: var(--font-mono, ui-monospace, monospace); }
+.conn__msg { color: var(--ink-faint); }
+.conn__list { list-style: none; margin: 0; padding: 0; display: grid; }
+.conn__row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--line); }
+.conn__info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.conn__name { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.conn__state { margin-left: auto; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); }
+.conn__does { font-size: 12px; line-height: 1.35; color: var(--ink-soft); overflow-wrap: anywhere; padding-left: 14px; }
+.conn__fix { font-size: 12px; padding-left: 14px; }
+.conn__dot { flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--line); }
+.conn__row--working .conn__dot, .conn__row--ready .conn__dot, .conn__line--on .conn__dot { background: var(--accent); }
+.conn__row--problem .conn__dot, .conn__line--problem .conn__dot { background: var(--mark-negative); }
+.conn__line--local-only .conn__dot { background: var(--mark-warning); }
+.conn__row--problem .conn__state { color: var(--negative); }
+.conn__row--off .conn__name { color: var(--ink-soft); }
+.conn__switch { flex: none; position: relative; width: 44px; height: 44px; padding: 0; background: none; border: 0; cursor: pointer; }
+.conn__switch i { position: absolute; left: 6px; top: 12px; width: 32px; height: 20px; border-radius: 999px; background: var(--line); transition: background .15s ease; }
+.conn__switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 999px; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s ease; }
+.conn__switch.is-on i { background: var(--accent); }
+.conn__switch.is-on i::after { transform: translateX(12px); }
+.conn__switch:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 999px; }
+.conn__extra { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.conn__line { display: grid; gap: 2px; }
+
 /* ---------- reply actions: trash / move to a label (not in the static reference) ---------- */
 .reply__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .reply__actions { display: flex; align-items: center; gap: 4px; }

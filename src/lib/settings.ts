@@ -1,3 +1,4 @@
+import { cleanOff, type ConnectionKey } from "./connections";
 import { DAY_PARTS, type DayPart } from "./day-part";
 
 /** The weathers ⚙ Sky weather offers: sky themes never draw cloud cover or fog. */
@@ -89,6 +90,8 @@ export interface DashboardSettings {
    * winding down and the Plan card stops suggesting tasks. 24 = never.
    */
   windDown: number;
+  /** Connections turned off in this browser: the page doesn't read them (⚙ → Connections window). */
+  off: ConnectionKey[];
 }
 
 /**
@@ -118,6 +121,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   dayEnd: 22,
   weatherStart: 6,
   windDown: 21,
+  off: [],
 };
 
 /** Settings as rendered: the theme already resolved (see `shownTheme`). */
@@ -200,6 +204,8 @@ export function parseSettings(
       safeEnd - 1,
     ),
     windDown: pickHour(searchParams.windDown, base.windDown),
+    // Only ever from the cookie: a shared link shouldn't switch sources off.
+    off: cleanOff(base.off),
   };
 }
 
@@ -276,6 +282,7 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   if (typeof obj.windDown === "number" && obj.windDown >= 0 && obj.windDown <= 24) {
     out.windDown = obj.windDown;
   }
+  if (Array.isArray(obj.off)) out.off = cleanOff(obj.off);
   return out;
 }
 

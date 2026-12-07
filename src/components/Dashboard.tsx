@@ -193,6 +193,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
             today={data.today}
             settings={chosen}
             shownTheme={settings.theme}
+            connections={data.connections}
           />
           <UndoToast />
           {data.sources.calendar === "live" ? <EventAlerts agenda={data.agenda} today={data.today} use24={use24} /> : null}

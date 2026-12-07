@@ -18,6 +18,43 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-06 — A Connections window shows what's working, and turns sources off
+
+**Problem.** After a deploy there was no way to tell from the page which version was running,
+whether each service had read cleanly, or whether Claude was using the dashboard's MCP server at
+all. Failures already showed up as notices, but nothing summed things up or confirmed a
+source was healthy, and there was no way to stop reading a source short of removing its keys.
+
+**Decision.** A "Connections" button in the footer, with a dot that is green when everything
+works, amber when a read failed and red when a service refused its credentials. It opens a window
+that shows:
+- which commit and environment are running, linked to GitHub;
+- each set-up service as Working, Ready (the AI is only called when needed) or Problem, with the
+  failed read's cause and fix;
+- a switch for each service;
+- which services aren't set up;
+- the MCP server's state (off, not reachable here, read-only or with task writes), with the last
+  tool Claude called and when;
+- where shared state is stored.
+
+The switch turns a service off in this browser only (the `off` list in the `dashboard_prefs`
+cookie): the server skips that read entirely, so there's no sample data and no error.
+
+**Reasoning.** "Is it deployed?" and "is Claude using it?" are questions about the running system,
+so the page itself answers them. The MCP's last call records only the tool's name and time, never
+its arguments, in the same store as the conflict marks (Redis or `.data/`). A per-browser switch
+keeps a muted source (e.g. school mail on a shared iPad) from touching the account or the other
+devices.
+
+**Alternatives.** A server-wide kill switch (env vars already do that, and a page button that
+changes the deployment is a bigger risk); a live "ping" for each service (doubles the reads for a
+status that the page's own load already proves); an MCP activity log (more stored data than
+"is it alive" needs).
+
+**Tradeoffs.** "Working" means this load read the service fine; a service that fails between
+loads shows only on the next refresh. A turned-off source stays off in that browser until it is
+turned back on; the window makes that visible.
+
 ## 2026-12-06 — Clarify becomes a list you can work in any order
 
 **Problem / trigger** — Trying the questions, Clarify felt trapping. It showed one item at a time in the task card, in an order it chose; the only way past an item was Skip; there was no seeing the pile as a whole; and every obvious item ("order shipped", "renew passport") still took its own click-through.

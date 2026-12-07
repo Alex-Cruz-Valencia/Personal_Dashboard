@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { config } from "@/lib/config";
 import { mcpAccess } from "@/lib/mcp/access";
+import { recordMcpCall } from "@/lib/mcp/last-call";
 import { handleRpc, PARSE_ERROR } from "@/lib/mcp/protocol";
 import { MCP_SERVER, MCP_TOOLS } from "@/lib/mcp/tools";
 
@@ -41,8 +42,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: PARSE_ERROR, message: "Invalid JSON." } }, { status: 400 });
   }
   const answer = await handleRpc(message, MCP_TOOLS, MCP_SERVER);
+  // The Connections window shows when Claude last used a tool: only its name and the time.
+  const called = calledTool(message);
+  if (called) after(() => recordMcpCall(called).catch(() => console.error("[dashboard] store · MCP last call: couldn't save")));
   if (answer === null) return new NextResponse(null, { status: 202 });
   return NextResponse.json(answer, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** The name of a known tool this request calls, if it is a tools/call. */
+function calledTool(message: unknown): string | null {
+  const m = message as { method?: unknown; params?: { name?: unknown } } | null;
+  if (!m || m.method !== "tools/call" || typeof m.params?.name !== "string") return null;
+  const name = m.params.name;
+  return MCP_TOOLS.some((t) => t.name === name) ? name : null;
 }
 
 /** No server-to-client stream and no sessions: the transport's GET and DELETE are declined. */

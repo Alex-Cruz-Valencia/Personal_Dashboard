@@ -221,6 +221,13 @@
   no delete. They share the task routes' checks (`lib/tasks/validate.ts`) and apply step (`applyTaskEdit`);
   args map in `lib/mcp/task-args.ts` (P1–P4; `fromMessage` adds a server-written source line). Any new write
   tool must reuse an existing route's logic and guards, never send, and never book calendar time.
+- **Connections window** (`ConnectionsPanel.tsx` in `Footline`, `lib/connections.ts`, 2026-12-06): footer button
+  with a health dot (ok/warn/bad from `DashboardData.connections`). The window shows the running commit (`versionInfo`, Vercel env),
+  each service's state (working/ready/problem/off/missing, built from `issues` by `issueConnection`), the MCP state with
+  its last tool call (`lib/mcp/last-call.ts`: Redis `dashboard:mcp:last-call` or `.data/mcp-last-call.json`, name + time only,
+  written in `after()` by `/api/mcp`), and storage. Switches write `settings.off` (cookie only, `lib/prefs-cookie.ts` `writePrefs`);
+  `dashboard-data.ts` reads through its `use` map, so an off source is never fetched. Any new source gets a `CONNECTION_KEYS` entry
+  and goes through `use`, never `features` directly.
 - **Clarify** (`Clarify.tsx`, opened by a faint "Clarify" in the task card's footer, shown only when
   `DashboardData.clarifyCount` is above zero, with no count on the page): while open (`lib/clarify-open.ts`),
   `ClarifySwap` replaces the calendar and task cards with one wide card (2026-12-06): a list of every item with

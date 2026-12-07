@@ -8,6 +8,8 @@ import "server-only";
 import { getDaySummary } from "./anthropic/summary";
 import { sampleClarifyItems } from "./clarify-sample";
 import { config, features, forceMock, isDemoMode } from "./config";
+import { buildConnections, connectionsHealth, issueConnection, mcpStatus, versionInfo, type ConnectionKey, type ConnectionsView, type McpCall } from "./connections";
+import { readMcpLastCall, storeKind as mcpStoreKind } from "./mcp/last-call";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
@@ -113,6 +115,8 @@ export interface NotePrefs {
   use24?: boolean;
   /** settings.windDown — after it, the note never points at work. */
   windDown?: number;
+  /** Connections turned off in this browser: never read, so no calls and no errors from them. */
+  off?: readonly ConnectionKey[];
 }
 
 export async function getDashboardData(
@@ -151,6 +155,7 @@ export async function getDashboardData(
       canAddTasks: false,
       // Clarify has sample items in demo mode, so the faint word shows and the flow can be tried.
       clarifyCount: sampleClarifyItems().length,
+      connections: connectionsView([], [], null),
       allDay: [],
       triage: {},
       nudges: {},
@@ -165,53 +170,72 @@ export async function getDashboardData(
     };
   }
 
+  // What this load reads: set up on the deployment, and not turned off in this browser.
+  const off = new Set(prefs.off ?? []);
+  const use = {
+    todoist: features.todoist && !off.has("todoist"),
+    calendar: features.google && !off.has("calendar"),
+    gmail: features.google && !off.has("gmail"),
+    slack: features.composio && Boolean(config.composio.slack) && !off.has("slack"),
+    workMail: features.composio && Boolean(config.composio.workMail) && !off.has("workMail"),
+    schoolMail: features.composio && Boolean(config.composio.schoolMail) && !off.has("schoolMail"),
+    workCalendar: features.composio && Boolean(config.composio.workCalendar) && !off.has("workCalendar"),
+    schoolCalendar: features.composio && Boolean(config.composio.schoolCalendar) && !off.has("schoolCalendar"),
+    weather: features.weather && !off.has("weather"),
+    ai: features.llm && !off.has("ai"),
+  };
+  const comms = use.slack || use.workMail || use.schoolMail;
+
   const location = await resolveLocation(locationOverride);
   const today = realToday(location.timezone);
   const user = { name: config.userName ?? MOCK_USER.name };
   const log = issueLog();
   const { soft } = log;
+  // When Claude last used the dashboard's MCP; only worth a read when it's set up.
+  const mcpLast: Promise<McpCall | null> = config.mcp.token ? soft("store", "MCP last used", readMcpLastCall(), null) : Promise.resolve(null);
 
   // The week strip reads the next six days on its own, in parallel. A failure there
   // blanks only the strip, and is reported like any other.
-  const laterAgendas = features.google
+  const laterAgendas = use.calendar
     ? soft("google", "Week ahead events", fetchWeekAgendas(today.iso, location.timezone), null)
     : Promise.resolve(null);
-  const weekTasks = features.todoist
+  const weekTasks = use.todoist
     ? soft("todoist", "Week ahead tasks", getWeekTasks(location.timezone), null)
     : Promise.resolve(null);
-  const allDayEvents = features.google
+  const allDayEvents = use.calendar
     ? soft("google", "All-day events", getAllDayEvents(today.iso, location.timezone), [] as AgendaEvent[])
     : Promise.resolve([] as AgendaEvent[]);
 
   // Work and school, through Composio: Slack, two inboxes, two calendars. Each channel fails
   // on its own and says so; the rest still show.
-  const composioMessages: Promise<Message[]> = features.composio
+  const composioMessages: Promise<Message[]> = comms
     ? Promise.all([
-        soft("composio", "Slack messages", getSlackMessages(), [] as Message[]),
-        soft("composio", "Work mail", getWorkMail(), [] as Message[]),
-        soft("composio", "School mail", getSchoolMail(), [] as Message[]),
+        use.slack ? soft("composio", "Slack messages", getSlackMessages(), [] as Message[]) : [],
+        use.workMail ? soft("composio", "Work mail", getWorkMail(), [] as Message[]) : [],
+        use.schoolMail ? soft("composio", "School mail", getSchoolMail(), [] as Message[]) : [],
       ]).then((lists) => lists.flat())
     : Promise.resolve([]);
   const lastDay = addDays(today.iso, 6);
-  const extraCalendars: Promise<ExtraCalendar[]> = features.composio
-    ? Promise.all([
-        soft("composio", "Work calendar", getWorkCalendar(today.iso, lastDay, location.timezone), null),
-        soft("composio", "School calendar", getSchoolCalendar(today.iso, lastDay, location.timezone), null),
-      ]).then((cals) => cals.filter((c): c is ExtraCalendar => c !== null))
-    : Promise.resolve([]);
+  const extraCalendars: Promise<ExtraCalendar[]> =
+    use.workCalendar || use.schoolCalendar
+      ? Promise.all([
+          use.workCalendar ? soft("composio", "Work calendar", getWorkCalendar(today.iso, lastDay, location.timezone), null) : null,
+          use.schoolCalendar ? soft("composio", "School calendar", getSchoolCalendar(today.iso, lastDay, location.timezone), null) : null,
+        ]).then((cals) => cals.filter((c): c is ExtraCalendar => c !== null))
+      : Promise.resolve([]);
 
   // Sent mail nobody has answered.
-  const waiting: Promise<Waiting[]> = features.google ? soft("google", "Waiting on others", getWaiting(), []) : Promise.resolve([]);
+  const waiting: Promise<Waiting[]> = use.gmail ? soft("google", "Waiting on others", getWaiting(), []) : Promise.resolve([]);
 
   // "It's fine" from any device; a store that can't be read shows the warnings again.
-  const okConflicts = features.google
+  const okConflicts = use.calendar
     ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
     : Promise.resolve([] as string[]);
 
   // The count on the Clarify button; a source that fails isn't counted, and says so.
   const clarifyCounts = Promise.all([
-    features.todoist ? soft("todoist", "Clarify (Inbox tasks)", getInboxTasks(location.timezone).then((t) => t.length), null) : null,
-    features.google ? soft("google", "Clarify (to-do emails)", getTodoCount(), null) : null,
+    use.todoist ? soft("todoist", "Clarify (Inbox tasks)", getInboxTasks(location.timezone).then((t) => t.length), null) : null,
+    use.gmail ? soft("google", "Clarify (to-do emails)", getTodoCount(), null) : null,
   ]);
 
   const [weather, tasks, agenda, replies, geocoded]: [
@@ -221,16 +245,16 @@ export async function getDashboardData(
     Settled<Reply[]>,
     string | null,
   ] = await Promise.all([
-    features.weather
+    use.weather
       ? settle(log, "weather", "Weather", () => getWeather(location, weatherArc), MOCK_WEATHER)
       : Promise.resolve({ value: MOCK_WEATHER, live: false }),
-    features.todoist
+    use.todoist
       ? settle(log, "todoist", "Today's tasks", () => getTasks(today.iso, location.timezone), MOCK_TASKS)
       : Promise.resolve({ value: MOCK_TASKS, live: false }),
-    features.google
+    use.calendar
       ? settle(log, "google", "Today's calendar", () => getAgenda(today.iso, location.timezone), MOCK_AGENDA)
       : Promise.resolve({ value: MOCK_AGENDA, live: false }),
-    features.google
+    use.gmail
       ? settle(log, "google", "Emails", getReplies, MOCK_REPLIES)
       : Promise.resolve({ value: MOCK_REPLIES, live: false }),
     location.label
@@ -256,7 +280,7 @@ export async function getDashboardData(
     : laterOwn;
 
   const week =
-    features.google || features.todoist
+    use.calendar || use.todoist
       ? buildWeek({
           todayIso: today.iso,
           todayAgenda: agenda.live ? [...allDay, ...agenda.value] : null,
@@ -299,10 +323,10 @@ export async function getDashboardData(
     live ? "live" : configured ? "mock" : "off";
 
   const sources: SourceStatus = {
-    weather: slice(weather.live, features.weather),
-    tasks: slice(tasks.live, features.todoist),
-    calendar: slice(agenda.live, features.google),
-    email: slice(replies.live, features.google),
+    weather: slice(weather.live, use.weather),
+    tasks: slice(tasks.live, use.todoist),
+    calendar: slice(agenda.live, use.calendar),
+    email: slice(replies.live, use.gmail),
     summary: slice(summary.live, features.anthropic),
   };
 
@@ -336,19 +360,45 @@ export async function getDashboardData(
     // No sample data stands in for it; a failure is in `issues`.
     waiting: waitingLive,
     messages,
-    comms: features.composio,
+    comms,
     okConflicts: await okConflicts,
     arc,
     weatherArc,
     sources,
-    googleReconnect: features.google && Boolean(agenda.authExpired || replies.authExpired),
+    googleReconnect: (use.calendar || use.gmail) && Boolean(agenda.authExpired || replies.authExpired),
     week,
-    ai: features.llm && features.google,
-    canAddTasks: features.todoist,
+    ai: use.ai && features.google,
+    canAddTasks: use.todoist,
     clarifyCount: counted.length ? counted.reduce((a, b) => a + b, 0) : null,
     allDay,
     triage,
     nudges,
     issues: log.issues,
+    connections: connectionsView(log.issues, prefs.off ?? [], await mcpLast),
+  };
+}
+
+/** What each connection is doing on this load, for the Connections window. */
+function connectionsView(issues: SourceIssue[], off: readonly ConnectionKey[], last: McpCall | null): ConnectionsView {
+  const configured: Record<ConnectionKey, boolean> = {
+    todoist: features.todoist,
+    calendar: features.google,
+    gmail: features.google,
+    slack: features.composio && Boolean(config.composio.slack),
+    workMail: features.composio && Boolean(config.composio.workMail),
+    schoolMail: features.composio && Boolean(config.composio.schoolMail),
+    workCalendar: features.composio && Boolean(config.composio.workCalendar),
+    schoolCalendar: features.composio && Boolean(config.composio.schoolCalendar),
+    weather: features.weather,
+    ai: features.llm,
+  };
+  const list = buildConnections({ configured, off, issues });
+  const storeIssue = issues.find((i) => issueConnection(i) === "storage");
+  return {
+    list,
+    health: connectionsHealth(list, issues),
+    mcp: mcpStatus({ token: Boolean(config.mcp.token), remote: config.mcp.remote, onVercel: Boolean(process.env.VERCEL), writes: config.mcp.writes, last, now: Date.now() }),
+    storage: { kind: mcpStoreKind(), problem: storeIssue ? `${storeIssue.what}: ${storeIssue.reason}` : null },
+    version: versionInfo(process.env),
   };
 }

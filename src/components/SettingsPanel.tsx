@@ -4,8 +4,6 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatHour } from "@/lib/format";
 import {
-  PREFS_COOKIE,
-  readStoredSettings,
   use24Hour,
   type Background,
   type LightPalette,
@@ -28,19 +26,8 @@ import {
   type TimeFormat,
 } from "@/lib/settings";
 import { EventAlertsField } from "./EventAlerts";
+import { writePrefs } from "@/lib/prefs-cookie";
 import { Popover } from "./Popover";
-
-const ONE_YEAR = 60 * 60 * 24 * 365;
-
-function readCookie(name: string): string | undefined {
-  const hit = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
-  if (!hit) return undefined;
-  try {
-    return decodeURIComponent(hit.slice(name.length + 1));
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * The Appearance / Behavior knobs, as an in-app panel. Each change writes the
@@ -61,13 +48,7 @@ export function SettingsPanel({ settings, shownTheme }: { settings: DashboardSet
   };
 
   const update = (patch: Partial<DashboardSettings>) => {
-    // Merge into what's already stored, not the resolved settings: those also
-    // carry one-off URL overrides (?theme=dark) and the deployment's env
-    // defaults, which shouldn't get frozen into the cookie by an unrelated change.
-    const next = { ...readStoredSettings(readCookie(PREFS_COOKIE)), ...patch };
-    document.cookie =
-      `${PREFS_COOKIE}=${encodeURIComponent(JSON.stringify(next))}` +
-      `;path=/;max-age=${ONE_YEAR};samesite=lax`;
+    writePrefs(patch);
     router.refresh();
   };
 
