@@ -159,7 +159,8 @@
     Row text is the message's own preview (`Reply.snippet` for personal). Clicking a row opens the whole message
     in place (`MessageFull.tsx`, 2026-12-07): `GET /api/messages/full` (`parseFullRequest`, `rejectCrossSite`) loads
     personal mail via `getMailConversation` (`googleFetch`, thread or message) and work/school/Slack via
-    `composio/full.ts` (read tools only; a too-large thread falls back to the one message; Slack thread from
+    `composio/full.ts` (read tools only; a too-large thread falls back to the one message, read as metadata
+    headers then a `rfc822msgid:` `GMAIL_FETCH_EMAILS` search without payload, since a full MIME fetch is too big; Slack thread from
     `Message.threadTs`, parsed from the permalink). Pure shaping in `lib/full-message.ts`; rendered as text only
     (`linkify`), never provider HTML. Background triage covers Composio
     rows too (`messageTriageInputs`: preview text only, keyed by `Message.key`) and returns a `summary`;
