@@ -5,6 +5,7 @@ import {
   fileSize,
   gmailConversation,
   linkify,
+  messageIdQuery,
   MAIL_MAX,
   parseFullRequest,
   slackConversation,
@@ -14,6 +15,7 @@ import {
   splitAddress,
   splitQuoted,
   threadFromPermalink,
+  withHeaders,
   type GmailApiMessage,
 } from "./full-message";
 
@@ -230,5 +232,30 @@ describe("Slack", () => {
     expect(threadFromPermalink("https://acme.slack.com/archives/C1/p1733500100000200?thread_ts=1733500000.000100&cid=C1")).toBe("1733500000.000100");
     expect(threadFromPermalink("https://acme.slack.com/archives/C1/p1733500100000200")).toBeUndefined();
     expect(threadFromPermalink(undefined)).toBeUndefined();
+  });
+});
+
+describe("reading one Composio email without its payload", () => {
+  const meta = {
+    messageId: "m1",
+    payload: { headers: [{ name: "Message-Id", value: "<abc.123+x=y@mail.example.com>" }, { name: "Cc", value: "Riley <r@x.com>" }] },
+  };
+
+  it("searches by the Message-ID header, brackets dropped", () => {
+    expect(messageIdQuery(meta)).toBe("rfc822msgid:abc.123+x=y@mail.example.com");
+  });
+
+  it("refuses a missing or odd Message-ID", () => {
+    expect(messageIdQuery({ payload: { headers: [] } })).toBeNull();
+    expect(messageIdQuery({ payload: { headers: [{ name: "Message-ID", value: "<a b@x> OR in:sent" }] } })).toBeNull();
+    expect(messageIdQuery(null)).toBeNull();
+  });
+
+  it("keeps only the searched message and adds the headers for Cc", () => {
+    const one = withHeaders({ messages: [{ messageId: "other" }, { messageId: "m1", sender: "Sam <s@x.com>", to: "me@x.com", messageText: "Hello", subject: "Hi" }] }, meta, "m1");
+    expect(one).not.toBeNull();
+    const full = composioConversation(one, "m1");
+    expect(full.items[0]).toMatchObject({ body: "Hello", cc: "Riley <r@x.com>", to: "me@x.com", focus: true });
+    expect(withHeaders({ messages: [{ messageId: "other" }] }, meta, "m1")).toBeNull();
   });
 });

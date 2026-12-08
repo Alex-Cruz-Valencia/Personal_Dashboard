@@ -2,12 +2,13 @@
  * The whole message behind a work, school or Slack row, read through Composio when the row is
  * opened (`/api/messages/full`). Reads only, each through `runTool` and its allowlist. Answers
  * are kept small (Composio sends a `data_preview` for big ones, which `mcp.ts` treats as an
- * error), so a long conversation falls back to the one message. Held in RAM for two minutes so
+ * error), so a long conversation falls back to the one message, read as its headers plus a search
+ * by Message-ID without the MIME payload. Held in RAM for two minutes so
  * opening a row again is instant; nothing is written to disk.
  */
 
 import "server-only";
-import { composioConversation, slackConversation, slackList, slackUserIds, type FullMessage, type SlackApiMessage } from "@/lib/full-message";
+import { composioConversation, messageIdQuery, slackConversation, withHeaders, slackList, slackUserIds, type FullMessage, type SlackApiMessage } from "@/lib/full-message";
 import { runTool } from "./client";
 import { accountFor, slackSelfId } from "./data";
 import { ComposioToolError } from "./mcp";
@@ -46,7 +47,18 @@ export async function getComposioMail(channel: "work" | "school", messageId: str
         if (!tooLarge(err)) throw err;
       }
     }
-    const one = await runTool<unknown>("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", account, { message_id: messageId, format: "full", user_id: "me" });
+    // The one message. Its full MIME payload is too big for most HTML mail, so: its headers
+    // (small), then a search by its Message-ID without the payload, which still carries the text.
+    const meta = await runTool<unknown>("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", account, { message_id: messageId, format: "metadata", user_id: "me" });
+    const query = messageIdQuery(meta);
+    if (!query) throw new Error("This email can't be read here. Open it in Gmail.");
+    const search = await runTool<unknown>("GMAIL_FETCH_EMAILS", account, { query, max_results: 2, verbose: true, include_payload: false, user_id: "me" }).catch(
+      (err: unknown) => {
+        throw tooLarge(err) ? new Error("This email is too long to show here. Open it in Gmail.") : err;
+      },
+    );
+    const one = withHeaders(search, meta, messageId);
+    if (!one) throw new Error("This email can't be read here. Open it in Gmail.");
     return { ...composioConversation(one, messageId), ...(threadId ? { more: 1 } : {}) };
   });
 }

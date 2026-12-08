@@ -292,6 +292,26 @@ export interface ComposioMail {
   attachmentList?: { filename?: string; mimeType?: string; size?: number }[];
 }
 
+/**
+ * The Gmail search that finds exactly one message by its Message-ID header (`rfc822msgid:`), from a
+ * metadata answer's headers. Composio can't fetch one message's text without its whole MIME payload,
+ * which is too big for most HTML mail; its list call can, so the message is found by search instead.
+ * Null when the header is missing or holds anything a search term shouldn't.
+ */
+export function messageIdQuery(data: unknown): string | null {
+  const d = data as ComposioMail;
+  const raw = headerOf(d?.payload, "Message-ID").trim().replace(/^<|>$/g, "");
+  return /^[^\s<>"'(){}]{3,250}@[^\s<>"'(){}]{1,250}$/.test(raw) ? `rfc822msgid:${raw}` : null;
+}
+
+/** The searched message (text, To, attachments) with the metadata answer's headers for Cc. */
+export function withHeaders(search: unknown, meta: unknown, messageId: string): ComposioMail | null {
+  const found = (search as { messages?: ComposioMail[] })?.messages?.find((m) => m?.messageId === messageId);
+  if (!found) return null;
+  const headers = (meta as ComposioMail)?.payload?.headers;
+  return { ...found, ...(headers ? { payload: { headers } } : {}) };
+}
+
 /** Work and school mail: Composio's thread (or single message) answer as a conversation. */
 export function composioConversation(data: unknown, focusId: string): FullMessage {
   const d = data as { messages?: ComposioMail[] } & ComposioMail;
