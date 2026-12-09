@@ -294,12 +294,14 @@
   **Night has no theme:** `sceneSky()` drops `time` then, so the original night sky and Ambient stay untouched; don't add
   a night palette. Partly cloudy, overcast and fog draw as clear under sky themes (no cloud cover or mist over the sky, and not offered in ⚙ Sky weather; Plain keeps them). Clear mornings, noons and afternoons get `Puff` clouds, and birds; noon and afternoon only get dark's blue and light's pale blue
   (default; ⚙ **Light sky** `settings.lightSky`, `?lightsky=cream`, the one exception to no blue in light, with a clay counterpart).
-  Art stays in the background: the top card is see-through with its sky at 45%.
-- **Card opacity** (2026-12-08, ⚙ Card opacity, `settings.cardOpacity`, `?opacity=solid|subtle|sheer|frosted`, `data-cards`
-  on `.morning`): one opacity for every working card over the page scene, day and night (Solid 100%, Subtle 97% default,
-  Sheer 85% + blur, Frosted 60% + blur). Its block is the last in `globals.css`; it skips the top card (`.card--scene`,
-  `.weather`, `.hello`) and Glass, and goes solid under `prefers-reduced-transparency` / `prefers-contrast: more`. Shown in ⚙
-  only with Solid surfaces, Scene background and Motion on. Colors come from `--surface`, so palettes need nothing extra.
+  Art stays in the background: the top card draws its own sky at 45%; how much page sky shows through cards is ⚙ Card opacity.
+- **Card opacity** (⚙ Card opacity; one control, a separate value per surface, both in the last block of `globals.css`).
+  Every card follows it, the top card too (2026-12-09: on Solid nothing is glassy). Solid surfaces: `settings.cardOpacity`,
+  `?opacity=solid|subtle|sheer|frosted`, `data-cards` (100%, 97% default, 85% + blur, 60% + blur), over the page scene day and
+  night, shown only with the Scene background and Motion on; it replaced the older 60%/93%/62% scene rules. Glass:
+  `settings.glassOpacity`, `?glass=clear|frosted|milky|solid`, `data-glass`, overriding `--glass-fill` on `.morning` (frosted =
+  Glass as designed, the default; solid = `--surface`); popovers keep `--glass-fill-strong`. Both go solid under
+  `prefers-reduced-transparency` / `prefers-contrast: more`. Colors come from `--surface` / the glass tokens, so palettes need nothing extra.
 - **Ambient** (`Ambient.tsx`): a full-screen clock over the sky (`WeatherScene` page variant with
   `fenced={false}` so meteors aren't cut out), opened by clicking the clock (`AmbientClock`, Enter/Space
   too; no button on the page); any key/click exits.

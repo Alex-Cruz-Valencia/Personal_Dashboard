@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_OPACITIES, DEFAULT_SETTINGS, parseSettings, readStoredSettings } from "./settings";
+import { CARD_OPACITIES, DEFAULT_SETTINGS, GLASS_OPACITIES, parseSettings, readStoredSettings } from "./settings";
 
 describe("card opacity setting", () => {
   it("defaults to subtle (97%)", () => {
@@ -26,5 +26,32 @@ describe("card opacity setting", () => {
   it("lets the query win over the stored value", () => {
     expect(parseSettings({ opacity: "solid" }, { cardOpacity: "frosted" }).cardOpacity).toBe("solid");
     expect(parseSettings({}, { cardOpacity: "frosted" }).cardOpacity).toBe("frosted");
+  });
+});
+
+describe("glass opacity setting", () => {
+  it("defaults to frosted, Glass as designed, apart from the Solid default", () => {
+    expect(DEFAULT_SETTINGS.glassOpacity).toBe("frosted");
+    expect(parseSettings({}).glassOpacity).toBe("frosted");
+    expect(parseSettings({}).cardOpacity).toBe("subtle");
+  });
+
+  it("offers four named steps, most see-through first", () => {
+    expect(GLASS_OPACITIES).toEqual(["clear", "frosted", "milky", "solid"]);
+  });
+
+  it("reads ?glass= and ignores unknown values", () => {
+    for (const step of GLASS_OPACITIES) expect(parseSettings({ glass: step }).glassOpacity).toBe(step);
+    expect(parseSettings({ glass: "subtle" }).glassOpacity).toBe("frosted");
+  });
+
+  it("keeps each surface's pick separately", () => {
+    const stored = readStoredSettings(JSON.stringify({ cardOpacity: "solid", glassOpacity: "clear" }));
+    expect(stored).toMatchObject({ cardOpacity: "solid", glassOpacity: "clear" });
+    expect(readStoredSettings(JSON.stringify({ glassOpacity: "sheer" })).glassOpacity).toBeUndefined();
+  });
+
+  it("lets the query win over the stored value", () => {
+    expect(parseSettings({ glass: "milky" }, { glassOpacity: "clear" }).glassOpacity).toBe("milky");
   });
 });
