@@ -2793,12 +2793,9 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .scene[data-part] .scene__sun { top: calc(var(--sun-y) - 170px); left: calc(var(--sun-x) - 170px); right: auto; }
 .scene[data-part] .scene__wash { display: none; }
 .scene[data-part] .scene__moon { box-shadow: inset -7px -3px 0 0 var(--sky-moon); }
-/* The art belongs to the background. Working cards all but close over it; the top card lets it through,
-   with its own sky at half strength so the two soften each other. Night has no data-part, so it keeps
-   the original see-through cards. */
+/* The art belongs to the background. How much of it shows through the cards (the top card too) is
+   ⚙ Card opacity, in its block at the end of this file; the top card's own sky is at half strength. */
 .scene--page[data-part]::before { opacity: 0.7; }
-.morning--scene:not(.morning--glass):has(.scene--page[data-part]) :is(.card, .attn):not(.card--scene) { background: color-mix(in srgb, var(--surface) 97%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.morning--scene:not(.morning--glass):has(.scene--page[data-part]) .card.card--scene { background: color-mix(in srgb, var(--surface) 62%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .card--scene > .scene[data-part]::before { opacity: 0.45; }
 /* Secondary text in the top card sits on a colored sky, so it leans on the ink, in every palette. */
 .card--scene:has(> .scene[data-part]) { --ink-soft: color-mix(in srgb, var(--ink) 86%, transparent); --ink-faint: color-mix(in srgb, var(--ink) 84%, transparent); }
@@ -3068,24 +3065,41 @@ a:hover { color: var(--ink); text-decoration: underline; }
   .mfull__to, .mfull__body, .mfull__quoted, .mfull__files { margin-left: 0; }
 }
 
-/* ---- ⚙ Card opacity (settings.cardOpacity, ?opacity=, data-cards on .morning) ----
-   One opacity for every working card over the page scene, day and night, so the calendar and the
-   task card always match (the night sky and Plain sky used to leave them at 60% + blur, and the
-   bright corner of the night sky sat behind the mostly empty task card). Only with solid surfaces:
-   Glass has its own tokens. The top card (.card--scene, classic .weather/.hello) keeps its own,
-   since it carries its own scene. Colors come from --surface, so light, clay and dark all follow. */
+/* ---- ⚙ Card opacity: one opacity for every card, the top card too ----
+   Solid surfaces (settings.cardOpacity, ?opacity=, data-cards on .morning): over the page scene,
+   day and night, every card shares one opacity, so the calendar and the task card always match
+   (night and the Plain sky used to leave them at 60% + blur) and the top card is no longer glassy
+   on Solid. Its own scene (sun, clouds, stars) still draws inside it. Colors come from --surface,
+   so light, clay and dark all follow. This replaces the older 60%/93%/62% scene rules, which it
+   outranks. */
 .morning--scene:not(.morning--glass) { --card-alpha: 97%; --card-blur: none; }
 .morning--scene:not(.morning--glass)[data-cards="solid"] { --card-alpha: 100%; }
 .morning--scene:not(.morning--glass)[data-cards="sheer"] { --card-alpha: 85%; --card-blur: blur(8px); }
 .morning--scene:not(.morning--glass)[data-cards="frosted"] { --card-alpha: 60%; --card-blur: blur(3px); }
-.morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn):not(.card--scene, .weather, .hello) {
+.morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn) {
   background: color-mix(in srgb, var(--surface) var(--card-alpha), transparent);
   -webkit-backdrop-filter: var(--card-blur);
   backdrop-filter: var(--card-blur);
 }
-/* Asked for less transparency or more contrast: always solid. */
+/* Glass surfaces (settings.glassOpacity, ?glass=, data-glass on .morning): the same knob, with
+   Glass's own default ("frosted" = the --glass-fill it was designed with). Set on .morning, so the
+   cards inherit it and the portalled popovers keep their stronger fill. */
+.morning--glass[data-glass="clear"] { --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.34)); }
+.morning--glass[data-glass="milky"] { --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.86)); }
+.morning--glass[data-theme="dark"][data-glass="clear"] { --glass-fill: linear-gradient(145deg, rgba(40, 46, 44, 0.42), rgba(22, 26, 25, 0.3)); }
+.morning--glass[data-theme="dark"][data-glass="milky"] { --glass-fill: linear-gradient(145deg, rgba(40, 46, 44, 0.9), rgba(24, 28, 27, 0.84)); }
+@media (prefers-color-scheme: dark) {
+  .morning--glass:not([data-theme])[data-glass="clear"] { --glass-fill: linear-gradient(145deg, rgba(40, 46, 44, 0.42), rgba(22, 26, 25, 0.3)); }
+  .morning--glass:not([data-theme])[data-glass="milky"] { --glass-fill: linear-gradient(145deg, rgba(40, 46, 44, 0.9), rgba(24, 28, 27, 0.84)); }
+}
+.morning.morning--glass[data-glass="solid"] :is(.card, .attn) {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Asked for less transparency or more contrast: always solid (Glass has its own fallback above). */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn):not(.card--scene, .weather, .hello) {
+  .morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn) {
     background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

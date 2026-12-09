@@ -3893,6 +3893,31 @@ blur and tint tokens are a separate design).
 **Tradeoffs.** Night now defaults to 97% instead of 60%, so stars and meteors no longer show
 through the cards unless Frosted or Sheer is picked.
 
+## 2026-12-09 — Glass gets its own opacity; Solid means every card is solid
+
+**Problem.** ⚙ Card opacity only appeared with Solid surfaces, so on Glass there was no way to
+change how see-through the cards were. And on Solid the top card stayed see-through (62% + blur
+over the sky), so a page set to "Solid" still had a glassy header.
+
+**Decision.** One ⚙ Card opacity control, shown for both surfaces, with a separate value and
+default for each. Glass offers Clear · Frosted (default, Glass as designed) · Milky · Solid; Solid
+keeps Solid · Subtle (default, 97%) · Sheer · Frosted. On both, every card follows it, the top card
+too. The top card still draws its own sun, clouds and stars; only the page behind stops showing
+through. Glass works by overriding `--glass-fill` on `.morning`, so the blur, edges and the
+popovers' stronger fill are untouched. Glass's own steps show whatever the Background setting is,
+since Glass always has a backdrop to see.
+
+**Reasoning.** "Solid" should mean solid; a glassy header broke that promise. Glass needs a
+different scale (its fills are gradients and its default is far lighter than Solid's), and keeping
+the two values apart means switching surfaces doesn't carry one surface's pick into the other.
+
+**Alternatives.** One shared value for both surfaces (a Solid 97% would make Glass nearly opaque
+on switching, or a Glass default would make Solid see-through); a slider (fiddly, and the glass
+gradient doesn't map to a single percentage); leaving the top card as its own exception.
+
+**Tradeoffs.** The top card on Solid loses the sky showing through behind it; its built-in scene
+keeps it scenic. Two stored values for one control is a little more state to explain.
+
 ## 2026-12-09 — The date shows once, in the top card
 
 **Problem.** The calendar's heading read "Today · Wednesday, December 9" right under the top card,
