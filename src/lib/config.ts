@@ -138,6 +138,17 @@ export const config = {
   },
 
   /**
+   * Notion: the in-tray Clarify reads, through an internal integration's token
+   * (notion.so/my-integrations) that can see only the databases shared with it. Server-side only.
+   * `intraySource` is the in-tray database's data source id (Notion → the database → ⋯ → Copy data
+   * source id). Reads, property updates and trash only (`lib/notion/parse.ts`).
+   */
+  notion: {
+    token: str("NOTION_TOKEN"),
+    intraySource: str("NOTION_INTRAY_SOURCE"),
+  },
+
+  /**
    * The dashboard's own MCP server (`/api/mcp`), read-only. Fails closed: no token, no MCP.
    * Local-first: on Vercel it also needs `DASHBOARD_MCP_REMOTE=true`, so a token copied into a
    * deployment's env by accident doesn't open it to the internet.
@@ -192,4 +203,5 @@ export const features = {
   anthropic: !forceMock && anthropic,
   llm: !forceMock && llm,
   composio: !forceMock && Boolean(config.composio.apiKey),
+  notion: !forceMock && Boolean(config.notion.token && config.notion.intraySource),
 } as const;

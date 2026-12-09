@@ -57,3 +57,14 @@ describe("logLine", () => {
     expect(logLine(i)).toBe("[dashboard] todoist · Today's tasks: Todoist rejected the API token (401)");
   });
 });
+
+describe("Notion", () => {
+  it("reads a 404 as a database that isn't shared with the integration", () => {
+    const i = classifyError("notion", "Notes in the Notion in-tray", new Error("Notion POST /data_sources responded 404"));
+    expect(i).toMatchObject({ kind: "auth", reason: expect.stringContaining("isn't shared") });
+    expect(i.fix?.href).toContain("notion.so");
+  });
+  it("names the token on a 401", () => {
+    expect(classifyError("notion", "x", new Error("Notion GET /pages responded 401")).reason).toBe("Notion rejected the API token (401)");
+  });
+});

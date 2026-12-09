@@ -18,6 +18,44 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-07 — Clarify reads the Notion in-tray, through Notion's own token
+
+**Problem / trigger** — Quick thoughts land in Notion's in-tray (Home → In-tray), not only in
+Todoist or Gmail. They sat there because sorting them meant a separate trip into Notion. The
+Saturday session should cover every inbox.
+
+**Decision**
+- The in-tray is the Notes database where Status is Inbox (it was never a database of its own:
+  Home shows a filtered view of Notes). Clarify lists those notes, oldest first, next to Inbox
+  tasks and to-do mail, with a "Notion" tab and an Open in Notion link.
+- A note becomes a task or an event (the note is then marked Sorted), is **kept in Notion** (Sorted,
+  with a Type and a Project, which is what Notes' own description asks for), is done (Sorted), or
+  goes to Notion's trash. Never a reply, waiting or someday: those are Todoist moves for a task
+  that already exists. Every write has an undo that puts the note back in the in-tray as it was,
+  type and project included; a trashed note comes back from Notion's trash.
+- It connects with a **Notion internal integration token** (`NOTION_TOKEN`), not Composio, and the
+  in-tray is named by its data source id (`NOTION_INTRAY_SOURCE`). Share only Notes and Projects
+  with the integration, and it can see nothing else.
+- Every call passes an allowlist (`assertNotionAllowed`): read the database and pages, update a
+  page's properties or trash flag. Nothing creates, moves or deletes pages, or edits what's written
+  in them. A page id from the browser is only acted on after its parent is checked against the
+  in-tray. Types and projects must be the in-tray's own. Property names come from the schema.
+
+**Reasoning** — Composio is how the dashboard reaches accounts it can't connect directly (work and
+school). Notion is personal, and its token can be limited to exactly the shared databases, the
+tightest permission available. It also skips a middleman that sees note text and the response
+truncation Composio has. Keeping a note in Notion is the main outcome for writing and ideas, so
+it's a first-class outcome rather than "Done".
+
+**Alternatives considered** — Composio's Notion toolkit (no new secret, but a third party in the
+path and broader page access). Archiving a note after it became a task (loses the writing; Sorted
+keeps it and still clears the in-tray). Discovering the in-tray by searching for its name (fragile
+when a view, not a database, has the name).
+
+**Tradeoffs / open questions** — One more secret to keep in sync locally and in Vercel. The note's
+text is read only when it's opened or suggested (first 100 blocks, text only); images and embeds
+aren't shown. The Connections panel doesn't list Notion yet.
+
 ## 2026-12-07 — Clarify session polish: Later, and a summary at the end
 
 **Problem / trigger** — A weekly session hits items that can't be decided today: waiting on a

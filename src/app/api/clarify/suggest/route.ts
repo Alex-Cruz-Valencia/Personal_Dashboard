@@ -8,12 +8,14 @@ import { getMessageForDraft, listGmailLabels } from "@/lib/google/gmail";
 import { clarifyItems, cleanAnswers, type ClarifyAnswer, type ClarifyInput } from "@/lib/llm/clarify";
 import { guardAi, validMessageId } from "@/lib/llm/guard";
 import { resolveLocation } from "@/lib/location";
+import { getNote, getNoteChoices } from "@/lib/notion/data";
+import { validNotionId } from "@/lib/notion/parse";
 import { rejectCrossSite, validTaskId } from "@/lib/request-guard";
 import { classifyError, logLine, type SourceIssue } from "@/lib/source-issues";
 import { getTaskForAssist, listLabels, listProjects, listSections } from "@/lib/tasks/todoist";
 import { isoDateInZone } from "@/lib/time";
 import type { Project, Section } from "@/lib/types";
-import type { ClarifySuggestion, WritableCalendar } from "@/lib/llm/clarify";
+import type { ClarifySuggestion, NoteChoices, WritableCalendar } from "@/lib/llm/clarify";
 
 /** One model call covers this many items, so a long queue stays well under the hourly cap. */
 const MAX_ITEMS = 6;
@@ -28,7 +30,7 @@ interface Asked {
 
 const validAsked = (a: Asked) =>
   typeof a.id === "string" &&
-  (a.kind === "task" ? validTaskId(a.id) : a.kind === "email" &&
+  (a.kind === "task" ? validTaskId(a.id) : a.kind === "note" ? validNotionId(a.id) : a.kind === "email" &&
       validMessageId(a.id) &&
       typeof a.messageId === "string" &&
       validMessageId(a.messageId) &&
@@ -95,7 +97,14 @@ export async function POST(request: Request) {
           return [];
         })
       : ([] as WritableCalendar[]),
-  ]).then(([sections, taskLabels, calendars]) => ({ sections, taskLabels, calendars }));
+    // A note's Notion types and projects, only when a note is being asked about.
+    features.notion && asked.some((a) => a.kind === "note")
+      ? getNoteChoices().catch((err): NoteChoices | undefined => {
+          note(classifyError("notion", "Notion types and projects for notes in Clarify", err));
+          return undefined;
+        })
+      : undefined,
+  ]).then(([sections, taskLabels, calendars, notion]) => ({ sections, taskLabels, calendars, notion }));
 
   try {
     const [settled, projects, labels, { timezone }] = await Promise.all([
@@ -106,6 +115,12 @@ export async function POST(request: Request) {
           if (a.kind === "task") {
             const t = await getTaskForAssist(id);
             return { id, kind: "task", title: t.content, body: t.description ?? "", answers: given };
+          }
+          if (a.kind === "note") {
+            // Read from Notion here, and only a page in the in-tray database.
+            if (!features.notion) throw new Error("Notion isn't connected");
+            const { item, body } = await getNote(id);
+            return { id, kind: "note", title: item.title, body, answers: given };
           }
           if (a.account === "work" || a.account === "school") {
             // Read again on the server, never taken from the browser: Gmail's preview of the newest message.
@@ -134,10 +149,13 @@ export async function POST(request: Request) {
       resolveLocation(),
     ]);
     const items = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-    const unread = settled.find((r): r is PromiseRejectedResult => r.status === "rejected");
-    if (unread) {
+    const at = settled.findIndex((r) => r.status === "rejected");
+    if (at >= 0) {
       const n = settled.filter((r) => r.status === "rejected").length;
-      note(classifyError(asked.some((a) => a.account) ? "composio" : asked.some((a) => a.kind === "email") ? "google" : "todoist", `Suggestions for ${n === 1 ? "one item" : `${n} items`}`, unread.reason));
+      // Named after the first item that couldn't be read, so the fix points at the right service.
+      const first = asked[at];
+      const service = first.kind === "note" ? "notion" : first.account ? "composio" : first.kind === "email" ? "google" : "todoist";
+      note(classifyError(service, `Suggestions for ${n === 1 ? "one item" : `${n} items`}`, (settled[at] as PromiseRejectedResult).reason));
     }
     const todayIso = isoDateInZone(new Date(), timezone);
     const suggestions = await clarifyItems({ items, projects, labels, todayIso, choices: await choices });

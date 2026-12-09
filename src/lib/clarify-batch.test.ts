@@ -50,6 +50,13 @@ describe("batchReady", () => {
     expect(batchReady(email, s({ id: "e1", outcome: "file" }), homes)).toBe(false);
     expect(batchReady(task, s({ outcome: "done" }), homes)).toBe(true);
   });
+
+  it("keeps a note in Notion only with a type, never by a Gmail label", () => {
+    const note: ClarifyItem = { kind: "note", id: "n1", title: "idea", addedAt: 0 };
+    expect(batchReady(note, s({ id: "n1", outcome: "file", notion: { type: "Idea", projectId: null, projectName: null } }), homes)).toBe(true);
+    expect(batchReady(note, s({ id: "n1", outcome: "file", label: "Reference" }), homes)).toBe(false);
+    expect(batchReady(note, s({ id: "n1", outcome: "done" }), homes)).toBe(true);
+  });
 });
 
 describe("row text", () => {
@@ -66,6 +73,7 @@ describe("row text", () => {
     expect(suggestionLine(s({ projectId: "ev", date: "2026-12-06" }), projects, TODAY)).toBe("Task · Evergreen · Tomorrow");
     expect(suggestionLine(s({ outcome: "event", date: "2026-12-10", start: "15:00" }), projects, TODAY)).toBe("Event · Thu, Dec 10 3pm");
     expect(suggestionLine(s({ outcome: "file", label: "Jobs" }), projects, TODAY)).toBe("File to Jobs");
+    expect(suggestionLine(s({ outcome: "file", notion: { type: "Idea", projectId: "x", projectName: "Puente" } }), projects, TODAY)).toBe("Keep in Notion · Idea · Puente");
   });
 });
 

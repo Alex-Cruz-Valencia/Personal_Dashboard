@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { batchReady, clashWith, extrasNote, findHomes, nextAfter, planTaskEdit, planWaiting, suggestionLine, type BusySlot, type Homes } from "@/lib/clarify-batch";
-import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggestion, type WritableCalendar } from "@/lib/llm/clarify-parse";
+import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggestion, type NoteChoices, type WritableCalendar } from "@/lib/llm/clarify-parse";
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
 import type { SourceIssue } from "@/lib/source-issues";
 import { loadTaskMeta } from "@/lib/task-meta";
@@ -14,7 +14,7 @@ import { DraftPanel } from "./ReplyQueue";
 import { TaskFieldsMenu, type TaskFields } from "./TaskMenu";
 
 /**
- * Clarify: go through rough Inbox tasks and to-do emails one at a time and decide what each one
+ * Clarify: go through rough Inbox tasks, to-do emails and Notion in-tray notes one at a time and decide what each one
  * really is. It takes over the task card, so the calendar stays beside it. An item stays in the queue until it has a real home (a project, the calendar, a
  * label) or is finished. With AI on, the form arrives filled in; nothing is written until a click.
  * When the model can't tell, it asks one question with answers to tap; answering re-runs that item.
@@ -99,10 +99,42 @@ const mailLink = (item: ClarifyItem) => item.url ?? gmailLink(item.id);
 const threadUrl = (item: ClarifyItem) => `/api/clarify/thread/${item.id}`;
 const threadBody = (item: ClarifyItem, body: Record<string, unknown>) => (item.account ? { ...body, account: item.account } : body);
 const KIND_NAME = { work: "Work email", school: "School email" } as const;
-const kindName = (item: ClarifyItem) => (item.kind === "task" ? "Inbox task" : item.account ? KIND_NAME[item.account] : "Email");
+const kindName = (item: ClarifyItem) => (item.kind === "task" ? "Inbox task" : item.kind === "note" ? "Notion note" : item.account ? KIND_NAME[item.account] : "Email");
+/** The short source name on a row. */
+const rowKind = (item: ClarifyItem) => (item.kind === "task" ? "Inbox" : item.kind === "note" ? "Notion" : item.account ? KIND_NAME[item.account] : "Email");
+/** The note route: sorts, files, trashes and restores one in-tray note. */
+const noteUrl = (item: ClarifyItem) => `/api/clarify/note/${item.id}`;
 
 /** Where an extra came from, in its notes, so it can be traced back. */
-const sourceNote = (item: ClarifyItem) => (item.kind === "email" ? `From ${item.from}: ${item.title}\n${mailLink(item)}` : `From the Inbox task: ${plain(item.title)}`);
+const sourceNote = (item: ClarifyItem) =>
+  item.kind === "email"
+    ? `From ${item.from}: ${item.title}\n${mailLink(item)}`
+    : item.kind === "note"
+      ? `From the Notion note: ${item.title}${item.url ? `\n${item.url}` : ""}`
+      : `From the Inbox task: ${plain(item.title)}`;
+
+/**
+ * Finish the source once what it became exists elsewhere: complete the task, take the email off the
+ * to-do label, or mark the note Sorted. Returns the undo, which puts it back as it was.
+ */
+async function finishItem(item: ClarifyItem): Promise<() => Promise<void>> {
+  if (item.kind === "note") {
+    await send(noteUrl(item), "POST", { action: "sort" });
+    return () => write(noteUrl(item), "POST", { action: "restore", type: item.noteType ?? null, projectIds: item.noteProjects ?? [] });
+  }
+  if (item.kind === "email") {
+    await send(threadUrl(item), "POST", threadBody(item, { action: "clear" }));
+    return () => write(threadUrl(item), "POST", threadBody(item, { action: "restore" }));
+  }
+  await send(`/api/tasks/${item.id}/complete`, "POST");
+  return () => write(`/api/tasks/${item.id}/reopen`, "POST");
+}
+
+/** Keep a note in Notion: Sorted, under a type and maybe a project. Undo puts it back in the in-tray. */
+async function keepNote(item: ClarifyItem, type: string, projectId: string | null): Promise<() => Promise<void>> {
+  await send(noteUrl(item), "POST", { action: "sort", type, projectId });
+  return () => write(noteUrl(item), "POST", { action: "restore", type: item.noteType ?? null, projectIds: item.noteProjects ?? [] });
+}
 
 /**
  * Make the extra tasks and events an item also turns into. Returns the undo that removes them,
@@ -165,12 +197,10 @@ async function applySuggestion(item: ClarifyItem, s: Suggestion, ctx: ApplyConte
 }
 
 async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, todayIso }: ApplyContext): Promise<Taken> {
-  const isEmail = item.kind === "email";
-  const source = isEmail ? `From ${item.from}: ${item.title}\n${mailLink(item)}` : "";
-  const finish = async (): Promise<() => Promise<void>> => {
-    await (isEmail ? send(threadUrl(item), "POST", threadBody(item, { action: "clear" })) : send(`/api/tasks/${item.id}/complete`, "POST"));
-    return () => (isEmail ? write(threadUrl(item), "POST", threadBody(item, { action: "restore" })) : write(`/api/tasks/${item.id}/reopen`, "POST"));
-  };
+  // An email or a note becomes a new task; an Inbox task is edited in place.
+  const elsewhere = item.kind !== "task";
+  const source = elsewhere ? sourceNote(item) : "";
+  const finish = () => finishItem(item);
   // A link in the rough title would vanish with the rewrite, so it moves to the notes.
   const notes = item.detail ?? "";
   const lost = linksIn(item.title).filter((u) => !notes.includes(u) && !s.title.includes(u));
@@ -179,7 +209,7 @@ async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, tod
 
   switch (s.outcome) {
     case "task": {
-      if (isEmail) {
+      if (elsewhere) {
         const { task } = await send("/api/tasks", "POST", newTaskBody(s.title, s, source, due));
         const unfinish = await finish();
         return { text: "", undo: async () => { if (task?.id) await write(`/api/tasks/${task.id}`, "DELETE"); await unfinish(); } };
@@ -198,7 +228,7 @@ async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, tod
         date: s.date,
         startTime: s.start,
         endTime: s.end,
-        description: isEmail ? source : fitNotes(kept ?? notes) || undefined,
+        description: elsewhere ? fitNotes(source) : fitNotes(kept ?? notes) || undefined,
         ...(s.calendarId ? { calendarId: s.calendarId } : {}),
       });
       const unfinish = await finish();
@@ -214,6 +244,7 @@ async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, tod
       return { text: "", undo: async () => { if (inboxId) await write(`/api/tasks/${item.id}`, "PATCH", { projectId: inboxId }); } };
     }
     case "file": {
+      if (item.kind === "note" && s.notion) return { text: "", undo: await keepNote(item, s.notion.type, s.notion.projectId) };
       const { inbox } = await send(threadUrl(item), "POST", threadBody(item, { action: "file", label: s.label }));
       return { text: "", undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", label: s.label, inbox })) };
     }
@@ -279,16 +310,19 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const [sections, setSections] = useState<Section[]>([]);
   const [taskLabels, setTaskLabels] = useState<string[]>([]);
   const [calendars, setCalendars] = useState<WritableCalendar[]>([]);
+  /** What a Notion note can be kept as: the in-tray's types and open projects. */
+  const [noteChoices, setNoteChoices] = useState<NoteChoices | null>(null);
   const asked = useRef(new Set<string>());
 
   useEffect(() => {
     let alive = true;
     fetch("/api/clarify")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then((b: { items: ClarifyItem[]; todayIso: string; nowHour: number; todoLabel: string; calendars?: WritableCalendar[]; issues: SourceIssue[]; sample?: boolean }) => {
+      .then((b: { items: ClarifyItem[]; todayIso: string; nowHour: number; todoLabel: string; calendars?: WritableCalendar[]; notion?: NoteChoices | null; issues: SourceIssue[]; sample?: boolean }) => {
         if (!alive) return;
         setItems(b.items);
         setCalendars(b.calendars ?? []);
+        setNoteChoices(b.notion ?? null);
         setTodayIso(b.todayIso);
         try {
           setLater(readLater(window.localStorage.getItem(LATER_KEY), b.todayIso));
@@ -578,9 +612,9 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       <div className="clarify__bar">
         <div className="clarify__tools">
           <div className="clarify__tabs" role="tablist" aria-label="Show">
-            {(["all", "task", "email"] as Filter[]).map((k) => (
+            {(["all", "task", "email", ...(count("note") || filter === "note" ? (["note"] as const) : [])] as Filter[]).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={filter === k} className={`clarify__tab${filter === k ? " is-on" : ""}`} onClick={() => setFilter(k)}>
-                {k === "all" ? "All" : k === "task" ? "Inbox" : "Email"} <span>{count(k)}</span>
+                {{ all: "All", task: "Inbox", email: "Email", note: "Notion" }[k]} <span>{count(k)}</span>
               </button>
             ))}
           </div>
@@ -607,7 +641,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       </div>
 
       <div className="clarify__notes">
-        {failed ? <p className="clarify__note">Couldn&apos;t load your Inbox and emails. Close this and try again.</p> : null}
+        {failed ? <p className="clarify__note">Couldn&apos;t load what&apos;s waiting. Close this and try again.</p> : null}
         {sample ? <p className="clarify__note">Sample items. Nothing here is saved.</p> : null}
         {batchNote ? <p className="clarify__note clarify__issue" role="status">{batchNote}</p> : null}
         {issues.map((i) => (
@@ -666,7 +700,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                   </label>
                   <button type="button" className="clarify__row-main" aria-current={on ? "true" : undefined} onClick={() => open(i.id, true)}>
                     <span className="clarify__row-top">
-                      <span className="clarify__row-kind">{i.kind === "task" ? "Inbox" : i.account ? KIND_NAME[i.account] : "Email"}</span>
+                      <span className="clarify__row-kind">{rowKind(i)}</span>
                       <span className="clarify__row-title">{plain(i.title)}</span>
                       <span className="clarify__row-age">{age(i.addedAt)}</span>
                     </span>
@@ -693,6 +727,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                 labels={labels}
                 taskLabels={taskLabels}
                 calendars={calendars}
+                noteChoices={noteChoices}
                 todayIso={todayIso}
                 nowHour={nowHour}
                 inboxId={inboxId}
@@ -722,6 +757,7 @@ function ClarifyCard({
   labels,
   taskLabels,
   calendars,
+  noteChoices,
   todayIso,
   nowHour,
   inboxId,
@@ -751,6 +787,8 @@ function ClarifyCard({
   taskLabels: string[];
   /** Calendars an event can go on; empty means the main one only. */
   calendars: WritableCalendar[];
+  /** What a Notion note can be kept as; null when there are none, or they didn't load. */
+  noteChoices: NoteChoices | null;
   todayIso: string;
   nowHour: number;
   inboxId: string;
@@ -762,6 +800,11 @@ function ClarifyCard({
   onLater?: () => void;
 }) {
   const isEmail = item.kind === "email";
+  const isNote = item.kind === "note";
+  /** An email or note becomes something new; an Inbox task is edited in place. */
+  const elsewhere = item.kind !== "task";
+  const [noteType, setNoteType] = useState(item.noteType ?? "");
+  const [noteProject, setNoteProject] = useState(item.noteProjects?.[0] ?? "");
   const [outcome, setOutcome] = useState<"task" | "event" | "reply" | "file">("task");
   const [title, setTitle] = useState(plain(item.title));
   const [fields, setFields] = useState<TaskFields>({ due: item.dueDate ?? "", priority: item.priority ?? 4, deadline: item.deadline ?? "", projectId: "", sectionId: "" });
@@ -783,7 +826,7 @@ function ClarifyCard({
   const [date, setDate] = useState(item.dueDate ?? "");
   const [start, setStart] = useState(() => nextHour(nowHour));
   const [end, setEnd] = useState(() => plusHour(nextHour(nowHour)));
-  const [body, setBody] = useState<string | null>(isEmail && !item.account ? null : (item.detail ?? ""));
+  const [body, setBody] = useState<string | null>((isEmail && !item.account) || isNote ? null : (item.detail ?? ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -792,18 +835,21 @@ function ClarifyCard({
   const firstStepDone = useRef(false);
   const madeUndo = useRef<(() => Promise<void>) | null>(null);
 
+  // The note or email text, read when the item opens. Work and school mail come with Gmail's
+  // preview already; there's no reader for those inboxes.
+  const bodyUrl = isNote ? noteUrl(item) : isEmail && item.messageId && !item.account ? `/api/clarify/message/${item.messageId}` : null;
   useEffect(() => {
-    // Work and school mail come with Gmail's preview already; there's no reader for those inboxes.
-    if (!isEmail || !item.messageId || item.account) return;
+    const url = bodyUrl;
+    if (!url) return;
     let alive = true;
-    fetch(`/api/clarify/message/${item.messageId}`)
+    fetch(url)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
       .then((b: { body: string }) => alive && setBody(b.body))
       .catch(() => alive && setBody(item.detail ?? ""));
     return () => {
       alive = false;
     };
-  }, [isEmail, item.messageId, item.detail, item.account]);
+  }, [bodyUrl, item.detail]);
 
   // The suggestion fills the form once, unless you've already started on it.
   useEffect(() => {
@@ -832,6 +878,10 @@ function ClarifyCard({
       setWaitFollow(s.waiting.followUp ?? "");
     }
     setExtras(s.also.map((x) => ({ x, on: true })));
+    if (s.notion) {
+      setNoteType(s.notion.type);
+      setNoteProject(s.notion.projectId ?? "");
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [s, ai, item.labels]);
 
@@ -894,13 +944,10 @@ function ClarifyCard({
   };
 
   /** Finish the source item once what it became exists elsewhere. */
-  const finishSource = async (): Promise<Taken> => {
-    await (isEmail ? send(threadUrl(item), "POST", threadBody(item, { action: "clear" })) : send(`/api/tasks/${item.id}/complete`, "POST"));
-    return {
-      text: isEmail ? "Email cleared" : "Task completed",
-      undo: () => (isEmail ? write(threadUrl(item), "POST", threadBody(item, { action: "restore" })) : write(`/api/tasks/${item.id}/reopen`, "POST")),
-    };
-  };
+  const finishSource = async (): Promise<Taken> => ({
+    text: isEmail ? "Email cleared" : isNote ? "Note sorted" : "Task completed",
+    undo: await finishItem(item),
+  });
 
   const once = async (step: () => Promise<(() => Promise<void>) | void>) => {
     if (!firstStepDone.current) madeUndo.current = (await step()) ?? null;
@@ -926,12 +973,12 @@ function ClarifyCard({
     return lost.length ? [notes, ...lost].filter(Boolean).join("\n") : null;
   };
 
-  const source = isEmail ? `From ${item.from}: ${item.title}\n${mailLink(item)}` : "";
+  const source = elsewhere ? sourceNote(item) : "";
 
   const saveTask = () =>
     run(async () => {
       const { due, deadline, priority, projectId, sectionId } = fields;
-      if (isEmail) {
+      if (elsewhere) {
         await once(async () => {
           const { task } = await send(
             "/api/tasks",
@@ -940,7 +987,7 @@ function ClarifyCard({
           );
           return task?.id ? () => write(`/api/tasks/${task.id}`, "DELETE") : undefined;
         });
-        return finishMade("Task added, email cleared");
+        return finishMade(isNote ? "Task added, note sorted" : "Task added, email cleared");
       }
       // An untouched date stays as it is, along with any time it already has.
       const plan = planTaskEdit(
@@ -961,12 +1008,12 @@ function ClarifyCard({
           date,
           startTime: start,
           endTime: end,
-          description: isEmail ? source : fitNotes(keptNotes() ?? notes) || undefined,
+          description: elsewhere ? fitNotes(source) : fitNotes(keptNotes() ?? notes) || undefined,
           ...(calendarId ? { calendarId } : {}),
         });
         return id ? () => write(`/api/events/${encodeURIComponent(id)}`, "DELETE") : undefined;
       });
-      return finishMade(isEmail ? "Event added, email cleared" : "Event added, task finished");
+      return finishMade(isEmail ? "Event added, email cleared" : isNote ? "Event added, note sorted" : "Event added, task finished");
     });
   };
 
@@ -989,8 +1036,16 @@ function ClarifyCard({
       const { inbox } = await send(threadUrl(item), "POST", threadBody(item, { action: "file", label }));
       return { text: `Filed to ${label}`, undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", label, inbox })) };
     });
+  /** Keep the note in Notion, under the type and project chosen. */
+  const keep = (type: string, projectId: string | null) =>
+    run(async () => ({ text: `Kept in Notion as ${type}`, undo: await keepNote(item, type, projectId) }));
   const trash = () =>
     run(async () => {
+      if (isNote) {
+        // Notion keeps a trashed page for 30 days, and undo brings it straight back.
+        await send(noteUrl(item), "POST", { action: "trash" });
+        return { text: "Note moved to Notion's trash", undo: () => write(noteUrl(item), "POST", { action: "untrash" }) };
+      }
       if (!isEmail) {
         await send(`/api/tasks/${item.id}`, "DELETE");
         return;
@@ -1011,18 +1066,20 @@ function ClarifyCard({
     if (!s) return;
     if (s.outcome === "waiting" && waitingId) moveToWaiting(waitingId);
     else if (s.outcome === "someday" && somedayId) moveTo(somedayId);
+    else if (s.outcome === "file" && s.notion) keep(s.notion.type, s.notion.projectId);
     else if (s.outcome === "file" && s.label) file(s.label);
     else if (s.outcome === "done") run(finishSource);
     else if (s.outcome === "trash") setConfirming(true);
   };
   const quick = s && !["task", "event", "reply"].includes(s.outcome) ? s : null;
   const suggestName = (x: Suggestion) =>
-    x.outcome === "file" ? `File to ${x.label}` : { task: "A task", event: "An event", reply: "A reply", waiting: "Waiting on someone", someday: "Someday", done: "Already done", trash: "Let it go", file: "File" }[x.outcome];
+    x.outcome === "file" ? (x.notion ? `Keep in Notion as ${x.notion.type}` : `File to ${x.label}`) : { task: "A task", event: "An event", reply: "A reply", waiting: "Waiting on someone", someday: "Someday", done: "Already done", trash: "Let it go", file: "File" }[x.outcome];
 
   const tabs: { key: typeof outcome; name: string }[] = [
     { key: "task", name: "Task" },
     { key: "event", name: "Event" },
     ...(isEmail && !item.account ? ([...(ai ? ([{ key: "reply", name: "Reply" }] as const) : []), { key: "file", name: "File" }] as const) : []),
+    ...(isNote && noteChoices?.types.length ? ([{ key: "file", name: "Keep in Notion" }] as const) : []),
   ];
 
   return (
@@ -1035,6 +1092,12 @@ function ClarifyCard({
             <a href={mailLink(item)} target="_blank" rel="noreferrer">
               Open in Gmail
             </a>
+          ) : isNote ? (
+            item.url ? (
+              <a href={item.url} target="_blank" rel="noreferrer">
+                Open in Notion
+              </a>
+            ) : null
           ) : (
             <a href={`https://app.todoist.com/app/task/${item.id}`} target="_blank" rel="noreferrer">
               Open in Todoist
@@ -1046,7 +1109,7 @@ function ClarifyCard({
         </h3>
         {item.from ? <p className="clarify__from">From {item.from}</p> : null}
         {body === null ? (
-          <p className="clarify__note">Loading the email…</p>
+          <p className="clarify__note">{isNote ? "Loading the note…" : "Loading the email…"}</p>
         ) : body ? (
           <div className="clarify__body">
             <Linked text={body} />
@@ -1171,7 +1234,7 @@ function ClarifyCard({
               </div>
             ) : null}
             <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !fields.projectId} onClick={saveTask}>
-              {busy ? "Saving…" : isEmail ? "Add task, clear email" : "Save task"}
+              {busy ? "Saving…" : isEmail ? "Add task, clear email" : isNote ? "Add task, sort note" : "Save task"}
             </button>
           </>
         ) : null}
@@ -1210,7 +1273,7 @@ function ClarifyCard({
               </p>
             ) : null}
             <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !date || !start || !end} onClick={saveEvent}>
-              {busy ? "Saving…" : isEmail ? "Add to calendar, clear email" : "Add to calendar, finish task"}
+              {busy ? "Saving…" : isEmail ? "Add to calendar, clear email" : isNote ? "Add to calendar, sort note" : "Add to calendar, finish task"}
             </button>
           </>
         ) : null}
@@ -1219,7 +1282,59 @@ function ClarifyCard({
           <DraftPanel id={item.messageId} fileAfter={hasWaitingLabel ? "Waiting On" : undefined} onFile={file} />
         ) : null}
 
-        {outcome === "file" ? (
+        {outcome === "file" && isNote && noteChoices ? (
+          <form
+            className="clarify__keep"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (noteType) keep(noteType, noteProject || null);
+            }}
+          >
+            <div className="clarify__labels" role="group" aria-label="Type">
+              {noteChoices.types.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className={`rq__chip${noteType === t ? " is-on" : ""}`}
+                  aria-pressed={noteType === t}
+                  disabled={busy}
+                  onClick={() => {
+                    touch();
+                    setNoteType(t);
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            {noteChoices.projects.length ? (
+              <label className="taskedit__field">
+                <span className="taskedit__label">Project</span>
+                <select
+                  className="taskedit__text"
+                  value={noteProject}
+                  disabled={busy}
+                  onChange={(e) => {
+                    touch();
+                    setNoteProject(e.target.value);
+                  }}
+                >
+                  <option value="">No project</option>
+                  {noteChoices.projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <button type="submit" className="taskedit__done" disabled={busy || !noteType}>
+              {busy ? "Saving…" : "Keep in Notion"}
+            </button>
+          </form>
+        ) : null}
+
+        {outcome === "file" && !isNote ? (
           <div className="rq__move">
             {labels.map((l) => (
               <button key={l.name} type="button" className="rq__chip" disabled={busy} onClick={() => file(l.name)}>
@@ -1296,17 +1411,17 @@ function ClarifyCard({
         ) : null}
 
         <div className="clarify__others">
-          {!isEmail && waitingId ? (
+          {item.kind === "task" && waitingId ? (
             <button type="button" className={`rq__btn${waitOpen ? " is-on" : ""}`} aria-expanded={waitOpen} disabled={busy} onClick={() => setWaitOpen((o) => !o)}>
               Waiting on…
             </button>
           ) : null}
-          {!isEmail && somedayId ? (
+          {item.kind === "task" && somedayId ? (
             <button type="button" className="rq__btn" disabled={busy} onClick={() => moveTo(somedayId)}>
               Someday
             </button>
           ) : null}
-          <button type="button" className="rq__btn" disabled={busy} onClick={() => run(finishSource)} title={isEmail ? "Takes it off the to-do label" : "Completes the task"}>
+          <button type="button" className="rq__btn" disabled={busy} onClick={() => run(finishSource)} title={isEmail ? "Takes it off the to-do label" : isNote ? "Marks it Sorted in Notion" : "Completes the task"}>
             Done
           </button>
           {item.account ? (
@@ -1321,7 +1436,7 @@ function ClarifyCard({
                 disabled={busy}
                 onClick={trash}
               >
-                {isEmail ? "Trash it" : "Delete it"}
+                {elsewhere ? "Trash it" : "Delete it"}
               </button>
               <button type="button" className="rq__btn" onClick={() => setConfirming(false)}>
                 Cancel
@@ -1329,7 +1444,7 @@ function ClarifyCard({
             </>
           ) : (
             <button type="button" className="rq__btn" disabled={busy} onClick={() => setConfirming(true)}>
-              {isEmail ? "Trash" : "Delete"}
+              {elsewhere ? "Trash" : "Delete"}
             </button>
           )}
           {onLater ? (

@@ -275,6 +275,12 @@
   (`accountTodoItems`, preview text only). `outcomesFor` limits them to task/event/done. The thread route takes
   `account` and only `clear`/`archive`/`restore` (`setAccountTodo`); `assertAllowed`'s `todoLabel` lets that one
   `Label_N` change on `GMAIL_MODIFY_THREAD_LABELS`. No drafts, filing or trash in those inboxes.
+- **Clarify notes** (phase 6, `lib/notion/`): the Notion in-tray is the data source `NOTION_INTRAY_SOURCE` (Notes)
+  where its status is Inbox, read with `NOTION_TOKEN` (an internal integration; `features.notion`). Names come from
+  the schema (`readNoteSchema`). `ClarifyItem` kind `"note"` keeps `noteType`/`noteProjects` for undo; outcomes are
+  task/event/file/done/trash, where file is `ClarifySuggestion.notion` (an in-tray type, maybe a project). Writes go
+  through `POST /api/clarify/note/[id]` (sort/restore/trash/untrash → `setNote`, parent checked first). Every call
+  passes `assertNotionAllowed`: no page creation, moves, deletes or content edits. Notes are never stored.
 - **Clarify session** (phase 7, `lib/clarify-session.ts`): Later / L hides an item until tomorrow in localStorage
   `dashboard_clarify_later` (`readLater`/`addLater`, 200 max, undo); never writes to Todoist or Gmail. The end screen
   groups the session's results with `sessionSummary` (toast texts; `BATCH_RESULT` names bulk-applied outcomes).

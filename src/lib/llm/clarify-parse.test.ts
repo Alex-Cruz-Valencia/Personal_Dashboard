@@ -235,3 +235,38 @@ describe("work and school mail", () => {
     expect(user).toContain('kind="email" inbox="school"');
   });
 });
+
+describe("Notion notes", () => {
+  const note: ClarifyInput = { id: "00000000-0000-4000-8000-000000000001", kind: "note", title: "onboarding idea", body: "a checklist in the app" };
+  const choices: ClarifyChoices = {
+    notion: { types: ["Idea", "Reference"], projects: [{ id: "00000000-0000-4000-8000-0000000000a1", name: "Evergreen" }] },
+  };
+  const parseNote = (entry: Record<string, unknown>) => parseClarify(reply([{ n: 1, title: "x", ...entry }]), [note], projects, labels, TODAY, choices);
+
+  it("keeps a note in Notion only with one of the in-tray's types", () => {
+    expect(parseNote({ outcome: "file", type: "idea", notion_project: "evergreen" })[0].notion).toEqual({
+      type: "Idea",
+      projectId: "00000000-0000-4000-8000-0000000000a1",
+      projectName: "Evergreen",
+    });
+    expect(parseNote({ outcome: "file", type: "Idea", notion_project: "Moon base" })[0].notion).toEqual({ type: "Idea", projectId: null, projectName: null });
+    expect(parseNote({ outcome: "file", type: "Diary" })).toEqual([]);
+    // A Gmail label is no way to file a note.
+    expect(parseNote({ outcome: "file", label: "Reference" })).toEqual([]);
+  });
+  it("becomes a task, event, file, done or trash, never a reply, waiting or someday", () => {
+    expect(parseNote({ outcome: "reply" })).toEqual([]);
+    expect(parseNote({ outcome: "waiting", waiting: { who: "Dana" } })).toEqual([]);
+    expect(parseNote({ outcome: "someday" })).toEqual([]);
+    expect(parseNote({ outcome: "task", project: "School", type: "Idea" })[0]).toMatchObject({ outcome: "task", projectId: "p-sc", notion: null });
+  });
+  it("lists Notion's types and projects only when a note is in the batch", () => {
+    const withNote = buildClarifyPrompt({ items: [note], projects, labels, todayIso: TODAY, me: "Alex", choices });
+    expect(withNote.system).toContain('"Idea", "Reference"');
+    expect(withNote.system).toContain('"Evergreen"');
+    expect(withNote.system).toContain('"notion_project"');
+    expect(withNote.user).toContain('kind="note"');
+    const without = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex", choices });
+    expect(without.system).not.toContain("notion_project");
+  });
+});

@@ -375,8 +375,8 @@ export interface DashboardData {
 
 /** One rough item in Clarify mode: an Inbox task or a thread under the to-do label. */
 export interface ClarifyItem {
-  kind: "task" | "email";
-  /** Todoist task id, or Gmail thread id. */
+  kind: "task" | "email" | "note";
+  /** Todoist task id, Gmail thread id, or Notion page id. */
   id: string;
   title: string;
   /** Task notes, or the email's preview. */
@@ -393,8 +393,11 @@ export interface ClarifyItem {
   priority?: 1 | 2 | 3 | 4;
   /** Email in a Composio inbox (work or school) instead of the personal one. */
   account?: "work" | "school";
-  /** Email: where it opens in Gmail, in the right account. */
+  /** Email: where it opens in Gmail, in the right account. Note: the Notion page. */
   url?: string;
+  /** Note: the type and projects it already has in Notion, so undo can put them back. */
+  noteType?: string;
+  noteProjects?: string[];
   /** Task: labels, duration and deadline already on it. */
   labels?: string[];
   durationMinutes?: number;
