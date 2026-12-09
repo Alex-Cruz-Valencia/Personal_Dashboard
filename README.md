@@ -317,6 +317,26 @@ reads, Slack's read cursor, and moving a Gmail message in or out of the inbox.
 Nothing that sends, posts, drafts or deletes; `check-no-send` refuses those tool
 names in the code too.
 
+### Phase 4c — Notion in-tray (Clarify)
+Clarify also sorts the notes waiting in your Notion in-tray: the Notes database
+where Status is Inbox. A note becomes a task or event, is kept in Notion with a
+Type and Project, is marked done, or goes to Notion's trash; each with an undo.
+
+1. Create an internal integration at [notion.so/my-integrations](https://www.notion.so/my-integrations)
+   (needs workspace owner). Capabilities: Read content and Update content; no
+   Insert content, no user information.
+2. Copy its secret into `NOTION_TOKEN`.
+3. Share **only** the Notes and Projects databases with it: open each
+   database as a full page → ⋯ → Connections → add the integration. Don't share
+   Home, or it sees everything under it.
+4. In Notes, ⋯ → Manage data sources → ⋯ next to Notes → Copy data source ID,
+   and set `NOTION_INTRAY_SOURCE` to it.
+
+Both go in `.env.local` and the private Vercel project only. The dashboard only
+reads, updates a note's Status / Type / Project, and trashes or restores it
+([`src/lib/notion/parse.ts`](src/lib/notion/parse.ts) `assertNotionAllowed`);
+nothing creates, moves or deletes pages, and note text is never stored.
+
 ### Phase 5 — Daily summary (Anthropic API)
 `ANTHROPIC_API_KEY`. Model defaults to `claude-opus-5`; override with
 `ANTHROPIC_MODEL` (e.g. `claude-haiku-4-5` — plenty for a one-liner and much

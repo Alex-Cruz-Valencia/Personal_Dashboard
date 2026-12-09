@@ -71,7 +71,7 @@ export function suggestionLine(
     case "someday":
       return "Someday";
     case "file":
-      return `File to ${s.label ?? "a label"}`;
+      return s.notion ? ["Keep in Notion", s.notion.type, s.notion.projectName].filter(Boolean).join(" · ") : `File to ${s.label ?? "a label"}`;
     case "done":
       return "Already done";
     case "trash":
@@ -100,7 +100,7 @@ export function batchReady(item: ClarifyItem, s: ClarifySuggestion | null | unde
     case "someday":
       return item.kind === "task" && Boolean(homes.somedayId);
     case "file":
-      return item.kind === "email" && Boolean(s.label);
+      return item.kind === "note" ? Boolean(s.notion?.type) : item.kind === "email" && Boolean(s.label);
     case "done":
       return true;
     default:

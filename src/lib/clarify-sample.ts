@@ -1,4 +1,4 @@
-import { blankSuggestion, type ClarifyAnswer, type ClarifySuggestion, type WritableCalendar } from "@/lib/llm/clarify-parse";
+import { blankSuggestion, type ClarifyAnswer, type ClarifySuggestion, type NoteChoices, type WritableCalendar } from "@/lib/llm/clarify-parse";
 import type { ClarifyItem, Project, Section } from "@/lib/types";
 
 /**
@@ -26,6 +26,23 @@ export const SAMPLE_CALENDARS: WritableCalendar[] = [
   { id: "primary", label: "Personal" },
   { id: "sample-lab-calendar", label: "Lab" },
 ];
+
+/** The Notion in-tray's sample types and projects. Note ids are uuid-shaped, as Notion's are. */
+export const SAMPLE_NOTE_CHOICES: NoteChoices = {
+  types: ["Class", "Meeting", "Draft", "Idea", "Reference"],
+  projects: [
+    { id: "00000000-0000-4000-8000-0000000000a1", name: "Evergreen" },
+    { id: "00000000-0000-4000-8000-0000000000a2", name: "Internship prep" },
+  ],
+};
+const NOTE_IDEA = "00000000-0000-4000-8000-000000000001";
+const NOTE_CALL = "00000000-0000-4000-8000-000000000002";
+
+const SAMPLE_NOTE_BODIES: Record<string, string> = {
+  [NOTE_IDEA]: "What if the onboarding checklist lived in the app itself?\n- show it on first login\n- tick items off as people do them\n- hide once everything is done",
+  [NOTE_CALL]: "call the dentist about the crown, they close at 5 on Fridays",
+};
+export const sampleNoteBody = (id: string) => SAMPLE_NOTE_BODIES[id] ?? "";
 
 const DAY = 86_400_000;
 
@@ -64,6 +81,8 @@ export function sampleClarifyItems(now = Date.now()): ClarifyItem[] {
       addedAt: now - 2 * DAY,
       url: "https://mail.google.com/mail/u/0/#inbox/sample-s1",
     },
+    { kind: "note", id: NOTE_IDEA, title: "onboarding checklist idea", addedAt: now - 5 * DAY, url: "https://www.notion.so/" },
+    { kind: "note", id: NOTE_CALL, title: "dentist", addedAt: now - 1 * DAY, url: "https://www.notion.so/" },
   ];
 }
 
@@ -123,6 +142,16 @@ export function sampleSuggestion(id: string, answers: ClarifyAnswer[], todayIso:
   }
   if (id === "sample-s1")
     return make({ outcome: "task", title: "Do problem set 6", projectId: "sample-school", date: plusDays(todayIso, 4), priority: 2, reason: "due next Wednesday" });
+  if (id === NOTE_IDEA) {
+    return make({
+      outcome: "file",
+      title: "Onboarding checklist in the app",
+      notion: { type: "Idea", projectId: SAMPLE_NOTE_CHOICES.projects[0].id, projectName: SAMPLE_NOTE_CHOICES.projects[0].name },
+      reason: "an idea worth keeping, nothing to do yet",
+    });
+  }
+  if (id === NOTE_CALL)
+    return make({ outcome: "task", title: "Call the dentist about the crown", projectId: "sample-home", sectionId: "sample-home-errands", date: todayIso, priority: 2, taskLabels: ["phone"], reason: "they close at 5 on Fridays" });
   if (id === "sample-e2") return make({ outcome: "done", title: "Order shipped", reason: "a notice, nothing to do" });
   if (id === "sample-t2") return make({ outcome: "someday", title: "Look into a new bike light", reason: "an idea with no deadline" });
   return null;

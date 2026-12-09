@@ -227,21 +227,21 @@ const clipTo = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).tr
 
 /** How Claude is asked to propose, so a chat's proposals match what Clarify can apply. */
 export const CLARIFY_HOW =
-  "For each item propose: what it is (task, event, reply, waiting, someday, file, done or trash; work and school email only task, event or done), the next physical action as a short imperative title, and a project from `projects` when it clearly fits. Ask about an item rather than guess when the outcome would change. These are proposals only: Alex applies them in the dashboard's Clarify, which validates every field.";
+  "For each item propose: what it is (task, event, reply, waiting, someday, file, done or trash; work and school email only task, event or done; a Notion note task, event, file (keep it in Notion with a type), done or trash), the next physical action as a short imperative title, and a project from `projects` when it clearly fits. Ask about an item rather than guess when the outcome would change. These are proposals only: Alex applies them in the dashboard's Clarify, which validates every field.";
 
 /**
  * Everything waiting to be clarified, oldest pressing first, for a weekly review in chat. Ids let a
  * write tool act on a task when writes are on; email ids are only for reference.
  */
 export function clarifyQueueView(items: ClarifyItem[], projects: Project[], issues: SourceIssue[], now: number, limit = 40) {
-  const count = { inbox: 0, email: 0, work: 0, school: 0 };
-  for (const i of items) count[i.kind === "task" ? "inbox" : (i.account ?? "email")]++;
+  const count = { inbox: 0, email: 0, work: 0, school: 0, notion: 0 };
+  for (const i of items) count[i.kind === "task" ? "inbox" : i.kind === "note" ? "notion" : (i.account ?? "email")]++;
   return {
     total: items.length,
     count,
     items: items.slice(0, limit).map((i, n) => ({
       n: n + 1,
-      source: i.kind === "task" ? "todoist inbox" : i.account ? SOURCE_NAME[i.account] : "personal email",
+      source: i.kind === "task" ? "todoist inbox" : i.kind === "note" ? "notion in-tray" : i.account ? SOURCE_NAME[i.account] : "personal email",
       id: i.id,
       daysOld: Math.max(0, Math.floor((now - i.addedAt) / 86_400_000)),
       title: i.title,
