@@ -2649,6 +2649,14 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .clarify__seg-btn { flex: 1; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: none; color: var(--ink-soft); cursor: pointer; }
 .clarify__seg-btn.is-on { color: var(--ink); border-color: var(--ink-faint); background: var(--surface-2); font-weight: 700; }
 .clarify__others { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+/* Clarify phase 2: labels, clash warning, the "Waiting on" form */
+.clarify__labels { display: flex; flex-wrap: wrap; gap: 6px; }
+.clarify__labels .rq__chip { min-height: 32px; }
+.clarify__labels .rq__chip.is-on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.clarify__labels .rq__chip:disabled { opacity: .7; cursor: default; }
+.clarify__clash { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--warning, var(--ink)); padding-left: 10px; border-left: 3px solid var(--mark-warning); }
+.clarify__wait { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.rq__btn.is-on { border-color: var(--accent); }
 .clarify__skip { margin-left: auto; }
 .clarify__note { margin: 8px 0 0; font-size: 13.5px; color: var(--ink-soft); }
 .clarify__issue strong { color: var(--ink); }

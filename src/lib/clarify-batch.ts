@@ -1,5 +1,5 @@
 import type { ClarifySuggestion } from "@/lib/llm/clarify-parse";
-import type { ClarifyItem, Project } from "@/lib/types";
+import type { ClarifyItem, Project, Section } from "@/lib/types";
 
 /**
  * Clarify's list: how each row reads, and which suggestions are complete enough to apply in a
@@ -38,19 +38,29 @@ export function shortDate(iso: string, todayIso: string): string {
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-/** The suggestion in a few words for the row: "Task · Evergreen · Fri", "Event · Thu Dec 10 3pm". */
-export function suggestionLine(s: ClarifySuggestion, projects: Project[], todayIso: string): string {
+/** The suggestion in a few words for the row: "Task · Evergreen / Ops · Fri · 30m", "Event · Thu Dec 10 3pm · Lab". */
+export function suggestionLine(
+  s: ClarifySuggestion,
+  projects: Project[],
+  todayIso: string,
+  more: { sections?: Section[]; calendars?: { id: string; label: string }[] } = {},
+): string {
   const project = s.projectId ? projects.find((p) => p.id === s.projectId)?.name : undefined;
+  const section = s.sectionId ? more.sections?.find((x) => x.id === s.sectionId)?.name : undefined;
   const when = s.date ? `${shortDate(s.date, todayIso)}${s.start ? ` ${shortTime(s.start)}` : ""}` : "";
   switch (s.outcome) {
     case "task":
-      return ["Task", project, when].filter(Boolean).join(" · ");
-    case "event":
-      return ["Event", when].filter(Boolean).join(" · ");
+      return ["Task", project && section ? `${project} / ${section}` : project, when, s.duration ? `${s.duration}m` : "", ...s.taskLabels.map((l) => `@${l}`)]
+        .filter(Boolean)
+        .join(" · ");
+    case "event": {
+      const cal = s.calendarId ? more.calendars?.find((c) => c.id === s.calendarId)?.label : undefined;
+      return ["Event", when, cal, s.clash ? "clashes" : ""].filter(Boolean).join(" · ");
+    }
     case "reply":
       return "Reply";
     case "waiting":
-      return "Waiting on someone";
+      return s.waiting ? ["Waiting on " + s.waiting.who, s.waiting.followUp ? `check ${shortDate(s.waiting.followUp, todayIso)}` : ""].filter(Boolean).join(" · ") : "Waiting on someone";
     case "someday":
       return "Someday";
     case "file":
@@ -74,7 +84,8 @@ export function batchReady(item: ClarifyItem, s: ClarifySuggestion | null | unde
     case "task":
       return Boolean(s.projectId && s.title.trim());
     case "event":
-      return Boolean(s.title.trim() && s.date && s.start && s.end && s.end > s.start);
+      // Something already booked then needs a look before it's added.
+      return Boolean(s.title.trim() && s.date && s.start && s.end && s.end > s.start && !s.clash);
     case "waiting":
       return item.kind === "task" && Boolean(homes.waitingId);
     case "someday":
@@ -94,3 +105,110 @@ export function nextAfter(ids: string[], gone: string): string | null {
   if (i < 0) return ids[0] ?? null;
   return ids[i + 1] ?? ids[i - 1] ?? null;
 }
+
+/** A booked stretch of a day, in decimal hours, as the conflict check reads it. */
+export interface BusySlot {
+  name: string;
+  start: number;
+  end: number;
+}
+
+const hours = (t: string) => {
+  const m = TIME.exec(t);
+  return m ? Number(m[1]) + Number(m[2]) / 60 : NaN;
+};
+const clock = (h: number) => shortTime(`${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`);
+
+/**
+ * What a new event from `start` to `end` would overlap, in a few words ("Standup 3–3:30pm"), or
+ * null. Touching ends don't count. A warning only: you may still add it.
+ */
+export function clashWith(slots: BusySlot[], start: string, end: string): string | null {
+  const a = hours(start);
+  const b = hours(end);
+  if (!(b > a)) return null;
+  const hits = slots.filter((x) => x.start < b && x.end > a).sort((x, y) => x.start - y.start);
+  if (!hits.length) return null;
+  const first = `${hits[0].name} ${clock(hits[0].start).replace(/(am|pm)$/, (m) => (clock(hits[0].end).endsWith(m) ? "" : m))}–${clock(hits[0].end)}`;
+  return hits.length > 1 ? `${first} and ${hits.length - 1} more` : first;
+}
+
+/** The task fields Clarify writes, as the PATCH /api/tasks/[id] body takes them. */
+export interface TaskPatch {
+  content?: string;
+  projectId?: string;
+  sectionId?: string;
+  todoistPriority?: 1 | 2 | 3 | 4;
+  due?: string | null;
+  deadline?: string | null;
+  labels?: string[];
+  durationMinutes?: number | null;
+  description?: string;
+}
+
+/** What a task turns into, from the chosen fields: the write, and the write that undoes it exactly. */
+export function planTaskEdit(
+  item: Pick<ClarifyItem, "title" | "detail" | "dueDate" | "priority" | "labels" | "durationMinutes" | "deadline">,
+  chosen: {
+    title: string;
+    projectId: string;
+    sectionId?: string | null;
+    priority: 1 | 2 | 3 | 4;
+    due?: string | null;
+    deadline?: string | null;
+    labels?: string[];
+    duration?: number | null;
+    /** Notes to write, when they change (a link moved out of the rough title). */
+    notes?: string | null;
+  },
+  inboxId: string,
+): { patch: TaskPatch; undo: TaskPatch } {
+  const before = item.labels ?? [];
+  const labels = [...before, ...(chosen.labels ?? []).filter((l) => !before.includes(l))];
+  const dueChanged = chosen.due !== undefined && (chosen.due ?? "") !== (item.dueDate ?? "");
+  const deadlineChanged = Boolean(chosen.deadline) && chosen.deadline !== item.deadline;
+  const durationChanged = Boolean(chosen.duration) && chosen.duration !== item.durationMinutes;
+  const patch: TaskPatch = {
+    content: chosen.title.trim(),
+    ...(chosen.sectionId ? { sectionId: chosen.sectionId } : { projectId: chosen.projectId }),
+    todoistPriority: chosen.priority,
+    ...(dueChanged ? { due: chosen.due || null } : {}),
+    ...(deadlineChanged ? { deadline: chosen.deadline } : {}),
+    ...(labels.length !== before.length ? { labels } : {}),
+    ...(durationChanged ? { durationMinutes: chosen.duration } : {}),
+    ...(chosen.notes != null ? { description: chosen.notes } : {}),
+  };
+  const undo: TaskPatch = {
+    content: item.title,
+    ...(inboxId ? { projectId: inboxId } : {}),
+    todoistPriority: item.priority ?? 4,
+    ...(dueChanged ? { due: item.dueDate ?? null } : {}),
+    ...(deadlineChanged ? { deadline: item.deadline ?? null } : {}),
+    ...(patch.labels ? { labels: before } : {}),
+    ...(durationChanged ? { durationMinutes: item.durationMinutes ?? null } : {}),
+    ...(chosen.notes != null ? { description: item.detail ?? "" } : {}),
+  };
+  return { patch, undo };
+}
+
+/**
+ * Moving a task to "Waiting on": who it's on goes at the top of its notes (with today's date, so you
+ * can see how long it's been), and the follow-up date becomes its date so it comes back to you.
+ */
+export function planWaiting(
+  item: Pick<ClarifyItem, "detail" | "dueDate">,
+  waitingId: string,
+  waiting: { who: string; followUp: string | null } | null,
+  todayIso: string,
+  inboxId: string,
+): { patch: TaskPatch; undo: TaskPatch } {
+  const who = waiting?.who.trim();
+  const notes = item.detail ?? "";
+  const line = who ? `Waiting on ${who} since ${todayIso}` : "";
+  const followUp = waiting?.followUp && waiting.followUp !== item.dueDate ? waiting.followUp : null;
+  return {
+    patch: { projectId: waitingId, ...(line ? { description: notes ? `${line}\n${notes}` : line } : {}), ...(followUp ? { due: followUp } : {}) },
+    undo: { ...(inboxId ? { projectId: inboxId } : {}), ...(line ? { description: notes } : {}), ...(followUp ? { due: item.dueDate ?? null } : {}) },
+  };
+}
+

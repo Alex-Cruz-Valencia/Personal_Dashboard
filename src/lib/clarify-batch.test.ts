@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ClarifySuggestion } from "@/lib/llm/clarify-parse";
+import { blankSuggestion, type ClarifySuggestion } from "@/lib/llm/clarify-parse";
 import type { ClarifyItem } from "@/lib/types";
-import { batchReady, findHomes, nextAfter, shortDate, shortTime, suggestionLine } from "./clarify-batch";
+import { batchReady, clashWith, findHomes, nextAfter, planTaskEdit, planWaiting, shortDate, shortTime, suggestionLine } from "./clarify-batch";
 
 const TODAY = "2026-12-05";
 const projects = [
@@ -13,20 +13,7 @@ const projects = [
 const homes = findHomes(projects);
 const task: ClarifyItem = { kind: "task", id: "t1", title: "evie thing", addedAt: 0 };
 const email: ClarifyItem = { kind: "email", id: "e1", messageId: "m1", title: "Lab", addedAt: 0 };
-const s = (over: Partial<ClarifySuggestion>): ClarifySuggestion => ({
-  id: "t1",
-  outcome: "task",
-  title: "Send Evie the numbers",
-  projectId: null,
-  date: null,
-  start: null,
-  end: null,
-  priority: 4,
-  label: null,
-  reason: "",
-  ask: null,
-  ...over,
-});
+const s = (over: Partial<ClarifySuggestion>): ClarifySuggestion => blankSuggestion(over.id ?? "t1", { outcome: "task", title: "Send Evie the numbers", ...over });
 
 describe("findHomes", () => {
   it("finds Waiting on and Someday by name, never Inbox", () => {
@@ -88,5 +75,65 @@ describe("nextAfter", () => {
     expect(nextAfter(["a", "b", "c"], "c")).toBe("b");
     expect(nextAfter(["a"], "a")).toBeNull();
     expect(nextAfter(["a", "b"], "zz")).toBe("a");
+  });
+});
+
+describe("clashWith", () => {
+  const slots = [
+    { name: "Standup", start: 15, end: 15.5 },
+    { name: "1:1", start: 15.5, end: 16 },
+    { name: "Lunch", start: 12, end: 13 },
+  ];
+  it("names the first overlap and counts the rest", () => {
+    expect(clashWith(slots, "15:00", "16:00")).toBe("Standup 3–3:30pm and 1 more");
+    expect(clashWith(slots, "11:30", "12:15")).toBe("Lunch 12–1pm");
+  });
+  it("ignores touching ends and bad times", () => {
+    expect(clashWith(slots, "13:00", "15:00")).toBeNull();
+    expect(clashWith(slots, "16:00", "15:00")).toBeNull();
+    expect(clashWith([], "09:00", "10:00")).toBeNull();
+  });
+});
+
+describe("planTaskEdit", () => {
+  const item = { title: "passport??", detail: "old notes", dueDate: undefined, priority: 4 as const, labels: ["errand"], durationMinutes: undefined, deadline: undefined };
+  it("writes the section in place of the project, adds labels, and undoes exactly", () => {
+    const { patch, undo } = planTaskEdit(
+      item,
+      { title: " Fill in the form ", projectId: "home", sectionId: "admin", priority: 2, due: "2026-12-07", deadline: "2027-01-04", labels: ["computer", "errand"], duration: 45 },
+      "inbox",
+    );
+    expect(patch).toEqual({ content: "Fill in the form", sectionId: "admin", todoistPriority: 2, due: "2026-12-07", deadline: "2027-01-04", labels: ["errand", "computer"], durationMinutes: 45 });
+    expect(undo).toEqual({ content: "passport??", projectId: "inbox", todoistPriority: 4, due: null, deadline: null, labels: ["errand"], durationMinutes: null });
+  });
+  it("leaves untouched fields out of both writes", () => {
+    const { patch, undo } = planTaskEdit(item, { title: "x", projectId: "home", priority: 4, labels: ["errand"] }, "inbox");
+    expect(patch).toEqual({ content: "x", projectId: "home", todoistPriority: 4 });
+    expect(undo).toEqual({ content: "passport??", projectId: "inbox", todoistPriority: 4 });
+  });
+});
+
+describe("planWaiting", () => {
+  it("notes who and since when, and dates the follow-up", () => {
+    const { patch, undo } = planWaiting({ detail: "radiator rattles", dueDate: undefined }, "wo", { who: "the landlord", followUp: "2026-12-08" }, TODAY, "inbox");
+    expect(patch).toEqual({ projectId: "wo", description: "Waiting on the landlord since 2026-12-05\nradiator rattles", due: "2026-12-08" });
+    expect(undo).toEqual({ projectId: "inbox", description: "radiator rattles", due: null });
+  });
+  it("just moves it when nothing more is known", () => {
+    expect(planWaiting({}, "wo", null, TODAY, "inbox")).toEqual({ patch: { projectId: "wo" }, undo: { projectId: "inbox" } });
+  });
+});
+
+describe("richer row lines", () => {
+  it("shows section, duration, labels, calendar, a clash and who it's waiting on", () => {
+    const sections = [{ id: "ops", name: "Ops", projectId: "ev" }];
+    expect(suggestionLine(s({ projectId: "ev", sectionId: "ops", duration: 30, taskLabels: ["phone"] }), projects, TODAY, { sections })).toBe("Task · Evergreen / Ops · 30m · @phone");
+    expect(suggestionLine(s({ outcome: "event", date: "2026-12-06", start: "15:00", calendarId: "lab", clash: "Standup" }), projects, TODAY, { calendars: [{ id: "lab", label: "Lab" }] })).toBe(
+      "Event · Tomorrow 3pm · Lab · clashes",
+    );
+    expect(suggestionLine(s({ outcome: "waiting", waiting: { who: "Dana", followUp: "2026-12-06" } }), projects, TODAY)).toBe("Waiting on Dana · check Tomorrow");
+  });
+  it("won't batch an event that clashes", () => {
+    expect(batchReady(email, s({ id: "e1", outcome: "event", date: "2026-12-06", start: "15:00", end: "16:00", clash: "Standup 3–3:30pm" }), homes)).toBe(false);
   });
 });

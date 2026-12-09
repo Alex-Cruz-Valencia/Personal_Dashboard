@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { batchReady, findHomes, nextAfter, suggestionLine, type Homes } from "@/lib/clarify-batch";
-import { MAX_ROUNDS, type ClarifyAnswer, type ClarifySuggestion } from "@/lib/llm/clarify-parse";
+import { batchReady, clashWith, findHomes, nextAfter, planTaskEdit, planWaiting, suggestionLine, type BusySlot, type Homes } from "@/lib/clarify-batch";
+import { MAX_ROUNDS, type ClarifyAnswer, type ClarifySuggestion, type WritableCalendar } from "@/lib/llm/clarify-parse";
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
 import type { SourceIssue } from "@/lib/source-issues";
 import { loadTaskMeta } from "@/lib/task-meta";
 import { offerUndo, write } from "@/lib/undo";
-import type { ClarifyItem, Project } from "@/lib/types";
+import type { ClarifyItem, Project, Section } from "@/lib/types";
 import { DraftPanel } from "./ReplyQueue";
 import { TaskFieldsMenu, type TaskFields } from "./TaskMenu";
 
@@ -77,13 +77,14 @@ interface Taken {
 interface ApplyContext {
   inboxId: string;
   homes: Homes;
+  todayIso: string;
 }
 
 /**
  * Apply a suggestion as it stands, the same writes the form makes, for a batch of ticked rows.
  * Only suggestions `batchReady` accepts get here. Returns its undo: a real reverse write.
  */
-async function applySuggestion(item: ClarifyItem, s: Suggestion, { inboxId, homes }: ApplyContext): Promise<Taken> {
+async function applySuggestion(item: ClarifyItem, s: Suggestion, { inboxId, homes, todayIso }: ApplyContext): Promise<Taken> {
   const isEmail = item.kind === "email";
   const source = isEmail ? `From ${item.from}: ${item.title}\n${gmailLink(item.id)}` : "";
   const finish = async (): Promise<() => Promise<void>> => {
@@ -99,22 +100,17 @@ async function applySuggestion(item: ClarifyItem, s: Suggestion, { inboxId, home
   switch (s.outcome) {
     case "task": {
       if (isEmail) {
-        const { task } = await send("/api/tasks", "POST", { content: s.title, projectId: s.projectId, todoistPriority: s.priority, ...(due ? { due } : {}), description: source });
+        const { task } = await send("/api/tasks", "POST", newTaskBody(s.title, s, source, due));
         const unfinish = await finish();
         return { text: "", undo: async () => { if (task?.id) await write(`/api/tasks/${task.id}`, "DELETE"); await unfinish(); } };
       }
-      await send(`/api/tasks/${item.id}`, "PATCH", { content: s.title, projectId: s.projectId, todoistPriority: s.priority, ...(due ? { due } : {}), ...(kept ? { description: kept } : {}) });
-      return {
-        text: "",
-        undo: () =>
-          write(`/api/tasks/${item.id}`, "PATCH", {
-            content: item.title,
-            ...(inboxId ? { projectId: inboxId } : {}),
-            todoistPriority: item.priority ?? 4,
-            ...(kept ? { description: notes } : {}),
-            ...(due ? { due: item.dueDate ?? null } : {}),
-          }),
-      };
+      const plan = planTaskEdit(
+        item,
+        { title: s.title, projectId: s.projectId ?? "", sectionId: s.sectionId, priority: s.priority, due: due || undefined, deadline: s.deadline, labels: s.taskLabels, duration: s.duration, notes: kept },
+        inboxId,
+      );
+      await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
+      return { text: "", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
     }
     case "event": {
       const { id } = await send("/api/events", "POST", {
@@ -123,14 +119,18 @@ async function applySuggestion(item: ClarifyItem, s: Suggestion, { inboxId, home
         startTime: s.start,
         endTime: s.end,
         description: isEmail ? source : fitNotes(kept ?? notes) || undefined,
+        ...(s.calendarId ? { calendarId: s.calendarId } : {}),
       });
       const unfinish = await finish();
       return { text: "", undo: async () => { if (id) await write(`/api/events/${encodeURIComponent(id)}`, "DELETE"); await unfinish(); } };
     }
-    case "waiting":
+    case "waiting": {
+      const plan = planWaiting(item, homes.waitingId ?? "", s.waiting, todayIso, inboxId);
+      await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
+      return { text: "", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
+    }
     case "someday": {
-      const to = s.outcome === "waiting" ? homes.waitingId : homes.somedayId;
-      await send(`/api/tasks/${item.id}`, "PATCH", { projectId: to });
+      await send(`/api/tasks/${item.id}`, "PATCH", { projectId: homes.somedayId });
       return { text: "", undo: async () => { if (inboxId) await write(`/api/tasks/${item.id}`, "PATCH", { projectId: inboxId }); } };
     }
     case "file": {
@@ -142,6 +142,25 @@ async function applySuggestion(item: ClarifyItem, s: Suggestion, { inboxId, home
     default:
       throw new Error("That suggestion needs opening first.");
   }
+}
+
+/** A new task from an email, with every field the suggestion or form filled in. */
+function newTaskBody(
+  title: string,
+  f: { projectId: string | null; sectionId: string | null; priority: number; deadline: string | null; taskLabels: string[]; duration: number | null },
+  source: string,
+  due: string,
+) {
+  return {
+    content: title.trim(),
+    ...(f.sectionId ? { sectionId: f.sectionId } : { projectId: f.projectId }),
+    todoistPriority: f.priority,
+    ...(due ? { due } : {}),
+    ...(f.deadline ? { deadline: f.deadline } : {}),
+    ...(f.taskLabels.length ? { labels: f.taskLabels } : {}),
+    ...(f.duration ? { durationMinutes: f.duration } : {}),
+    description: source,
+  };
 }
 
 export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }) {
@@ -173,15 +192,19 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const [inboxId, setInboxId] = useState("");
   const [nowHour, setNowHour] = useState(9);
   const [labels, setLabels] = useState<LabelInfo[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [taskLabels, setTaskLabels] = useState<string[]>([]);
+  const [calendars, setCalendars] = useState<WritableCalendar[]>([]);
   const asked = useRef(new Set<string>());
 
   useEffect(() => {
     let alive = true;
     fetch("/api/clarify")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then((b: { items: ClarifyItem[]; todayIso: string; nowHour: number; todoLabel: string; issues: SourceIssue[]; sample?: boolean }) => {
+      .then((b: { items: ClarifyItem[]; todayIso: string; nowHour: number; todoLabel: string; calendars?: WritableCalendar[]; issues: SourceIssue[]; sample?: boolean }) => {
         if (!alive) return;
         setItems(b.items);
+        setCalendars(b.calendars ?? []);
         setTodayIso(b.todayIso);
         setNowHour(b.nowHour);
         setIssues(b.issues ?? []);
@@ -194,6 +217,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       if (!alive) return;
       setProjects(m.projects.filter((p) => !p.inbox));
       setInboxId(m.projects.find((p) => p.inbox)?.id ?? "");
+      setSections(m.sections ?? []);
+      setTaskLabels(m.labels);
     });
     return () => {
       alive = false;
@@ -379,7 +404,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     if (!batch.length || applying) return;
     setApplying(true);
     setBatchNote(null);
-    const ctx = { inboxId, homes };
+    const ctx = { inboxId, homes, todayIso };
     const done: { item: ClarifyItem; taken: Taken }[] = [];
     const failedTitles: string[] = [];
     // One at a time, in list order: Todoist and Google rate-limit bursts.
@@ -422,7 +447,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     if (asking === i.id) return { text: "Thinking about your answer…", tone: "wait" };
     if (!s) return { text: "No suggestion", tone: "none" };
     if (s.ask) return { text: `Question: ${s.ask.question}`, tone: "ask" };
-    return { text: suggestionLine(s, projects, todayIso), tone: "" };
+    return { text: suggestionLine(s, projects, todayIso, { sections, calendars }), tone: "" };
   };
 
   return (
@@ -539,6 +564,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                 onDropAsk={() => dropAsk(current.id)}
                 projects={projects}
                 labels={labels}
+                taskLabels={taskLabels}
+                calendars={calendars}
                 todayIso={todayIso}
                 nowHour={nowHour}
                 inboxId={inboxId}
@@ -565,6 +592,8 @@ function ClarifyCard({
   thinking,
   projects,
   labels,
+  taskLabels,
+  calendars,
   todayIso,
   nowHour,
   inboxId,
@@ -589,6 +618,10 @@ function ClarifyCard({
   onDropAsk: () => void;
   projects: Project[];
   labels: LabelInfo[];
+  /** Todoist labels a task can carry. */
+  taskLabels: string[];
+  /** Calendars an event can go on; empty means the main one only. */
+  calendars: WritableCalendar[];
   todayIso: string;
   nowHour: number;
   inboxId: string;
@@ -600,7 +633,17 @@ function ClarifyCard({
   const isEmail = item.kind === "email";
   const [outcome, setOutcome] = useState<"task" | "event" | "reply" | "file">("task");
   const [title, setTitle] = useState(plain(item.title));
-  const [fields, setFields] = useState<TaskFields>({ due: item.dueDate ?? "", priority: item.priority ?? 4, deadline: "", projectId: "", sectionId: "" });
+  const [fields, setFields] = useState<TaskFields>({ due: item.dueDate ?? "", priority: item.priority ?? 4, deadline: item.deadline ?? "", projectId: "", sectionId: "" });
+  /** Labels to add (those already on the task stay). */
+  const [addLabels, setAddLabels] = useState<string[]>([]);
+  const [duration, setDuration] = useState<number | null>(item.durationMinutes ?? null);
+  const [calendarId, setCalendarId] = useState("");
+  /** What's booked on the event's date, for the clash warning; null while unknown. */
+  const [slots, setSlots] = useState<BusySlot[] | null>(null);
+  /** The "Waiting on" form: who, and when to check back. */
+  const [waitOpen, setWaitOpen] = useState(false);
+  const [waitWho, setWaitWho] = useState("");
+  const [waitFollow, setWaitFollow] = useState("");
   const [date, setDate] = useState(item.dueDate ?? "");
   const [start, setStart] = useState(() => nextHour(nowHour));
   const [end, setEnd] = useState(() => plusHour(nextHour(nowHour)));
@@ -639,11 +682,35 @@ function ClarifyCard({
     setFields((f) => ({
       ...f,
       projectId: s.projectId ?? f.projectId,
+      sectionId: s.sectionId ?? (s.projectId ? "" : f.sectionId),
       due: s.date ? (s.start && s.outcome !== "event" ? `${s.date} ${s.start}` : s.date) : f.due,
       priority: s.priority < 4 ? s.priority : f.priority,
+      deadline: s.deadline ?? f.deadline,
     }));
+    if (s.taskLabels.length) setAddLabels(s.taskLabels.filter((l) => !(item.labels ?? []).includes(l)));
+    if (s.duration) setDuration(s.duration);
+    if (s.calendarId) setCalendarId(s.calendarId);
+    if (s.waiting) {
+      setWaitWho(s.waiting.who);
+      setWaitFollow(s.waiting.followUp ?? "");
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [s, ai]);
+  }, [s, ai, item.labels]);
+
+  // What the event would overlap, re-read whenever its date changes.
+  useEffect(() => {
+    if (outcome !== "event" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    let alive = true;
+    setSlots(null); // eslint-disable-line react-hooks/set-state-in-effect
+    fetch(`/api/events/day?date=${date}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
+      .then((b: { slots: BusySlot[] }) => alive && setSlots(b.slots))
+      .catch(() => alive && setSlots(null));
+    return () => {
+      alive = false;
+    };
+  }, [outcome, date]);
+  const clash = slots && start && end ? clashWith(slots, start, end) : null;
 
   const touch = () => {
     touched.current = true;
@@ -711,37 +778,25 @@ function ClarifyCard({
   const saveTask = () =>
     run(async () => {
       const { due, deadline, priority, projectId, sectionId } = fields;
-      const place = sectionId ? { sectionId } : { projectId };
       if (isEmail) {
         await once(async () => {
-          const { task } = await send("/api/tasks", "POST", { content: title.trim(), ...place, todoistPriority: priority, ...(due ? { due } : {}), ...(deadline ? { deadline } : {}), description: source });
+          const { task } = await send(
+            "/api/tasks",
+            "POST",
+            newTaskBody(title, { projectId, sectionId: sectionId || null, priority, deadline: deadline || null, taskLabels: addLabels, duration }, source, due),
+          );
           return task?.id ? () => write(`/api/tasks/${task.id}`, "DELETE") : undefined;
         });
         return finishMade("Task added, email cleared");
       }
-      const kept = keptNotes();
-      const dueChanged = due !== (item.dueDate ?? "");
-      await send(`/api/tasks/${item.id}`, "PATCH", {
-        content: title.trim(),
-        ...place,
-        todoistPriority: priority,
-        ...(deadline ? { deadline } : {}),
-        ...(kept ? { description: kept } : {}),
-        // An untouched date stays as it is, along with any time it already has.
-        ...(dueChanged ? { due: due || null } : {}),
-      });
-      return {
-        text: "Task saved",
-        undo: () =>
-          write(`/api/tasks/${item.id}`, "PATCH", {
-            content: item.title,
-            ...(inboxId ? { projectId: inboxId } : {}),
-            todoistPriority: item.priority ?? 4,
-            deadline: null,
-            ...(kept ? { description: notes } : {}),
-            ...(dueChanged ? { due: item.dueDate ?? null } : {}),
-          }),
-      };
+      // An untouched date stays as it is, along with any time it already has.
+      const plan = planTaskEdit(
+        item,
+        { title, projectId, sectionId: sectionId || null, priority, due, deadline: deadline || null, labels: addLabels, duration, notes: keptNotes() },
+        inboxId,
+      );
+      await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
+      return { text: "Task saved", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
     });
 
   const saveEvent = () => {
@@ -754,6 +809,7 @@ function ClarifyCard({
           startTime: start,
           endTime: end,
           description: isEmail ? source : fitNotes(keptNotes() ?? notes) || undefined,
+          ...(calendarId ? { calendarId } : {}),
         });
         return id ? () => write(`/api/events/${encodeURIComponent(id)}`, "DELETE") : undefined;
       });
@@ -767,6 +823,13 @@ function ClarifyCard({
       await send(`/api/tasks/${item.id}`, "PATCH", { projectId: id });
       if (!inboxId) return;
       return { text: "Task moved", undo: () => write(`/api/tasks/${item.id}`, "PATCH", { projectId: inboxId }) };
+    });
+  /** Into "Waiting on", noting who and since when, dated to come back on the follow-up day. */
+  const moveToWaiting = (waitingId: string) =>
+    run(async () => {
+      const plan = planWaiting(item, waitingId, waitWho.trim() ? { who: waitWho, followUp: waitFollow || null } : null, todayIso, inboxId);
+      await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
+      return { text: "Moved to Waiting on", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
     });
   const file = (label: string) =>
     run(async () => {
@@ -788,7 +851,7 @@ function ClarifyCard({
 
   const applySuggestion = () => {
     if (!s) return;
-    if (s.outcome === "waiting" && waitingId) moveTo(waitingId);
+    if (s.outcome === "waiting" && waitingId) moveToWaiting(waitingId);
     else if (s.outcome === "someday" && somedayId) moveTo(somedayId);
     else if (s.outcome === "file" && s.label) file(s.label);
     else if (s.outcome === "done") run(finishSource);
@@ -904,6 +967,51 @@ function ClarifyCard({
                 if (patch.due) setDate(/^\d{4}-\d{2}-\d{2}/.exec(patch.due)?.[0] ?? "");
               }}
             />
+            <div className="taskedit__row2">
+              <label className="taskedit__field">
+                <span className="taskedit__label">Takes</span>
+                <select
+                  className="taskedit__text"
+                  value={duration ?? ""}
+                  disabled={busy}
+                  onChange={(e) => {
+                    touch();
+                    setDuration(e.target.value ? Number(e.target.value) : null);
+                  }}
+                >
+                  <option value="">No estimate</option>
+                  {[...new Set([5, 10, 15, 30, 45, 60, 90, 120, 180, 240, ...(duration ? [duration] : [])])].sort((a, b) => a - b).map((m) => (
+                    <option key={m} value={m}>
+                      {m < 60 ? `${m} min` : `${m / 60} h`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {taskLabels.length ? (
+              <div className="clarify__labels" role="group" aria-label="Labels">
+                {taskLabels.map((l) => {
+                  const had = (item.labels ?? []).includes(l);
+                  const on = had || addLabels.includes(l);
+                  return (
+                    <button
+                      key={l}
+                      type="button"
+                      className={`rq__chip${on ? " is-on" : ""}`}
+                      aria-pressed={on}
+                      disabled={busy || had}
+                      title={had ? "Already on this task" : undefined}
+                      onClick={() => {
+                        touch();
+                        setAddLabels((xs) => (xs.includes(l) ? xs.filter((x) => x !== l) : [...xs, l]));
+                      }}
+                    >
+                      @{l}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
             <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !fields.projectId} onClick={saveTask}>
               {busy ? "Saving…" : isEmail ? "Add task, clear email" : "Save task"}
             </button>
@@ -926,6 +1034,23 @@ function ClarifyCard({
                 <input type="time" className="taskedit__text" value={end} disabled={busy} onChange={(e) => { touch(); setEnd(e.target.value); }} />
               </label>
             </div>
+            {calendars.length > 1 ? (
+              <label className="taskedit__field">
+                <span className="taskedit__label">Calendar</span>
+                <select className="taskedit__text" value={calendarId} disabled={busy} onChange={(e) => { touch(); setCalendarId(e.target.value); }}>
+                  {calendars.map((c, i) => (
+                    <option key={c.id} value={i === 0 ? "" : c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {clash ? (
+              <p className="clarify__clash" role="status">
+                Overlaps {clash}. You can still add it.
+              </p>
+            ) : null}
             <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !date || !start || !end} onClick={saveEvent}>
               {busy ? "Saving…" : isEmail ? "Add to calendar, clear email" : "Add to calendar, finish task"}
             </button>
@@ -948,10 +1073,32 @@ function ClarifyCard({
 
         {error ? <p className="taskedit__error">{error}</p> : null}
 
+        {waitOpen && waitingId ? (
+          <form
+            className="clarify__wait"
+            onSubmit={(e) => {
+              e.preventDefault();
+              moveToWaiting(waitingId);
+            }}
+          >
+            <label className="taskedit__field">
+              <span className="taskedit__label">Waiting on</span>
+              <input className="taskedit__text" value={waitWho} maxLength={60} placeholder="Who has to act?" disabled={busy} onChange={(e) => setWaitWho(e.target.value)} autoFocus />
+            </label>
+            <label className="taskedit__field">
+              <span className="taskedit__label">Check back</span>
+              <input type="date" className="taskedit__text" value={waitFollow} min={todayIso} disabled={busy} onChange={(e) => setWaitFollow(e.target.value)} />
+            </label>
+            <button type="submit" className="taskedit__done" disabled={busy}>
+              {busy ? "Saving…" : "Move to Waiting on"}
+            </button>
+          </form>
+        ) : null}
+
         <div className="clarify__others">
           {!isEmail && waitingId ? (
-            <button type="button" className="rq__btn" disabled={busy} onClick={() => moveTo(waitingId)}>
-              Waiting on
+            <button type="button" className={`rq__btn${waitOpen ? " is-on" : ""}`} aria-expanded={waitOpen} disabled={busy} onClick={() => setWaitOpen((o) => !o)}>
+              Waiting on…
             </button>
           ) : null}
           {!isEmail && somedayId ? (

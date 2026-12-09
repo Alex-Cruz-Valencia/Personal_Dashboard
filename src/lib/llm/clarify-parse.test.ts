@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildClarifyPrompt, cleanAnswers, MAX_ROUNDS, parseClarify, type ClarifyInput } from "./clarify-parse";
+import { buildClarifyPrompt, cleanAnswers, MAX_ROUNDS, parseClarify, parseDuration, type ClarifyChoices, type ClarifyInput } from "./clarify-parse";
 
 const TODAY = "2026-12-05";
 const projects = [
@@ -129,3 +129,55 @@ describe("buildClarifyPrompt", () => {
     expect(user).toContain("b".repeat(1_500));
   });
 });
+
+describe("phase 2 fields", () => {
+  const choices: ClarifyChoices = {
+    sections: [
+      { id: "s-ev-ops", name: "Ops", projectId: "p-ev" },
+      { id: "s-sc-lab", name: "Lab", projectId: "p-sc" },
+    ],
+    taskLabels: ["computer", "phone"],
+    calendars: [{ id: "primary", label: "Personal" }, { id: "cal-lab", label: "Lab" }],
+  };
+  const full = (entries: unknown[], items: ClarifyInput[] = [task, email]) => parseClarify(reply(entries), items, projects, labels, TODAY, choices);
+
+  it("keeps a section only inside its own project, and real labels only", () => {
+    const [s] = full([{ n: 1, outcome: "task", title: "x", project: "Evergreen", section: "ops", labels: ["@Computer", "nope", "phone", "computer"], duration: 32, deadline: "2026-12-20" }]);
+    expect(s).toMatchObject({ sectionId: "s-ev-ops", taskLabels: ["computer", "phone"], duration: 30, deadline: "2026-12-20" });
+    expect(full([{ n: 1, outcome: "task", title: "x", project: "Evergreen", section: "Lab" }])[0].sectionId).toBeNull();
+    expect(full([{ n: 1, outcome: "task", title: "x", section: "Ops" }])[0].sectionId).toBeNull();
+  });
+
+  it("drops task-only fields from other outcomes", () => {
+    const [s] = full([{ n: 1, outcome: "someday", title: "x", project: "Evergreen", section: "Ops", labels: ["phone"], duration: 30, deadline: "2026-12-20" }]);
+    expect(s).toMatchObject({ sectionId: null, taskLabels: [], duration: null, deadline: null, waiting: null });
+  });
+
+  it("reads who a waiting item is on and when to check back", () => {
+    const [s] = full([{ n: 1, outcome: "waiting", title: "Hear back", waiting: { who: "  Dana <x> ", followUp: "2026-12-09" } }]);
+    expect(s.waiting).toEqual({ who: "Dana x", followUp: "2026-12-09" });
+    expect(full([{ n: 1, outcome: "waiting", title: "x", waiting: { who: "", followUp: "2026-12-09" } }])[0].waiting).toBeNull();
+    expect(full([{ n: 1, outcome: "waiting", title: "x", waiting: { who: "Dana", followUp: "2025-01-01" } }])[0].waiting).toEqual({ who: "Dana", followUp: null });
+  });
+
+  it("picks a calendar by name for events only, and never takes a clash from the model", () => {
+    const [e] = full([{ n: 2, outcome: "event", title: "Lab", date: "2026-12-08", start: "15:00", end: "16:00", calendar: "lab", clash: "made up" }]);
+    expect(e).toMatchObject({ calendarId: "cal-lab", clash: null });
+    expect(full([{ n: 2, outcome: "event", title: "Lab", calendar: "Work" }])[0].calendarId).toBeNull();
+  });
+
+  it("rounds durations to five minutes within 5–480", () => {
+    expect(parseDuration(2)).toBeNull();
+    expect(parseDuration(500)).toBeNull();
+    expect(parseDuration(47)).toBe(45);
+    expect(parseDuration("30")).toBeNull();
+  });
+
+  it("lists sections, labels and calendars in the prompt", () => {
+    const { system } = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex", choices });
+    expect(system).toContain('"Evergreen" → "Ops"');
+    expect(system).toContain('"computer"');
+    expect(system).toContain('"Lab"');
+  });
+});
+

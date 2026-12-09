@@ -238,6 +238,10 @@ export async function getInboxTasks(timezone: string): Promise<ClarifyItem[]> {
     addedAt: t.added_at ? Date.parse(t.added_at) : 0,
     dueDate: t.due ? dueDayOf(t.due, timezone) : undefined,
     priority: (5 - t.priority) as 1 | 2 | 3 | 4,
+    // What's already on it, so Clarify adds to it and its undo puts back exactly this.
+    labels: t.labels,
+    durationMinutes: durationToMinutes(t.duration) ?? undefined,
+    deadline: t.deadline?.date ?? undefined,
   }));
 }
 

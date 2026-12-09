@@ -48,6 +48,40 @@ fetching full bodies on every page render (slow, and Composio's size limit would
 to send falls back to the single message. Attachments are listed, not downloadable (open in Gmail).
 Images and rich formatting are lost. Slack names cost one lookup per unknown person (cached an hour).
 
+## 2026-12-07 — Clarify fills in the whole task, event or wait
+
+**Problem / trigger** — A clarified task still had to be finished elsewhere: the section, how long
+it takes, its labels and a real deadline went unset. Events went on the main calendar whatever they
+were, with no sign they clashed with something. "Waiting on" moved a task without saying who it was
+waiting on or when to check back.
+
+**Decision**
+- The model also proposes, from real lists only:
+  - for tasks: a section inside the chosen project, up to three existing Todoist labels, a duration
+    (rounded to 5 min) and a hard deadline;
+  - for events: one of your writable calendars;
+  - for "waiting": who has to act and when to check back.
+- The form shows each one: duration and label chips for tasks, a calendar picker for events, and a
+  "Waiting on…" form. "Waiting on…" puts "Waiting on X since <date>" at the top of the notes and
+  dates the task for the follow-up.
+- The server checks each suggested event against that day's calendar, and the form re-checks when
+  you change the date. An overlap shows as a warning, not a block, and a clashing event can't be
+  bulk-applied.
+- Labels are added, never removed, and every undo restores exactly what was there.
+
+**Reasoning** — The Saturday session should end with things that need no second pass. Picking only
+from existing sections, labels and calendars means the model can't invent structure. The clash
+check is computed, never taken from the model. A warning rather than a refusal respects that
+double-booking is sometimes intended.
+
+**Alternatives considered** — New labels or sections on the fly (structure should be deliberate);
+refusing clashing events (sometimes intended); a "Waiting" Todoist label instead of the project
+(the project already exists and is what Clarify's homes use).
+
+**Tradeoffs / open questions** — Each suggestion call also reads sections, labels and calendars
+(three cached reads). Event duration on the calendar still comes from start/end, not the task
+duration field.
+
 ## 2026-12-06 — Claude chat connects through an MCP-only deployment you approve on the private one
 
 **Problem.** The dashboard's MCP worked only from Claude Code on this computer. Regular Claude chat runs

@@ -634,17 +634,29 @@ export async function updateEvent(id: string, patch: EventPatch): Promise<void> 
 export interface NewEvent {
   summary: string;
   description?: string;
+  /** A calendar from `listWritableCalendars`; the main one when absent. */
+  calendarId?: string;
   start: EventTimePatch;
   end: EventTimePatch;
 }
 
 /**
- * Create an event on the user's primary calendar — used by the Plan card's
+ * The calendars an event can be created on: ones this account owns or can write to, main one
+ * first, by the same short name the dashboard uses elsewhere.
+ */
+export async function listWritableCalendars(): Promise<{ id: string; label: string }[]> {
+  const all = await discoverCalendars();
+  return all.filter((c) => c.role === "owner" || c.role === "writer").map((c) => ({ id: c.id, label: c.label }));
+}
+
+/**
+ * Create an event on the user's primary calendar (or a writable one they picked) — used by the Plan card's
  * "Block it" to put a task into an open gap. Returns the new event's
  * composite id (same shape `getAgenda` produces).
  */
 export async function createEvent(input: NewEvent): Promise<string> {
-  const res = await googleFetch(`${CAL_BASE}/calendars/primary/events`, {
+  const calendarId = input.calendarId ?? "primary";
+  const res = await googleFetch(`${CAL_BASE}/calendars/${encodeURIComponent(calendarId)}/events`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -658,5 +670,5 @@ export async function createEvent(input: NewEvent): Promise<string> {
   });
   if (!res.ok) throw new Error(writeErrorMessage("create", res.status));
   const created = (await res.json()) as { id: string };
-  return compositeId("primary", created.id);
+  return compositeId(calendarId, created.id);
 }

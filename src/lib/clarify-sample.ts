@@ -1,5 +1,5 @@
-import type { ClarifyAnswer, ClarifySuggestion } from "@/lib/llm/clarify-parse";
-import type { ClarifyItem, Project } from "@/lib/types";
+import { blankSuggestion, type ClarifyAnswer, type ClarifySuggestion, type WritableCalendar } from "@/lib/llm/clarify-parse";
+import type { ClarifyItem, Project, Section } from "@/lib/types";
 
 /**
  * What Clarify shows in demo mode (nothing configured): a few rough items and canned
@@ -14,6 +14,17 @@ export const SAMPLE_PROJECTS: Project[] = [
   { id: "sample-home", name: "Home", color: "#B8873A" },
   { id: "sample-waiting", name: "Waiting on" },
   { id: "sample-someday", name: "Someday" },
+];
+
+export const SAMPLE_SECTIONS: Section[] = [
+  { id: "sample-home-errands", name: "Errands", projectId: "sample-home" },
+  { id: "sample-home-admin", name: "Admin", projectId: "sample-home" },
+  { id: "sample-school-lab", name: "Lab", projectId: "sample-school" },
+];
+export const SAMPLE_LABELS = ["computer", "phone", "errand"];
+export const SAMPLE_CALENDARS: WritableCalendar[] = [
+  { id: "primary", label: "Personal" },
+  { id: "sample-lab-calendar", label: "Lab" },
 ];
 
 const DAY = 86_400_000;
@@ -32,6 +43,7 @@ export function sampleClarifyItems(now = Date.now()): ClarifyItem[] {
     },
     { kind: "task", id: "sample-t2", title: "look into a new bike light", addedAt: now - 20 * DAY, priority: 4 },
     { kind: "task", id: "sample-t3", title: "passport renewal??", addedAt: now - 6 * DAY, priority: 4 },
+    { kind: "task", id: "sample-t4", title: "landlord radiator", addedAt: now - 4 * DAY, priority: 4 },
     {
       kind: "email",
       id: "sample-e2",
@@ -55,32 +67,41 @@ function plusDays(todayIso: string, days: number): string {
 
 /** The canned answer for one sample item, taking any answers given so far into account. */
 export function sampleSuggestion(id: string, answers: ClarifyAnswer[], todayIso: string): ClarifySuggestion | null {
-  const base = { id, projectId: null, date: null, start: null, end: null, priority: 4 as const, label: null, ask: null };
+  const make = (over: Parameters<typeof blankSuggestion>[1]) => blankSuggestion(id, over);
   if (id === "sample-t1") {
     const said = answers.at(-1)?.a.toLowerCase() ?? "";
     const project = SAMPLE_PROJECTS.find((p) => !p.inbox && said.includes(p.name.toLowerCase()));
     if (!answers.length || (!project && answers.length < 3)) {
-      return {
-        ...base,
+      return make({
         outcome: "task",
         title: "Send Evie the budget numbers",
         reason: "a next step, but the project isn't clear",
         ask: { question: answers.length ? "Which of your projects is that?" : "Which project is Evie's budget for?", choices: ["Evergreen", "School", "Home"] },
-      };
+      });
     }
-    return { ...base, outcome: "task", title: "Send Evie the budget numbers", projectId: project?.id ?? null, priority: 3, reason: project ? `you said ${project.name}` : "best guess" };
+    return make({ outcome: "task", title: "Send Evie the budget numbers", projectId: project?.id ?? null, priority: 3, duration: 15, taskLabels: ["computer"], reason: project ? `you said ${project.name}` : "best guess" });
   }
   if (id === "sample-e1") {
-    return { ...base, outcome: "event", title: "Lab meeting", date: plusDays(todayIso, 4), start: "15:00", end: "16:00", reason: "a meeting with a time" };
+    return make({ outcome: "event", title: "Lab meeting", date: plusDays(todayIso, 4), start: "15:00", end: "16:00", calendarId: "sample-lab-calendar", reason: "a meeting with a time" });
   }
   if (id === "sample-t3") {
-    return { ...base, outcome: "task", title: "Fill in the passport renewal form", projectId: "sample-home", date: plusDays(todayIso, 2), priority: 2, reason: "a clear next step" };
+    return make({
+      outcome: "task",
+      title: "Fill in the passport renewal form",
+      projectId: "sample-home",
+      sectionId: "sample-home-admin",
+      date: plusDays(todayIso, 2),
+      deadline: plusDays(todayIso, 30),
+      duration: 45,
+      taskLabels: ["computer"],
+      priority: 2,
+      reason: "a clear next step",
+    });
   }
-  if (id === "sample-e2") {
-    return { ...base, outcome: "done", title: "Order shipped", reason: "a notice, nothing to do" };
+  if (id === "sample-t4") {
+    return make({ outcome: "waiting", title: "Hear back about the radiator repair", waiting: { who: "the landlord", followUp: plusDays(todayIso, 3) }, reason: "the landlord has to act first" });
   }
-  if (id === "sample-t2") {
-    return { ...base, outcome: "someday", title: "Look into a new bike light", reason: "an idea with no deadline" };
-  }
+  if (id === "sample-e2") return make({ outcome: "done", title: "Order shipped", reason: "a notice, nothing to do" });
+  if (id === "sample-t2") return make({ outcome: "someday", title: "Look into a new bike light", reason: "an idea with no deadline" });
   return null;
 }
