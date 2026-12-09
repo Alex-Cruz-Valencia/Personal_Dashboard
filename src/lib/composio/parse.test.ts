@@ -32,6 +32,17 @@ describe("slackText", () => {
 });
 
 describe("slackWaiting", () => {
+  it("carries a reply's thread from its permalink, so opening it reads the thread", () => {
+    const t = ts("2026-12-03T19:00:00Z");
+    const [row] = slackWaiting({
+      incoming: [msg({ ts: t, channel: dm("D1"), permalink: `https://acme.slack.com/archives/D1/p1?thread_ts=1733200000.000100&cid=D1` })],
+      mentions: [],
+      outgoing: [],
+      now,
+    });
+    expect(row.threadTs).toBe("1733200000.000100");
+  });
+
   it("keeps a DM newer than my last reply, one row per conversation", () => {
     const out = slackWaiting({
       incoming: [

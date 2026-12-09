@@ -30,6 +30,20 @@ export type Surface = "glass" | "solid";
 export type Motion = "on" | "off";
 /** The weather scene (stars, sun, rain, clouds) across the whole page behind frosted cards, or none. Needs Motion on. */
 export type Background = "scene" | "plain";
+/**
+ * How opaque every card (the top card too) is over the page scene with Solid surfaces, day and
+ * night: "solid" 100%, "subtle" 97% (default: a hint of sky), "sheer" 85% and "frosted" 60%, both
+ * blurred behind. Only with the Scene background, where something shows through.
+ */
+export type CardOpacity = "solid" | "subtle" | "sheer" | "frosted";
+export const CARD_OPACITIES: readonly CardOpacity[] = ["solid", "subtle", "sheer", "frosted"];
+/**
+ * The same knob for Glass surfaces, kept apart so each surface keeps its own pick: "clear" (thin
+ * glass), "frosted" (default: Glass as designed), "milky" (nearly opaque glass) and "solid" (the
+ * surface color, no see-through). Covers every card, the top card too.
+ */
+export type GlassOpacity = "clear" | "frosted" | "milky" | "solid";
+export const GLASS_OPACITIES: readonly GlassOpacity[] = ["clear", "frosted", "milky", "solid"];
 /** "hide": the calendar tucks away anything more than about an hour past (scroll up or tap to see it); "show": the whole day stays. */
 export type PastEvents = "hide" | "show";
 /**
@@ -68,6 +82,8 @@ export interface DashboardSettings {
   surface: Surface;
   motion: Motion;
   background: Background;
+  cardOpacity: CardOpacity;
+  glassOpacity: GlassOpacity;
   skyTheme: SkyTheme;
   lightSky: LightSky;
   sourceLogos: SourceLogos;
@@ -109,6 +125,8 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   surface: "solid",
   motion: "on",
   background: "scene",
+  cardOpacity: "subtle",
+  glassOpacity: "frosted",
   skyTheme: "time",
   lightSky: "blue",
   sourceLogos: "color",
@@ -189,6 +207,8 @@ export function parseSettings(
     surface: pick(searchParams.surface, ["glass", "solid"], base.surface),
     motion: pick(searchParams.motion, ["on", "off"], base.motion),
     background: pick(searchParams.background, ["scene", "plain"], base.background),
+    cardOpacity: pick(searchParams.opacity, CARD_OPACITIES, base.cardOpacity),
+    glassOpacity: pick(searchParams.glass, GLASS_OPACITIES, base.glassOpacity),
     skyTheme: pick(searchParams.skytheme, ["time", "plain"], base.skyTheme),
     lightSky: pick(searchParams.lightsky, ["cream", "blue"], base.lightSky),
     sourceLogos: pick(searchParams.logos, SOURCE_LOGOS, base.sourceLogos),
@@ -245,6 +265,12 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   }
   if (obj.background === "scene" || obj.background === "plain") {
     out.background = obj.background;
+  }
+  if (CARD_OPACITIES.includes(obj.cardOpacity as CardOpacity)) {
+    out.cardOpacity = obj.cardOpacity as CardOpacity;
+  }
+  if (GLASS_OPACITIES.includes(obj.glassOpacity as GlassOpacity)) {
+    out.glassOpacity = obj.glassOpacity as GlassOpacity;
   }
   if (obj.skyTheme === "time" || obj.skyTheme === "plain") {
     out.skyTheme = obj.skyTheme;

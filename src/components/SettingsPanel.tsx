@@ -6,6 +6,8 @@ import { formatHour } from "@/lib/format";
 import {
   use24Hour,
   type Background,
+  type CardOpacity,
+  type GlassOpacity,
   type LightPalette,
   type LightSky,
   type Look,
@@ -152,6 +154,33 @@ export function SettingsPanel({ settings, shownTheme }: { settings: DashboardSet
             ]}
             onPick={(background) => update({ background })}
           />
+          {/* Glass keeps its own pick (it always has a backdrop to show); Solid only shows it over the
+              page scene, since Plain or Still leaves nothing to see through. */}
+          {settings.surface === "glass" ? (
+            <Segmented<GlassOpacity>
+              label="Card opacity"
+              value={settings.glassOpacity}
+              options={[
+                ["clear", "Clear"],
+                ["frosted", "Frosted"],
+                ["milky", "Milky"],
+                ["solid", "Solid"],
+              ]}
+              onPick={(glassOpacity) => update({ glassOpacity })}
+            />
+          ) : settings.background === "scene" && settings.motion === "on" ? (
+            <Segmented<CardOpacity>
+              label="Card opacity"
+              value={settings.cardOpacity}
+              options={[
+                ["solid", "Solid"],
+                ["subtle", "Subtle"],
+                ["sheer", "Sheer"],
+                ["frosted", "Frosted"],
+              ]}
+              onPick={(cardOpacity) => update({ cardOpacity })}
+            />
+          ) : null}
           <Segmented<SkyTheme>
             label="Sky"
             value={settings.skyTheme}

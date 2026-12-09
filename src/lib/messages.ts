@@ -31,6 +31,8 @@ export interface Message {
   sourceId: string;
   /** Email only: the Gmail conversation, so Archive clears all of it, as Gmail's own button does. */
   threadId?: string;
+  /** Slack only: the thread's root, when the message is a reply in one (from its permalink). */
+  threadTs?: string;
   from: string;
   /** Where it was said: an email subject, "DM", "@you in #design". */
   where: string;

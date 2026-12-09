@@ -71,6 +71,8 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           data-palette={settings.lightPalette}
           data-lightsky={settings.lightSky}
           data-logos={settings.sourceLogos}
+          data-cards={settings.cardOpacity}
+          data-glass={settings.glassOpacity}
         >
           {/* Everything above is unchanged. Experiment: below it, the day arc and
               the three columns (tasks / plan / replies) are replaced by a
@@ -174,7 +176,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
               arc={data.arc}
               today={data.today}
               settings={settings}
-              frozen={frozen}
+              frozen={frozen || data.today.preview === true}
               editable={data.sources.calendar === "live"}
               source={data.sources.calendar}
               reconnect={data.googleReconnect}

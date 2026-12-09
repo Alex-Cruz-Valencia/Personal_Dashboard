@@ -10,6 +10,13 @@ export const READ_TOOLS = [
   "GMAIL_FETCH_EMAILS",
   "GMAIL_GET_PROFILE",
   "GOOGLECALENDAR_EVENTS_LIST",
+  /** Reading one message, or its conversation, in full when a row is opened. */
+  "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
+  "GMAIL_FETCH_MESSAGE_BY_THREAD_ID",
+  /** A Slack message with what came just before it, its thread, and its people's names. */
+  "SLACK_FETCH_CONVERSATION_HISTORY",
+  "SLACK_FETCH_MESSAGE_THREAD_FROM_A_CONVERSATION",
+  "SLACK_RETRIEVE_DETAILED_USER_INFORMATION",
 ] as const;
 
 export const WRITE_TOOLS = [
@@ -47,7 +54,7 @@ export function assertAllowed(slug: string, args: Record<string, unknown>): asse
     }
   }
   // Gmail reads stay on the connected account; never another mailbox by address.
-  if ((slug === "GMAIL_FETCH_EMAILS" || slug === "GMAIL_GET_PROFILE" || slug === "GMAIL_ADD_LABEL_TO_EMAIL" || slug === "GMAIL_MODIFY_THREAD_LABELS") && args.user_id != null && args.user_id !== "me") {
+  if (slug.startsWith("GMAIL_") && args.user_id != null && args.user_id !== "me") {
     throw new ToolNotAllowedError("Gmail calls must use the connected account (user_id \"me\")");
   }
 }

@@ -9,19 +9,22 @@ const STARS: [number, number, number, number][] = [
 ];
 
 /**
- * The quiet end of the day, below the last hour: a sleepy little scene and a
- * way into tomorrow. Purely decorative apart from the button.
+ * The quiet end of the day: it fills the whole calendar card (never part of it) with a sleepy
+ * little scene, tomorrow at a glance and a way into tomorrow, plus a way back to today's hours.
  */
 export function EndOfDay({
   tomorrow,
   forecast,
   use24,
   onPlan,
+  onHours,
 }: {
   tomorrow: WeekDay | null;
   forecast?: Weather["tomorrow"];
   use24: boolean;
   onPlan: (button: HTMLElement) => void;
+  /** Bring today's hours back in place of the scene. */
+  onHours: () => void;
 }) {
   const glance = tomorrowGlance(tomorrow, forecast, use24);
   return (
@@ -87,6 +90,9 @@ export function EndOfDay({
           Plan tomorrow →
         </button>
       ) : null}
+      <button type="button" className="eod__hours" onClick={onHours}>
+        Today&rsquo;s hours
+      </button>
     </div>
   );
 }

@@ -18,6 +18,36 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-07 — A message row opens in place to the whole message, looking like Gmail or Slack
+
+**Problem.** A Messages row shows a line or two of preview. That's often not enough to decide whether to
+reply, archive or make a task, so every decision meant leaving for Gmail or Slack.
+
+**Decision.**
+- Clicking a row (or Enter/Space on it) opens a second level under it: the whole message, loaded once on
+  first open from `GET /api/messages/full` and kept for the page's life. Several rows can be open.
+- Email reads like Gmail: subject, sender and address, to/cc, time, the full body, attachments as chips,
+  earlier mail in the conversation folded to one line each (click to unfold), the sender's quoted
+  history behind a "···" toggle. Slack reads like Slack: name, time, text, files; the thread when the
+  message is in one, the last few messages before it in a DM; the row's own message softly highlighted.
+- The row's actions (Reply in Gmail/Slack, Make task, Archive / Mark read, Later) stay at the top and
+  repeat under the message, so a long email doesn't need scrolling back up.
+- Everything renders as text. HTML email is converted to text on the server; only http(s) addresses in
+  the text become links. No provider HTML ever reaches the page.
+- Work, school and Slack read through five new Composio read tools on the allowlist (fetch message or
+  thread, Slack history, thread replies, user names). Nothing that sends, posts, drafts or deletes.
+
+**Reasoning.** Reading in place keeps the decision where the buttons are. Plain text is the safe choice
+for third-party mail: sanitizing HTML well is a large, risky surface for little gain on a dashboard.
+
+**Alternatives considered.** A popover (cramped for long mail, and the row's actions would be detached);
+rendering sanitized HTML in a sandboxed iframe (closer to Gmail visually, but heavier and riskier);
+fetching full bodies on every page render (slow, and Composio's size limit would fail the whole list).
+
+**Tradeoffs / open questions.** Long conversations show the newest eight emails; a Composio thread too big
+to send falls back to the single message. Attachments are listed, not downloadable (open in Gmail).
+Images and rich formatting are lost. Slack names cost one lookup per unknown person (cached an hour).
+
 ## 2026-12-07 — Clarify fills in the whole task, event or wait
 
 **Problem / trigger** — A clarified task still had to be finished elsewhere: the section, how long
@@ -3841,3 +3871,100 @@ transition (still visibly wrong after a long sleep); listen for `visibilitychang
 a device waking with the tab still "visible").
 
 **Tradeoffs.** None worth noting; reduced-motion users already had no transition.
+
+## 2026-12-08 — "That's the day" is all or nothing
+
+**Problem.** The calendar's end-of-day scene appeared at nightfall or the wind-down hour,
+whichever came first, underneath whatever hours were still on the calendar. With an event still
+ahead it covered part of the card: half hours, half scene, with neither doing its job. It only
+took the whole card once nothing was left today.
+
+**Decision.** Two states only. Once it's evening (`eveningFrom`: nightfall or wind-down) *and*
+nothing timed on today's calendar is still ahead or under way, the scene fills the whole calendar
+card and the hours go. Otherwise the hours show with no scene at all. The rule is one pure
+function, `endOfDayShown()` in `lib/day-part.ts`. Any timed event counts, a "free" one too, since
+it's still drawn; day-long markers don't. An empty day shows the scene once it's evening. A quiet
+"Today's hours" link in the scene (or a firm pull up) brings the hours back, opening on the now
+line without the scene; "Now" returns to the scene. `?now=` previews now hold the calendar at that
+hour too, so each state can be checked.
+
+**Reasoning.** The scene answers "is there anything left?" — it shouldn't appear while the answer
+is yes. Half a scene just took space away from the hours that still mattered. Keeping the evening
+gate means finishing a 3pm meeting doesn't end the day.
+
+**Alternatives.** Show the scene as soon as the last event ends (too early on a light afternoon);
+keep the partial scene but shrink it (still neither state); drop the way back to the hours (makes
+it hard to add or check an evening event once the day is "done").
+
+**Tradeoffs.** An evening with one late event shows plain hours until it ends, then switches. A
+"free" placeholder late in the evening also holds the scene off.
+
+## 2026-12-08 — One opacity for every working card, with a setting
+
+**Problem.** The Todoist task card looked more see-through than the calendar. Both use the same
+card background, but it was 97% only while a sky theme had a time of day. At night (sky themes
+drop their palette) and with the Plain sky every card fell back to the original 60% + blur, and the
+night sky's bright corner sits top-right, right behind the mostly empty task card, while the
+calendar's grid, blocks and scene art cover most of its own area.
+
+**Decision.** ⚙ **Card opacity** (`settings.cardOpacity`, `?opacity=`, `data-cards` on
+`.morning`): four named steps, Solid (100%), Subtle (97%, default), Sheer (85%, blurred behind)
+and Frosted (60%, blurred: the old night look). One rule at the end of `globals.css` applies it to
+every working card over the page scene, day and night. The top card keeps its own see-through
+look, since it carries its own scene. Shown only with Solid surfaces, the Scene background and
+Motion on: Glass has its own surface tokens, and without the scene there's nothing to see through.
+`prefers-reduced-transparency` / `prefers-contrast: more` always get solid cards.
+
+**Reasoning.** Working cards are for reading; they should match each other at any hour. Named
+steps are easier to pick and compare than a slider, and each step was checked for readable text
+in light, clay and dark, clean and cards. Colors come from `--surface`, so the clay palette needs
+no separate value.
+
+**Alternatives.** A free slider (fiddly, and most values look the same); fixing only night
+(leaves no way back to the frosted look someone might like); applying it to Glass too (Glass's
+blur and tint tokens are a separate design).
+
+**Tradeoffs.** Night now defaults to 97% instead of 60%, so stars and meteors no longer show
+through the cards unless Frosted or Sheer is picked.
+
+## 2026-12-09 — Glass gets its own opacity; Solid means every card is solid
+
+**Problem.** ⚙ Card opacity only appeared with Solid surfaces, so on Glass there was no way to
+change how see-through the cards were. And on Solid the top card stayed see-through (62% + blur
+over the sky), so a page set to "Solid" still had a glassy header.
+
+**Decision.** One ⚙ Card opacity control, shown for both surfaces, with a separate value and
+default for each. Glass offers Clear · Frosted (default, Glass as designed) · Milky · Solid; Solid
+keeps Solid · Subtle (default, 97%) · Sheer · Frosted. On both, every card follows it, the top card
+too. The top card still draws its own sun, clouds and stars; only the page behind stops showing
+through. Glass works by overriding `--glass-fill` on `.morning`, so the blur, edges and the
+popovers' stronger fill are untouched. Glass's own steps show whatever the Background setting is,
+since Glass always has a backdrop to see.
+
+**Reasoning.** "Solid" should mean solid; a glassy header broke that promise. Glass needs a
+different scale (its fills are gradients and its default is far lighter than Solid's), and keeping
+the two values apart means switching surfaces doesn't carry one surface's pick into the other.
+
+**Alternatives.** One shared value for both surfaces (a Solid 97% would make Glass nearly opaque
+on switching, or a Glass default would make Solid see-through); a slider (fiddly, and the glass
+gradient doesn't map to a single percentage); leaving the top card as its own exception.
+
+**Tradeoffs.** The top card on Solid loses the sky showing through behind it; its built-in scene
+keeps it scenic. Two stored values for one control is a little more state to explain.
+
+## 2026-12-09 — The date shows once, in the top card
+
+**Problem.** The calendar's heading read "Today · Wednesday, December 9" right under the top card,
+which already opens with the same date. Two dates a few lines apart is noise, and the calendar's copy
+took room from the Now/Next readout beside it.
+
+**Decision.** The calendar heading is just "Today"; the date lives only in the top card (One card,
+Simple, Brief and Classic all show it). The Google look already hid the calendar's copy.
+
+**Reasoning.** The top card is the page's header and is always shown; "Today" already says which
+day the calendar is. The freed space goes to the next event's name.
+
+**Alternatives.** Drop the date from the top card instead (it anchors the greeting, and Ambient
+reuses that line); keep both (redundant).
+
+**Tradeoffs.** Scrolled past the top card, the calendar no longer names the date, only "Today".

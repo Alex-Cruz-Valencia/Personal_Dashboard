@@ -13,6 +13,7 @@
 
 import "server-only";
 import { config } from "@/lib/config";
+import { gmailConversation, type FullMessage, type GmailApiMessage } from "@/lib/full-message";
 import { relativeAge } from "@/lib/time";
 import type { ClarifyItem, Reply, Urgency, Waiting } from "@/lib/types";
 import { pickWaiting, WAIT_MAX_DAYS, WAIT_MIN_DAYS, type ThreadLite } from "@/lib/waiting";
@@ -365,6 +366,18 @@ export async function getAccountEmail(): Promise<string> {
   const res = await googleFetch(`${BASE}/profile`, { next: { revalidate: 3600 } });
   if (!res.ok) throw new Error(`Gmail profile responded ${res.status}`);
   return ((await res.json()) as { emailAddress?: string }).emailAddress ?? "";
+}
+
+/**
+ * The whole conversation behind a Messages row, for reading in place (`/api/messages/full`).
+ * GETs only: the thread when the row knows it, else the one message.
+ */
+export async function getMailConversation(messageId: string, threadId?: string): Promise<FullMessage> {
+  const url = threadId ? `${BASE}/threads/${threadId}?format=full` : `${BASE}/messages/${messageId}?format=full`;
+  const [res, me] = await Promise.all([googleFetch(url, { cache: "no-store" }), getAccountEmail().catch(() => "")]);
+  if (!res.ok) throw new Error(`Gmail ${threadId ? "thread" : "message"} responded ${res.status}`);
+  const data = (await res.json()) as GmailApiMessage & { messages?: GmailApiMessage[] };
+  return gmailConversation(threadId ? (data.messages ?? []) : [data], messageId, me);
 }
 
 /** A Gmail address in this account, not whichever account is signed in first in the browser. */

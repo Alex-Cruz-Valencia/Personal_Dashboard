@@ -156,7 +156,13 @@
     thread via `GMAIL_MODIFY_THREAD_LABELS`) — never add a send/post/draft/delete tool. Archive takes the
     whole conversation (`Message.threadId`; `archiveThread` for personal), like Gmail's button. Writes: `POST /api/messages/action` (`parseAction`). Later/Mark read/Make task hide
     rows via `reply-state` (personal by message id, others by `Message.key`). `?comms=preview` = sample rows.
-    Row text is the message's own preview (`Reply.snippet` for personal). Background triage covers Composio
+    Row text is the message's own preview (`Reply.snippet` for personal). Clicking a row opens the whole message
+    in place (`MessageFull.tsx`, 2026-12-07): `GET /api/messages/full` (`parseFullRequest`, `rejectCrossSite`) loads
+    personal mail via `getMailConversation` (`googleFetch`, thread or message) and work/school/Slack via
+    `composio/full.ts` (read tools only; a too-large thread falls back to the one message, read as metadata
+    headers then a `rfc822msgid:` `GMAIL_FETCH_EMAILS` search without payload, since a full MIME fetch is too big; Slack thread from
+    `Message.threadTs`, parsed from the permalink). Pure shaping in `lib/full-message.ts`; rendered as text only
+    (`linkify`), never provider HTML. Background triage covers Composio
     rows too (`messageTriageInputs`: preview text only, keyed by `Message.key`) and returns a `summary`;
     `attachTriage` puts it on rows as the "AI" line. `llm/client.ts` reports redirects/HTML as unavailable.
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
@@ -290,10 +296,17 @@
   `?skyweather=`) hold the sky at a pick (Night means the original sky and always shows the page dark; under Daylight the page follows the picked hour), "auto" by default; they change the sky only, never the clock, greeting or forecast
   text, so scenes get `isDay` and `time` from `sceneSky()`. `Ambient` wears the same skies and follows the page's theme
   and palette (`.ambient--sky`); its old sun-driven look remains under Plain. Glass's `SkyTint` is still separate.
-  **Night has no theme:** `sceneSky()` drops `time` then, so the original night sky, cards and Ambient stay untouched; don't add
+  **Night has no theme:** `sceneSky()` drops `time` then, so the original night sky and Ambient stay untouched; don't add
   a night palette. Partly cloudy, overcast and fog draw as clear under sky themes (no cloud cover or mist over the sky, and not offered in ⚙ Sky weather; Plain keeps them). Clear mornings, noons and afternoons get `Puff` clouds, and birds; noon and afternoon only get dark's blue and light's pale blue
   (default; ⚙ **Light sky** `settings.lightSky`, `?lightsky=cream`, the one exception to no blue in light, with a clay counterpart).
-  Art stays in the background: working cards are 97% opaque under sky themes, the top card is see-through with its sky at 45%.
+  Art stays in the background: the top card draws its own sky at 45%; how much page sky shows through cards is ⚙ Card opacity.
+- **Card opacity** (⚙ Card opacity; one control, a separate value per surface, both in the last block of `globals.css`).
+  Every card follows it, the top card too (2026-12-09: on Solid nothing is glassy). Solid surfaces: `settings.cardOpacity`,
+  `?opacity=solid|subtle|sheer|frosted`, `data-cards` (100%, 97% default, 85% + blur, 60% + blur), over the page scene day and
+  night, shown only with the Scene background and Motion on; it replaced the older 60%/93%/62% scene rules. Glass:
+  `settings.glassOpacity`, `?glass=clear|frosted|milky|solid`, `data-glass`, overriding `--glass-fill` on `.morning` (frosted =
+  Glass as designed, the default; solid = `--surface`); popovers keep `--glass-fill-strong`. Both go solid under
+  `prefers-reduced-transparency` / `prefers-contrast: more`. Colors come from `--surface` / the glass tokens, so palettes need nothing extra.
 - **Ambient** (`Ambient.tsx`): a full-screen clock over the sky (`WeatherScene` page variant with
   `fenced={false}` so meteors aren't cut out), opened by clicking the clock (`AmbientClock`, Enter/Space
   too; no button on the page); any key/click exits.
@@ -323,9 +336,12 @@
   marker); no quotes around names. From `settings.windDown` (default 21,
   ⚙ "Wind down at") the note is a fixed wind-down line (no AI call) and
   `PlanCard` hides suggestions; before it, free time is capped at wind-down.
-  The calendar's "That's the day" scene (`EndOfDay`) starts at this hour or at
-  nightfall (`eveningFrom()` in `day-part.ts`: sunset + dusk), whichever is first;
-  with nothing left today it then replaces the hours entirely. It shows **Tomorrow at a glance**
+  The calendar's "That's the day" scene (`EndOfDay`) is all or nothing (2026-12-08): `endOfDayShown()` in
+  `day-part.ts` shows it once it's evening (`eveningFrom()`: wind-down or nightfall, sunset + dusk, whichever is
+  first) and no timed event (free ones too) is still ahead or under way; then it fills the whole calendar card
+  (`.vcal--done`) and the hours go. Otherwise no scene at all, never part of the card. "Today's hours" (or a firm
+  pull up) brings the hours back, opening on now; "Now" returns to the scene. `?now=` holds the calendar at that
+  hour (`TodayInfo.preview`), so each state can be previewed. It shows **Tomorrow at a glance**
   (`tomorrowGlance()` in `lib/tomorrow-glance.ts`: first timed event, `weather.tomorrow`, top task),
   from the week strip's tomorrow and the 2-day forecast; no extra fetch. The page-wide
   `WeatherScene` (variant "page") adds meteors on clear nights and drifting

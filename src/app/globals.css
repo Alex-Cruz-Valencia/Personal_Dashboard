@@ -1533,7 +1533,6 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .twocol > .column--tasks .card__body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
 
 .vcal__head { display: flex; align-items: center; gap: 12px; padding: 18px 22px 12px; flex-wrap: wrap; }
-.vcal__date { margin-left: 10px; font-family: var(--font-body); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-soft); }
 .vcal__status { display: flex; align-items: baseline; gap: 8px; flex: 1 1 0; min-width: 0; font-size: 14px; }
 .vcal__head:has(.stale-tag) .vcal__status { order: 3; flex-basis: 100%; }
 .vcal__tag { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); flex: 0 0 auto; }
@@ -1891,6 +1890,12 @@ a:hover { color: var(--ink); text-decoration: underline; }
 }
 .vcal__eod-spacer { flex: 0 0 auto; height: 0; }
 .vcal--full .vcal__eod-spacer { height: var(--eod-h); }
+/* "That's the day" is all or nothing (endOfDayShown): when it shows, it is the whole calendar,
+   exactly the scroller's height, so there's nothing to scroll and no hours peeking above it. */
+.vcal--done .vcal__eod { flex: 1 0 auto; min-height: max(220px, var(--view-h, 240px)); }
+.vcal--done .vcal__eod .eod__title { margin-top: clamp(12px, 14cqh, 72px); }
+.eod__hours { margin: 6px 0 0; padding: 4px 8px; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-faint); cursor: pointer; border-radius: 6px; }
+.eod__hours:hover { color: var(--ink-soft); background: var(--row-hover, transparent); }
 
 /* the greeting card has its own scene too (stars, clouds, rain; no sun or moon) */
 .hello { position: relative; overflow: hidden; }
@@ -2568,7 +2573,6 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .morning--gcal { --gcal-red: #D93025; --gcal-text: #1F1F1F; --gcal-mix: 74%; }
 .morning--gcal[data-theme="dark"] { --gcal-red: #F28B82; --gcal-mix: 100%; }
 @media (prefers-color-scheme: dark) { .morning--gcal:not([data-theme]) { --gcal-red: #F28B82; --gcal-mix: 100%; } }
-.morning--gcal .vcal__date { display: none; }
 .morning--gcal .vcal__scroller { border-top: 0; }
 .gcal__dayhead { display: grid; justify-items: center; width: 44px; gap: 2px; margin: 0 0 6px 62px; }
 .gcal__dow { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--gcal-red); }
@@ -2797,12 +2801,9 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .scene[data-part] .scene__sun { top: calc(var(--sun-y) - 170px); left: calc(var(--sun-x) - 170px); right: auto; }
 .scene[data-part] .scene__wash { display: none; }
 .scene[data-part] .scene__moon { box-shadow: inset -7px -3px 0 0 var(--sky-moon); }
-/* The art belongs to the background. Working cards all but close over it; the top card lets it through,
-   with its own sky at half strength so the two soften each other. Night has no data-part, so it keeps
-   the original see-through cards. */
+/* The art belongs to the background. How much of it shows through the cards (the top card too) is
+   ⚙ Card opacity, in its block at the end of this file; the top card's own sky is at half strength. */
 .scene--page[data-part]::before { opacity: 0.7; }
-.morning--scene:not(.morning--glass):has(.scene--page[data-part]) :is(.card, .attn):not(.card--scene) { background: color-mix(in srgb, var(--surface) 97%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.morning--scene:not(.morning--glass):has(.scene--page[data-part]) .card.card--scene { background: color-mix(in srgb, var(--surface) 62%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .card--scene > .scene[data-part]::before { opacity: 0.45; }
 /* Secondary text in the top card sits on a colored sky, so it leans on the ink, in every palette. */
 .card--scene:has(> .scene[data-part]) { --ink-soft: color-mix(in srgb, var(--ink) 86%, transparent); --ink-faint: color-mix(in srgb, var(--ink) 84%, transparent); }
@@ -3016,3 +3017,99 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .oauth__actions button { min-height: 44px; padding: 0 22px; border-radius: var(--radius-sm); font: inherit; font-weight: 600; cursor: pointer; }
 .oauth__allow { background: var(--accent); color: var(--canvas); border: 1px solid var(--accent); }
 .oauth__deny { background: transparent; color: var(--ink); border: 1px solid var(--line, currentColor); }
+
+/* ===== MESSAGES: THE WHOLE MESSAGE (second level, MessageFull.tsx) =====
+   A row opens in place to its whole message: Gmail-like for mail, Slack-like for Slack.
+   Tokens only, so light, clay and dark all follow. */
+.msgs__main--toggle { cursor: pointer; border-radius: var(--radius-sm); margin: -4px -6px; padding: 4px 6px; }
+.msgs__main--toggle:hover { background: var(--row-hover, var(--surface-2)); }
+.msgs__main--toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.msgs__row--read .msgs__main--toggle { background: none; }
+.msgs__full { grid-column: 1 / -1; min-width: 0; }
+.mfull { max-width: 760px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 14px 16px 12px; }
+.mfull__loading, .mfull__more { margin: 0 0 8px; font-size: 13px; color: var(--ink-soft); }
+.mfull__more a, .mfull__body a { color: var(--accent); overflow-wrap: anywhere; }
+.mfull__subject { margin: 0 0 10px; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.mfull__list { list-style: none; margin: 0; padding: 0; }
+.mfull__msg { padding: 10px 0; border-top: 1px solid var(--line); }
+.mfull__msg:first-child { border-top: 0; padding-top: 0; }
+.mfull__head { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.mfull__head--btn { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; cursor: pointer; border-radius: var(--radius-sm); padding: 2px 0; }
+.mfull__head--btn:hover { background: var(--row-hover, var(--surface-2)); }
+.mfull__head--btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mfull__avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 14px; font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--bar) 30%, var(--surface)); flex: none; }
+.mfull__avatar--square { border-radius: 6px; width: 34px; height: 34px; }
+.mfull__who { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 14px; }
+.mfull__name { font-weight: 700; color: var(--ink); }
+.mfull__addr { font-size: 12.5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.mfull__snip { flex: 1 1 100%; min-width: 0; font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfull__time { font-size: 12.5px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mfull__to { margin: 2px 0 0 42px; font-size: 12.5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.mfull__body { margin: 10px 0 0 42px; font-size: 14px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mfull__empty { color: var(--ink-soft); font-style: italic; }
+.mfull__quoted { margin: 6px 0 0 42px; }
+.mfull__quoted > summary { list-style: none; display: inline-block; cursor: pointer; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; line-height: 14px; color: var(--ink-soft); background: var(--surface-2); border: 1px solid var(--line); }
+.mfull__quoted > summary::-webkit-details-marker { display: none; }
+.mfull__quoted > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mfull__body--quoted { margin-left: 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--ink-soft); }
+.mfull__files { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 42px; padding: 0; }
+.mfull__file, .mfull__file > a { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; font-size: 13px; color: var(--ink); text-decoration: none; }
+.mfull__file { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px 6px 6px; background: var(--surface-2); }
+.mfull__file > a:hover .mfull__file-name { text-decoration: underline; }
+.mfull__file-ext { display: inline-grid; place-items: center; min-width: 34px; height: 22px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--surface); background: var(--ink-soft); }
+.mfull__file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mfull__file-size { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.mfull__acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mfull__acts .rq__btn { padding: 5px 10px; }
+/* Slack: avatar beside name and time, text under; the row's own message softly marked. */
+.mfull--slack .mfull__list { display: grid; gap: 2px; }
+.mfull__smsg { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: var(--radius-sm); }
+.mfull__smsg--focus { background: color-mix(in srgb, var(--mark-warning) 14%, var(--surface)); box-shadow: inset 3px 0 0 var(--mark-warning); }
+.mfull__shead { display: flex; align-items: baseline; gap: 8px; font-size: 14.5px; }
+.mfull--slack .mfull__body, .mfull--slack .mfull__files { margin-left: 0; margin-top: 2px; }
+.mfull--slack .mfull__files { margin-top: 6px; }
+@media (max-width: 600px) {
+  .mfull { padding: 12px; }
+  .mfull__to, .mfull__body, .mfull__quoted, .mfull__files { margin-left: 0; }
+}
+
+/* ---- ⚙ Card opacity: one opacity for every card, the top card too ----
+   Solid surfaces (settings.cardOpacity, ?opacity=, data-cards on .morning): over the page scene,
+   day and night, every card shares one opacity, so the calendar and the task card always match
+   (night and the Plain sky used to leave them at 60% + blur) and the top card is no longer glassy
+   on Solid. Its own scene (sun, clouds, stars) still draws inside it. Colors come from --surface,
+   so light, clay and dark all follow. This replaces the older 60%/93%/62% scene rules, which it
+   outranks. */
+.morning--scene:not(.morning--glass) { --card-alpha: 97%; --card-blur: none; }
+.morning--scene:not(.morning--glass)[data-cards="solid"] { --card-alpha: 100%; }
+.morning--scene:not(.morning--glass)[data-cards="sheer"] { --card-alpha: 85%; --card-blur: blur(8px); }
+.morning--scene:not(.morning--glass)[data-cards="frosted"] { --card-alpha: 60%; --card-blur: blur(3px); }
+.morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn) {
+  background: color-mix(in srgb, var(--surface) var(--card-alpha), transparent);
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
+}
+/* Glass surfaces (settings.glassOpacity, ?glass=, data-glass on .morning): the same knob, with
+   Glass's own default ("frosted" = the --glass-fill it was designed with). Set on .morning, so the
+   cards inherit it and the portalled popovers keep their stronger fill. */
+.morning--glass[data-glass="clear"] { --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.34)); }
+.morning--glass[data-glass="milky"] { --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.86)); }
+.morning--glass[data-theme="dark"][data-glass="clear"] { --glass-fill: linear-gradient(145deg, rgba(40, 46, 44, 0.42), rgba(22, 26, 25, 0.3)); }
+.morning--glass[data-theme="dark"][data-glass="milky"] { --glass-fill: linear-gradient(145deg, rgba(40, 46, 44, 0.9), rgba(24, 28, 27, 0.84)); }
+@media (prefers-color-scheme: dark) {
+  .morning--glass:not([data-theme])[data-glass="clear"] { --glass-fill: linear-gradient(145deg, rgba(40, 46, 44, 0.42), rgba(22, 26, 25, 0.3)); }
+  .morning--glass:not([data-theme])[data-glass="milky"] { --glass-fill: linear-gradient(145deg, rgba(40, 46, 44, 0.9), rgba(24, 28, 27, 0.84)); }
+}
+.morning.morning--glass[data-glass="solid"] :is(.card, .attn) {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Asked for less transparency or more contrast: always solid (Glass has its own fallback above). */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn) {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
