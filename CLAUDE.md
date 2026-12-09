@@ -218,7 +218,8 @@
   JSON answers, no SSE or sessions; no SDK dependency). `lib/mcp/access.ts` fails closed: no
   `DASHBOARD_MCP_TOKEN` → 404; on Vercel also needs `DASHBOARD_MCP_REMOTE=true`; a foreign `Origin` → 403;
   `Authorization: Bearer` compared in equal time → 401. Tools in `lib/mcp/tools.ts` (`get_today`,
-  `get_messages`, `get_week`, `get_tomorrow`, `get_health`) call the page's own loaders; shapes are pure in
+  `get_messages`, `get_week`, `get_tomorrow`, `get_health`, `get_clarify_queue` — the Saturday batch:
+  `loadClarifyQueue` in `lib/clarify-queue.ts`, shared with `/api/clarify`, shaped by `clarifyQueueView` with a `how` note) call the page's own loaders; shapes are pure in
   `lib/mcp/views.ts`. Rules: a slice that isn't `live` returns nothing plus a note (never sample rows);
   third-party text carries `THIRD_PARTY_NOTE`; unexpected errors stay generic. Browser-only health
   check-ins aren't reachable. `get_focus` (`lib/mcp/focus.ts`, pure `rankTasks`/`fitInto`) ranks tasks

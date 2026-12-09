@@ -18,6 +18,35 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-07 — The Saturday batch starts as a read-only MCP tool
+
+**Problem / trigger** — The weekly review is easier as one conversation: "here's everything in my
+inboxes, what is each thing?" Clarify proposes in small batches inside the page, but there was no
+way to hand Claude the whole queue at once.
+
+**Decision**
+- Add `get_clarify_queue` to the dashboard's MCP server. It returns every Inbox task and every
+  to-do-labeled email (personal, work and school), oldest and most pressing first, each with up to
+  400 characters of text.
+- The answer also carries the project names and a `how` note. The note asks for proposals in
+  Clarify's own outcomes, so they can be applied there.
+- The tool is read-only and offered to Claude chat too. Applying still happens in the dashboard's
+  Clarify, where every field is validated, or through the existing Todoist write tools where those
+  are on.
+- Clarify's list route and the tool share one loader (`lib/clarify-queue.ts`), so both see the same
+  queue and the same failures.
+
+**Reasoning** — Claude chat already reasons over the whole batch well, so this needs no server-side
+model call, no cron, and no new place where writes happen. A scheduled job can come later if the
+manual Saturday chat proves too much.
+
+**Alternatives considered** — A cron that pre-computes proposals into Redis (more moving parts,
+stores model output about mail, and nobody reads it until Saturday anyway). A write tool that
+applies proposals (applying belongs where the person sees each one).
+
+**Tradeoffs / open questions** — Claude's proposals in chat aren't carried into the page; Alex
+re-applies them in Clarify, which proposes the same things in its own batches.
+
 ## 2026-12-07 — Clarify covers work and school to-do mail, read-mostly
 
 **Problem / trigger** — The weekly session left out two inboxes. Mail marked to-do in the work
