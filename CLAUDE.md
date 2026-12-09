@@ -275,6 +275,9 @@
   (`accountTodoItems`, preview text only). `outcomesFor` limits them to task/event/done. The thread route takes
   `account` and only `clear`/`archive`/`restore` (`setAccountTodo`); `assertAllowed`'s `todoLabel` lets that one
   `Label_N` change on `GMAIL_MODIFY_THREAD_LABELS`. No drafts, filing or trash in those inboxes.
+- **Clarify session** (phase 7, `lib/clarify-session.ts`): Later / L hides an item until tomorrow in localStorage
+  `dashboard_clarify_later` (`readLater`/`addLater`, 200 max, undo); never writes to Todoist or Gmail. The end screen
+  groups the session's results with `sessionSummary` (toast texts; `BATCH_RESULT` names bulk-applied outcomes).
 - **Day review** (`DayReview.tsx`, `ReviewPrompt.tsx`, `lib/day-review.ts`, open state in `lib/review-state.ts`):
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
