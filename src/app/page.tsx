@@ -47,10 +47,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   }
   const sky = parseSkyPreview(sp) ?? (settings.skyWeather === "auto" ? null : { ...data.weather.sky, kind: settings.skyWeather });
   // Preview only: ?now=14.5 shows the page as if it were 2:30pm (greeting, scenes, curve), and ?part=golden
-  // jumps to that part of today's real sun. The live clock still runs.
+  // jumps to that part of today's real sun. The live clock still runs; the calendar holds at the preview hour.
   const part = DAY_PARTS.find((p) => p === sp.part);
   const previewNow = part ? partHour(part, data.weather) : Number(typeof sp.now === "string" ? sp.now : NaN);
-  const shown = Number.isFinite(previewNow) && previewNow >= 0 && previewNow < 24 ? { ...data, today: { ...data.today, nowHour: previewNow } } : data;
+  const shown = Number.isFinite(previewNow) && previewNow >= 0 && previewNow < 24 ? { ...data, today: { ...data.today, nowHour: previewNow, preview: true } } : data;
   return (
     <>
       <Dashboard

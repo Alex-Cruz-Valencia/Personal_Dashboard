@@ -3837,3 +3837,58 @@ transition (still visibly wrong after a long sleep); listen for `visibilitychang
 a device waking with the tab still "visible").
 
 **Tradeoffs.** None worth noting; reduced-motion users already had no transition.
+
+## 2026-12-08 — "That's the day" is all or nothing
+
+**Problem.** The calendar's end-of-day scene appeared at nightfall or the wind-down hour,
+whichever came first, underneath whatever hours were still on the calendar. With an event still
+ahead it covered part of the card: half hours, half scene, with neither doing its job. It only
+took the whole card once nothing was left today.
+
+**Decision.** Two states only. Once it's evening (`eveningFrom`: nightfall or wind-down) *and*
+nothing timed on today's calendar is still ahead or under way, the scene fills the whole calendar
+card and the hours go. Otherwise the hours show with no scene at all. The rule is one pure
+function, `endOfDayShown()` in `lib/day-part.ts`. Any timed event counts, a "free" one too, since
+it's still drawn; day-long markers don't. An empty day shows the scene once it's evening. A quiet
+"Today's hours" link in the scene (or a firm pull up) brings the hours back, opening on the now
+line without the scene; "Now" returns to the scene. `?now=` previews now hold the calendar at that
+hour too, so each state can be checked.
+
+**Reasoning.** The scene answers "is there anything left?" — it shouldn't appear while the answer
+is yes. Half a scene just took space away from the hours that still mattered. Keeping the evening
+gate means finishing a 3pm meeting doesn't end the day.
+
+**Alternatives.** Show the scene as soon as the last event ends (too early on a light afternoon);
+keep the partial scene but shrink it (still neither state); drop the way back to the hours (makes
+it hard to add or check an evening event once the day is "done").
+
+**Tradeoffs.** An evening with one late event shows plain hours until it ends, then switches. A
+"free" placeholder late in the evening also holds the scene off.
+
+## 2026-12-08 — One opacity for every working card, with a setting
+
+**Problem.** The Todoist task card looked more see-through than the calendar. Both use the same
+card background, but it was 97% only while a sky theme had a time of day. At night (sky themes
+drop their palette) and with the Plain sky every card fell back to the original 60% + blur, and the
+night sky's bright corner sits top-right, right behind the mostly empty task card, while the
+calendar's grid, blocks and scene art cover most of its own area.
+
+**Decision.** ⚙ **Card opacity** (`settings.cardOpacity`, `?opacity=`, `data-cards` on
+`.morning`): four named steps, Solid (100%), Subtle (97%, default), Sheer (85%, blurred behind)
+and Frosted (60%, blurred: the old night look). One rule at the end of `globals.css` applies it to
+every working card over the page scene, day and night. The top card keeps its own see-through
+look, since it carries its own scene. Shown only with Solid surfaces, the Scene background and
+Motion on: Glass has its own surface tokens, and without the scene there's nothing to see through.
+`prefers-reduced-transparency` / `prefers-contrast: more` always get solid cards.
+
+**Reasoning.** Working cards are for reading; they should match each other at any hour. Named
+steps are easier to pick and compare than a slider, and each step was checked for readable text
+in light, clay and dark, clean and cards. Colors come from `--surface`, so the clay palette needs
+no separate value.
+
+**Alternatives.** A free slider (fiddly, and most values look the same); fixing only night
+(leaves no way back to the frosted look someone might like); applying it to Glass too (Glass's
+blur and tint tokens are a separate design).
+
+**Tradeoffs.** Night now defaults to 97% instead of 60%, so stars and meteors no longer show
+through the cards unless Frosted or Sheer is picked.

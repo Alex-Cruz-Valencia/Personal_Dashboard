@@ -30,6 +30,13 @@ export type Surface = "glass" | "solid";
 export type Motion = "on" | "off";
 /** The weather scene (stars, sun, rain, clouds) across the whole page behind frosted cards, or none. Needs Motion on. */
 export type Background = "scene" | "plain";
+/**
+ * How opaque the working cards (calendar, tasks, week, attention…) are over the page scene, day
+ * and night: "solid" 100%, "subtle" 97% (default: a hint of sky), "sheer" 85% and "frosted" 60%,
+ * both blurred behind. Only with solid surfaces and the Scene background; the top card keeps its own.
+ */
+export type CardOpacity = "solid" | "subtle" | "sheer" | "frosted";
+export const CARD_OPACITIES: readonly CardOpacity[] = ["solid", "subtle", "sheer", "frosted"];
 /** "hide": the calendar tucks away anything more than about an hour past (scroll up or tap to see it); "show": the whole day stays. */
 export type PastEvents = "hide" | "show";
 /**
@@ -68,6 +75,7 @@ export interface DashboardSettings {
   surface: Surface;
   motion: Motion;
   background: Background;
+  cardOpacity: CardOpacity;
   skyTheme: SkyTheme;
   lightSky: LightSky;
   sourceLogos: SourceLogos;
@@ -109,6 +117,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   surface: "solid",
   motion: "on",
   background: "scene",
+  cardOpacity: "subtle",
   skyTheme: "time",
   lightSky: "blue",
   sourceLogos: "color",
@@ -189,6 +198,7 @@ export function parseSettings(
     surface: pick(searchParams.surface, ["glass", "solid"], base.surface),
     motion: pick(searchParams.motion, ["on", "off"], base.motion),
     background: pick(searchParams.background, ["scene", "plain"], base.background),
+    cardOpacity: pick(searchParams.opacity, CARD_OPACITIES, base.cardOpacity),
     skyTheme: pick(searchParams.skytheme, ["time", "plain"], base.skyTheme),
     lightSky: pick(searchParams.lightsky, ["cream", "blue"], base.lightSky),
     sourceLogos: pick(searchParams.logos, SOURCE_LOGOS, base.sourceLogos),
@@ -245,6 +255,9 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   }
   if (obj.background === "scene" || obj.background === "plain") {
     out.background = obj.background;
+  }
+  if (CARD_OPACITIES.includes(obj.cardOpacity as CardOpacity)) {
+    out.cardOpacity = obj.cardOpacity as CardOpacity;
   }
   if (obj.skyTheme === "time" || obj.skyTheme === "plain") {
     out.skyTheme = obj.skyTheme;

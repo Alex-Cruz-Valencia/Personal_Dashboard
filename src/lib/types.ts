@@ -35,6 +35,8 @@ export interface TodayInfo {
   nowHour: number;
   /** IANA zone the dashboard is showing, so the live clock matches the server's day. */
   timezone: string;
+  /** Set by a `?now=` / `?part=` preview: the calendar holds at `nowHour` instead of following the clock. */
+  preview?: boolean;
 }
 
 /** What the sky is doing right now; drives the weather card's ambient scene. */

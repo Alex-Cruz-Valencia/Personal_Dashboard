@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { upNext } from "@/lib/attention";
-import { eveningFrom } from "@/lib/day-part";
+import { endOfDayShown } from "@/lib/day-part";
 import { hideBanner, showBanner, useHiddenBanners } from "@/lib/banner-state";
 import { dateLineFor, decimalHourToTimeInput, formatHour, layoutOverlaps } from "@/lib/format";
 import { cascade, hourLabel, shortSpan, shortTime } from "@/lib/gcal-look";
@@ -146,13 +146,14 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   const collapsed = settings.pastEvents === "hide" && !showPast;
   const gcal = settings.calLook === "google";
   const [showAllDay, setShowAllDay] = useState(false);
-  // Nothing left today (events all over, or an empty day that has run out): the hours slide
-  // away and "That's the day" takes the whole calendar. A firm pull up brings them back.
-  // "That's the day" belongs to the evening: it appears once it's dark out (the end of dusk) or
-  // at the wind-down hour (⚙ Wind down at, 9pm by default), whichever is first, never as soon as
-  // the last meeting ends.
-  const sceneOn = nowHour >= eveningFrom(settings.windDown, sunset ?? 24);
-  const dayDone = sceneOn && next === null && (agenda.length > 0 || nowHour >= arc.to);
+  // "That's the day" is all or nothing (endOfDayShown): once it's evening (dark out, or the
+  // wind-down hour, whichever is first) and nothing today is still ahead, it takes the whole
+  // calendar and the hours go. Until then it isn't drawn at all. A firm pull up, or "Today's
+  // hours" in the scene, brings the hours back (without the scene); "Now" returns to it.
+  const dayDone = endOfDayShown(agenda, nowHour, settings.windDown, sunset);
+  const sceneFull = dayDone && !showPast;
+  /** Pulling up past the top reveals something: tucked-away morning hours, or the whole day. */
+  const pullable = collapsed || sceneFull;
   /** Where the calendar starts while the past is tucked away. */
   const tuckFrom = dayDone ? arc.to : Math.min(Math.max(Math.floor(nowHour - PAST_KEEP_H), arc.from), arc.to);
   const viewFrom = collapsed ? tuckFrom : arc.from;
@@ -166,7 +167,8 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     setTimeout(() => setSnap(false), 80);
   };
   const reveal = () => {
-    shift.current = hiddenPx;
+    // Leaving the scene lands on the now line; otherwise what was on screen stays put.
+    shift.current = sceneFull ? 0 : hiddenPx;
     setLockH(cardRef.current?.offsetHeight ?? null);
     instant(() => setShowPast(true));
   };
@@ -185,7 +187,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     const now = Date.now();
     const gap = now - p.last;
     p.last = now;
-    if (!collapsed || ev.currentTarget.scrollTop > 0 || ev.deltaY >= 0) {
+    if (!pullable || ev.currentTarget.scrollTop > 0 || ev.deltaY >= 0) {
       if (p.acc) endPull();
       return;
     }
@@ -207,7 +209,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     pullTimer.current = setTimeout(endPull, PULL_GAP_MS);
   };
   const onPullTouchStart = (ev: TouchEvent<HTMLDivElement>) => {
-    pullRef.current.touchY = collapsed && ev.currentTarget.scrollTop <= 0 ? ev.touches[0].clientY : null;
+    pullRef.current.touchY = pullable && ev.currentTarget.scrollTop <= 0 ? ev.touches[0].clientY : null;
   };
   const onPullTouchMove = (ev: TouchEvent<HTMLDivElement>) => {
     const y0 = pullRef.current.touchY;
@@ -228,7 +230,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     const top = el.scrollTop;
     const was = lastTop.current;
     lastTop.current = top;
-    if (!showPast || settings.pastEvents !== "hide" || top <= was) return;
+    if (!showPast || (settings.pastEvents !== "hide" && !dayDone) || top <= was) return;
     const tuckPx = (tuckFrom - arc.from) * HOUR_PX;
     const line = Math.min(tuckPx, el.scrollHeight - el.clientHeight - 2);
     if (line <= 0 || was >= line || top < line) return;
@@ -242,14 +244,19 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   useLayoutEffect(() => {
     const el = scrollerRef.current;
     if (el && shift.current) el.scrollTop = Math.max(0, el.scrollTop + shift.current);
+    // Hours brought back over "That's the day" (the only way in once the day is done) open on now.
+    if (el && showPast && dayDone) el.scrollTop = Math.max(0, nowY - el.clientHeight * NOW_AT);
     shift.current = 0;
     if (el) lastTop.current = el.scrollTop;
+    // Only when the hours come or go: following nowY would pull the view back every tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showPast]);
 
   /** Is the now line off screen (and which way), or well outside the comfortable middle? */
   const measure = useCallback(() => {
     const el = scrollerRef.current;
-    if (!el || !nowVisible) return { dir: null as "up" | "down" | null, off: false };
+    // With "That's the day" up there are no hours on screen to be away from.
+    if (!el || !nowVisible || el.querySelector(".vcal__eod")) return { dir: null as "up" | "down" | null, off: false };
     const rel = (nowY - hiddenPx - el.scrollTop) / el.clientHeight;
     return { dir: rel < 0 ? ("up" as const) : rel > 1 ? ("down" as const) : null, off: rel < 0.12 || rel > 0.75 };
   }, [nowY, nowVisible, hiddenPx]);
@@ -264,11 +271,17 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
         el.scrollTo({ top: 0, behavior: smooth && !showPast ? "smooth" : "auto" });
         return;
       }
+      if (dayDone && showPast) {
+        // The hours were pulled back over "That's the day": Now goes back to the scene.
+        instant(() => { setShowPast(false); setLockH(null); });
+        el.scrollTo({ top: 0 });
+        return;
+      }
       const anchor = nowVisible ? nowY : y(agenda[0]?.start ?? arc.from);
       el.scrollTo({ top: Math.max(0, anchor - el.clientHeight * NOW_AT), behavior: smooth ? "smooth" : "auto" });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [nowY, nowVisible, agenda, arc.from, settings.pastEvents, showPast],
+    [nowY, nowVisible, agenda, arc.from, settings.pastEvents, showPast, dayDone],
   );
 
   const maxHour = Math.min(arc.to, 23.75);
@@ -475,7 +488,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   }, [measure, goNow]);
 
   return (
-    <section ref={cardRef} className={`card vcal${collapsed ? "" : " vcal--full"}`} style={lockH ? { height: lockH } : undefined} aria-label="Today's calendar">
+    <section ref={cardRef} className={`card vcal${collapsed ? "" : " vcal--full"}${sceneFull ? " vcal--done" : ""}`} style={lockH ? { height: lockH } : undefined} aria-label="Today's calendar">
       <div className="vcal__head">
         <h2 className="card__title">
           <SourceMark source="gcal" />
@@ -588,7 +601,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
         onTouchEnd={onPullTouchEnd}
         onTouchCancel={endPull}
       >
-        {collapsed && hiddenPx > 0 ? (
+        {collapsed && hiddenPx > 0 && !sceneFull ? (
           // Shows only while pulling (or focused, so the keyboard still has a way in).
           <div className="vcal__earlier" style={{ "--pull": pull } as CSSProperties}>
             <button type="button" onClick={reveal}>
@@ -596,6 +609,23 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
             </button>
           </div>
         ) : null}
+        {sceneFull ? (
+          <>
+          <div className="vcal__earlier" style={{ "--pull": pull } as CSSProperties} aria-hidden="true">
+            <button type="button" onClick={reveal} tabIndex={-1}>
+              ↑ Today&rsquo;s hours
+            </button>
+          </div>
+          <EndOfDay
+            tomorrow={tomorrow}
+            forecast={forecast}
+            use24={use24}
+            onPlan={(b) => setPlanAnchor(b.getBoundingClientRect())}
+            onHours={reveal}
+          />
+          </>
+        ) : (
+        <>
         <div
           className={`vcal__body${snap ? " vcal__body--snap" : ""}${pull > 0 ? " vcal__body--pulling" : ""}`}
           style={{ height, marginTop: -hiddenPx, transform: pull > 0 ? `translateY(${pull * PULL_GIVE_PX}px)` : undefined }}
@@ -864,10 +894,8 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
             ) : null}
           </div>
         </div>
-        {sceneOn ? (
-          <EndOfDay tomorrow={tomorrow} forecast={forecast} use24={use24} onPlan={(b) => setPlanAnchor(b.getBoundingClientRect())} />
-        ) : (
-          <div className="vcal__eod-spacer" aria-hidden="true" />
+        <div className="vcal__eod-spacer" aria-hidden="true" />
+        </>
         )}
       </div>
       </div>

@@ -40,6 +40,26 @@ export function eveningFrom(windDown: number, sunset: number): number {
   return windDown >= 24 ? 24 : Math.min(windDown, sunset + DUSK);
 }
 
+/** A span on today's calendar, in decimal hours. Only start and end matter here. */
+interface Span {
+  start: number;
+  end: number;
+}
+
+/** Spans this long are day-long markers, not something that happens at a time (as in `attention.ts`). */
+const ALL_DAY_HOURS = 12;
+
+/**
+ * "That's the day" is all or nothing: it takes the whole calendar card, or it isn't shown.
+ * It shows once it's evening (`eveningFrom`) and nothing on today's calendar is still ahead or
+ * under way. Any timed event counts, a "free" one too, since it's still drawn on the calendar;
+ * day-long markers don't. Before that the calendar shows its hours with no scene at all.
+ */
+export function endOfDayShown(agenda: readonly Span[], now: number, windDown: number, sunset?: number): boolean {
+  if (now < eveningFrom(windDown, sunset ?? 24)) return false;
+  return !agenda.some((e) => e.end - e.start < ALL_DAY_HOURS && e.end > now);
+}
+
 /** An hour inside a part, for previews: `/?part=golden` works wherever the viewer's sun happens to set. */
 export function partHour(part: DayPart, { sunrise, sunset }: Sun): number {
   const solarNoon = (sunrise + sunset) / 2;

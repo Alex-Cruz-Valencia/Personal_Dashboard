@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_PARTS, dayPart, eveningFrom, partHour, sceneSky, skyTime } from "./day-part";
+import { DAY_PARTS, dayPart, endOfDayShown, eveningFrom, partHour, sceneSky, skyTime } from "./day-part";
 
 const sun = { sunrise: 6.5, sunset: 19.5 };
 
@@ -50,5 +50,51 @@ describe("eveningFrom", () => {
 
   it("stays off when wind-down is midnight", () => {
     expect(eveningFrom(24, 16.9)).toBe(24);
+  });
+});
+
+describe("endOfDayShown", () => {
+  const day = [
+    { start: 9, end: 10 },
+    { start: 14, end: 15.5 },
+  ];
+
+  it("stays off before the evening, even with the day's events over", () => {
+    expect(endOfDayShown(day, 17, 21, 19.5)).toBe(false);
+  });
+
+  it("shows in the evening once nothing is left", () => {
+    expect(endOfDayShown(day, 21, 21, 19.5)).toBe(true);
+    // Nightfall (sunset + dusk) comes before wind-down in winter.
+    expect(endOfDayShown(day, 17.7, 21, 16.9)).toBe(true);
+  });
+
+  it("stays off while an evening event is still ahead, then shows once it ends", () => {
+    const evening = [...day, { start: 21.5, end: 22.5 }];
+    expect(endOfDayShown(evening, 21, 21, 19.5)).toBe(false);
+    expect(endOfDayShown(evening, 22, 21, 19.5)).toBe(false);
+    expect(endOfDayShown(evening, 22.5, 21, 19.5)).toBe(true);
+  });
+
+  it("counts an event that's still under way", () => {
+    expect(endOfDayShown([{ start: 20, end: 21.25 }], 21, 21, 19.5)).toBe(false);
+  });
+
+  it("ignores day-long markers", () => {
+    expect(endOfDayShown([{ start: 0, end: 24 }], 21, 21, 19.5)).toBe(true);
+  });
+
+  it("shows on an empty day once it's evening", () => {
+    expect(endOfDayShown([], 21, 21, 19.5)).toBe(true);
+    expect(endOfDayShown([], 20, 21, 19.5)).toBe(false);
+  });
+
+  it("never shows when wind-down is midnight", () => {
+    expect(endOfDayShown([], 23.9, 24, 16.9)).toBe(false);
+  });
+
+  it("uses wind-down alone without a sunset", () => {
+    expect(endOfDayShown([], 21, 21)).toBe(true);
+    expect(endOfDayShown([], 20, 21)).toBe(false);
   });
 });
