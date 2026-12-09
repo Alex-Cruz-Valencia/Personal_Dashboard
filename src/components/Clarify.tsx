@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { batchReady, clashWith, findHomes, nextAfter, planTaskEdit, planWaiting, suggestionLine, type BusySlot, type Homes } from "@/lib/clarify-batch";
-import { MAX_ROUNDS, type ClarifyAnswer, type ClarifySuggestion, type WritableCalendar } from "@/lib/llm/clarify-parse";
+import { batchReady, clashWith, extrasNote, findHomes, nextAfter, planTaskEdit, planWaiting, suggestionLine, type BusySlot, type Homes } from "@/lib/clarify-batch";
+import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggestion, type WritableCalendar } from "@/lib/llm/clarify-parse";
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
 import type { SourceIssue } from "@/lib/source-issues";
 import { loadTaskMeta } from "@/lib/task-meta";
@@ -80,11 +80,70 @@ interface ApplyContext {
   todayIso: string;
 }
 
+/** Where an extra came from, in its notes, so it can be traced back. */
+const sourceNote = (item: ClarifyItem) => (item.kind === "email" ? `From ${item.from}: ${item.title}\n${gmailLink(item.id)}` : `From the Inbox task: ${plain(item.title)}`);
+
+/**
+ * Make the extra tasks and events an item also turns into. Returns the undo that removes them,
+ * newest first. If one fails, the ones already made are removed again before the error goes up.
+ */
+async function makeExtras(extras: ClarifyExtra[], note: string): Promise<() => Promise<void>> {
+  const made: (() => Promise<void>)[] = [];
+  const undo = async () => {
+    for (const u of [...made].reverse()) await u();
+  };
+  try {
+    for (const x of extras) {
+      if (x.outcome === "task") {
+        const { task } = await send("/api/tasks", "POST", {
+          content: x.title.trim(),
+          ...(x.projectId ? { projectId: x.projectId } : {}),
+          todoistPriority: x.priority,
+          ...(x.date ? { due: x.start ? `${x.date} ${x.start}` : x.date } : {}),
+          description: note,
+        });
+        if (task?.id) made.push(() => write(`/api/tasks/${task.id}`, "DELETE"));
+      } else {
+        const { id } = await send("/api/events", "POST", { name: x.title.trim(), date: x.date, startTime: x.start, endTime: x.end, description: fitNotes(note) });
+        if (id) made.push(() => write(`/api/events/${encodeURIComponent(id)}`, "DELETE"));
+      }
+    }
+  } catch (e) {
+    await undo().catch(() => {});
+    throw e;
+  }
+  return undo;
+}
+
+/** Run the main write after the extras; if it fails, the extras are taken back so nothing is half done. */
+async function withExtras(extras: ClarifyExtra[], note: string, main: () => Promise<Taken>): Promise<Taken> {
+  if (!extras.length) return main();
+  const undoExtras = await makeExtras(extras, note);
+  let taken: Taken;
+  try {
+    taken = await main();
+  } catch (e) {
+    await undoExtras().catch(() => {});
+    throw e;
+  }
+  return {
+    text: taken.text ? `${taken.text}, plus ${extras.length} more` : "",
+    undo: async () => {
+      await taken.undo();
+      await undoExtras();
+    },
+  };
+}
+
 /**
  * Apply a suggestion as it stands, the same writes the form makes, for a batch of ticked rows.
  * Only suggestions `batchReady` accepts get here. Returns its undo: a real reverse write.
  */
-async function applySuggestion(item: ClarifyItem, s: Suggestion, { inboxId, homes, todayIso }: ApplyContext): Promise<Taken> {
+async function applySuggestion(item: ClarifyItem, s: Suggestion, ctx: ApplyContext): Promise<Taken> {
+  return withExtras(s.also, sourceNote(item), () => applyMain(item, s, ctx));
+}
+
+async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, todayIso }: ApplyContext): Promise<Taken> {
   const isEmail = item.kind === "email";
   const source = isEmail ? `From ${item.from}: ${item.title}\n${gmailLink(item.id)}` : "";
   const finish = async (): Promise<() => Promise<void>> => {
@@ -447,7 +506,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     if (asking === i.id) return { text: "Thinking about your answer…", tone: "wait" };
     if (!s) return { text: "No suggestion", tone: "none" };
     if (s.ask) return { text: `Question: ${s.ask.question}`, tone: "ask" };
-    return { text: suggestionLine(s, projects, todayIso, { sections, calendars }), tone: "" };
+    return { text: [suggestionLine(s, projects, todayIso, { sections, calendars }), extrasNote(s)].filter(Boolean).join(" · "), tone: "" };
   };
 
   return (
@@ -644,6 +703,11 @@ function ClarifyCard({
   const [waitOpen, setWaitOpen] = useState(false);
   const [waitWho, setWaitWho] = useState("");
   const [waitFollow, setWaitFollow] = useState("");
+  /** The extra tasks and events this item also becomes; each can be unticked or renamed. */
+  const [extras, setExtras] = useState<{ x: ClarifyExtra; on: boolean }[]>([]);
+  const extrasMade = useRef<(() => Promise<void>) | null>(null);
+  /** Once the extras exist they can't be changed here; the undo takes them back. */
+  const [extrasLocked, setExtrasLocked] = useState(false);
   const [date, setDate] = useState(item.dueDate ?? "");
   const [start, setStart] = useState(() => nextHour(nowHour));
   const [end, setEnd] = useState(() => plusHour(nextHour(nowHour)));
@@ -694,6 +758,7 @@ function ClarifyCard({
       setWaitWho(s.waiting.who);
       setWaitFollow(s.waiting.followUp ?? "");
     }
+    setExtras(s.also.map((x) => ({ x, on: true })));
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [s, ai, item.labels]);
 
@@ -733,7 +798,22 @@ function ClarifyCard({
     setBusy(true);
     setError(null);
     try {
-      onCleared(await work());
+      // The ticked extras first, once: a retry after a failed main step doesn't make them twice.
+      const chosen = extras.filter((e) => e.on && e.x.title.trim()).map((e) => e.x);
+      if (chosen.length && !extrasMade.current) {
+        extrasMade.current = await makeExtras(chosen, sourceNote(item));
+        setExtrasLocked(true);
+      }
+      const taken = await work();
+      const undoExtras = extrasMade.current;
+      if (!undoExtras) return onCleared(taken);
+      onCleared({
+        text: `${taken?.text || "Done"}, plus ${chosen.length} more`,
+        undo: async () => {
+          await taken?.undo();
+          await undoExtras();
+        },
+      });
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -1069,6 +1149,48 @@ function ClarifyCard({
               </button>
             ))}
           </div>
+        ) : null}
+
+        {extras.length ? (
+          <fieldset className="clarify__also">
+            <legend className="taskedit__label">Also make</legend>
+            {extras.map((e, i) => (
+              <div key={i} className="clarify__also-row">
+                <input
+                  type="checkbox"
+                  checked={e.on}
+                  disabled={busy || extrasLocked}
+                  aria-label={`Also make: ${e.x.title}`}
+                  onChange={() => {
+                    touch();
+                    setExtras((xs) => xs.map((y, j) => (j === i ? { ...y, on: !y.on } : y)));
+                  }}
+                />
+                <span className="clarify__also-kind">{e.x.outcome === "task" ? "Task" : "Event"}</span>
+                <input
+                  className="taskedit__text"
+                  value={e.x.title}
+                  maxLength={140}
+                  disabled={busy || !e.on || extrasLocked}
+                  aria-label="Title"
+                  onChange={(ev) => {
+                    touch();
+                    const title = ev.target.value;
+                    setExtras((xs) => xs.map((y, j) => (j === i ? { ...y, x: { ...y.x, title } } : y)));
+                  }}
+                />
+                <span className="clarify__also-when">
+                  {[
+                    e.x.outcome === "task" ? projects.find((p) => p.id === e.x.projectId)?.name ?? "Inbox" : "",
+                    e.x.date ? `${e.x.date}${e.x.start ? ` ${e.x.start}` : ""}` : "",
+                    e.x.clash ? `overlaps ${e.x.clash}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </div>
+            ))}
+          </fieldset>
         ) : null}
 
         {error ? <p className="taskedit__error">{error}</p> : null}

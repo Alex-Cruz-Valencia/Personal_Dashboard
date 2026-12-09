@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blankSuggestion, type ClarifySuggestion } from "@/lib/llm/clarify-parse";
 import type { ClarifyItem } from "@/lib/types";
-import { batchReady, clashWith, findHomes, nextAfter, planTaskEdit, planWaiting, shortDate, shortTime, suggestionLine } from "./clarify-batch";
+import { batchReady, clashWith, extrasNote, findHomes, nextAfter, planTaskEdit, planWaiting, shortDate, shortTime, suggestionLine } from "./clarify-batch";
 
 const TODAY = "2026-12-05";
 const projects = [
@@ -135,5 +135,19 @@ describe("richer row lines", () => {
   });
   it("won't batch an event that clashes", () => {
     expect(batchReady(email, s({ id: "e1", outcome: "event", date: "2026-12-06", start: "15:00", end: "16:00", clash: "Standup 3–3:30pm" }), homes)).toBe(false);
+  });
+});
+
+describe("extras", () => {
+  const x = (over: object) => ({ outcome: "task" as const, title: "Draft figures", projectId: "ev", date: null, start: null, end: null, priority: 4 as const, clash: null, ...over });
+  it("notes them on the row", () => {
+    expect(extrasNote(s({}))).toBe("");
+    expect(extrasNote(s({ also: [x({ outcome: "event" })] }))).toBe("+1 event");
+    expect(extrasNote(s({ also: [x({}), x({ title: "b" })] }))).toBe("+2 more");
+  });
+  it("batches only when every extra is ready too", () => {
+    expect(batchReady(task, s({ projectId: "ev", also: [x({})] }), homes)).toBe(true);
+    expect(batchReady(task, s({ projectId: "ev", also: [x({ projectId: null })] }), homes)).toBe(false);
+    expect(batchReady(task, s({ projectId: "ev", also: [x({ outcome: "event", clash: "Standup" })] }), homes)).toBe(false);
   });
 });

@@ -51,7 +51,11 @@ export async function POST(request: Request) {
     const todayIso = isoDateInZone(new Date(), timezone);
     const suggestions = asked.flatMap((a, i) => sampleSuggestion(a.id as string, answers[i] ?? [], todayIso) ?? []);
     // The same sample afternoon meeting the day route shows, so the warning can be seen.
-    for (const s of suggestions) if (s.outcome === "event" && s.start && s.end) s.clash = clashWith([{ name: "Office hours", start: 15.5, end: 16.5 }], s.start, s.end);
+    const sampleSlots = [{ name: "Office hours", start: 15.5, end: 16.5 }];
+    for (const s of suggestions) {
+      if (s.outcome === "event" && s.start && s.end) s.clash = clashWith(sampleSlots, s.start, s.end);
+      for (const x of s.also) if (x.outcome === "event" && x.start && x.end) x.clash = clashWith(sampleSlots, x.start, x.end);
+    }
     return NextResponse.json({ suggestions, issues: [] });
   }
 
@@ -133,20 +137,24 @@ export async function POST(request: Request) {
   }
 }
 
-/** Each suggested event gets what it would overlap, read from the calendar, so neither the card nor a batch adds one blind. */
+/** Each suggested event, main or extra, gets what it would overlap, read from the calendar, so neither the card nor a batch adds one blind. */
 async function markClashes(suggestions: ClarifySuggestion[], timezone: string, note: (i: SourceIssue) => void): Promise<void> {
-  const events = suggestions.filter((s) => s.outcome === "event" && s.date && s.start && s.end);
+  const events: { date: string | null; start: string | null; end: string | null; clash: string | null }[] = [
+    ...suggestions.filter((s) => s.outcome === "event"),
+    ...suggestions.flatMap((s) => s.also.filter((x) => x.outcome === "event")),
+  ].filter((e) => e.date && e.start && e.end);
   const days = [...new Set(events.map((s) => s.date as string))];
   const read = await Promise.allSettled(days.map((d) => getAgenda(d, timezone)));
   const byDay = new Map(days.map((d, i) => [d, read[i]]));
-  if (read.some((r) => r.status === "rejected")) note(classifyError("google", "Conflict check in Clarify", (read.find((r) => r.status === "rejected") as PromiseRejectedResult).reason));
-  for (const s of events) {
-    const r = byDay.get(s.date as string);
+  const failed = read.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) note(classifyError("google", "Conflict check in Clarify", failed.reason));
+  for (const e of events) {
+    const r = byDay.get(e.date as string);
     if (r?.status !== "fulfilled") continue;
-    s.clash = clashWith(
-      r.value.filter((e) => !e.allDay && !e.free).map((e) => ({ name: e.name.slice(0, 80), start: e.start, end: e.end })),
-      s.start as string,
-      s.end as string,
+    e.clash = clashWith(
+      r.value.filter((x) => !x.allDay && !x.free).map((x) => ({ name: x.name.slice(0, 80), start: x.start, end: x.end })),
+      e.start as string,
+      e.end as string,
     );
   }
 }
