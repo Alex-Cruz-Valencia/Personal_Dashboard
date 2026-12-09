@@ -1533,7 +1533,6 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .twocol > .column--tasks .card__body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
 
 .vcal__head { display: flex; align-items: center; gap: 12px; padding: 18px 22px 12px; flex-wrap: wrap; }
-.vcal__date { margin-left: 10px; font-family: var(--font-body); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-soft); }
 .vcal__status { display: flex; align-items: baseline; gap: 8px; flex: 1 1 0; min-width: 0; font-size: 14px; }
 .vcal__head:has(.stale-tag) .vcal__status { order: 3; flex-basis: 100%; }
 .vcal__tag { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); flex: 0 0 auto; }
@@ -2574,7 +2573,6 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .morning--gcal { --gcal-red: #D93025; --gcal-text: #1F1F1F; --gcal-mix: 74%; }
 .morning--gcal[data-theme="dark"] { --gcal-red: #F28B82; --gcal-mix: 100%; }
 @media (prefers-color-scheme: dark) { .morning--gcal:not([data-theme]) { --gcal-red: #F28B82; --gcal-mix: 100%; } }
-.morning--gcal .vcal__date { display: none; }
 .morning--gcal .vcal__scroller { border-top: 0; }
 .gcal__dayhead { display: grid; justify-items: center; width: 44px; gap: 2px; margin: 0 0 6px 62px; }
 .gcal__dow { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--gcal-red); }

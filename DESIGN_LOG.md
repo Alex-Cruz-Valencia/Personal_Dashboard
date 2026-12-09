@@ -3917,3 +3917,20 @@ gradient doesn't map to a single percentage); leaving the top card as its own ex
 
 **Tradeoffs.** The top card on Solid loses the sky showing through behind it; its built-in scene
 keeps it scenic. Two stored values for one control is a little more state to explain.
+
+## 2026-12-09 — The date shows once, in the top card
+
+**Problem.** The calendar's heading read "Today · Wednesday, December 9" right under the top card,
+which already opens with the same date. Two dates a few lines apart is noise, and the calendar's copy
+took room from the Now/Next readout beside it.
+
+**Decision.** The calendar heading is just "Today"; the date lives only in the top card (One card,
+Simple, Brief and Classic all show it). The Google look already hid the calendar's copy.
+
+**Reasoning.** The top card is the page's header and is always shown; "Today" already says which
+day the calendar is. The freed space goes to the next event's name.
+
+**Alternatives.** Drop the date from the top card instead (it anchors the greeting, and Ambient
+reuses that line); keep both (redundant).
+
+**Tradeoffs.** Scrolled past the top card, the calendar no longer names the date, only "Today".
