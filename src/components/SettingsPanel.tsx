@@ -7,6 +7,7 @@ import {
   use24Hour,
   type Background,
   type CardOpacity,
+  type GlassOpacity,
   type LightPalette,
   type LightSky,
   type Look,
@@ -153,8 +154,21 @@ export function SettingsPanel({ settings, shownTheme }: { settings: DashboardSet
             ]}
             onPick={(background) => update({ background })}
           />
-          {/* Only where something shows through: Glass has its own surfaces, and Plain or Still has no scene. */}
-          {settings.surface === "solid" && settings.background === "scene" && settings.motion === "on" ? (
+          {/* Glass keeps its own pick (it always has a backdrop to show); Solid only shows it over the
+              page scene, since Plain or Still leaves nothing to see through. */}
+          {settings.surface === "glass" ? (
+            <Segmented<GlassOpacity>
+              label="Card opacity"
+              value={settings.glassOpacity}
+              options={[
+                ["clear", "Clear"],
+                ["frosted", "Frosted"],
+                ["milky", "Milky"],
+                ["solid", "Solid"],
+              ]}
+              onPick={(glassOpacity) => update({ glassOpacity })}
+            />
+          ) : settings.background === "scene" && settings.motion === "on" ? (
             <Segmented<CardOpacity>
               label="Card opacity"
               value={settings.cardOpacity}
