@@ -296,7 +296,9 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   /** Items put off until another day, in this browser only. */
   const [later, setLater] = useState<LaterMap>({});
   const [suggestions, setSuggestions] = useState<ReadonlyMap<string, Suggestion | null>>(new Map());
-  const [aiFailed, setAiFailed] = useState(false);
+  /** Why suggestions stopped, shown on the open item; null while they work. */
+  const [aiError, setAiError] = useState<string | null>(null);
+  const aiFailed = aiError !== null;
   const [fetching, setFetching] = useState(false);
   /** Answers given so far, per item; they go back with that item's next suggestion. */
   const [answers, setAnswers] = useState<ReadonlyMap<string, ClarifyAnswer[]>>(new Map());
@@ -506,8 +508,12 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ items: batch.map(({ kind, id, messageId, account }) => ({ kind, id, messageId, account })) }),
     })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then((b: { suggestions: Suggestion[]; issues?: SourceIssue[] }) => {
+      .then(async (r) => {
+        const b = (await r.json().catch(() => ({}))) as { suggestions?: Suggestion[]; issues?: SourceIssue[]; error?: string };
+        if (!r.ok || !b.suggestions) throw new Error(b.error || "The AI didn't answer.");
+        return b as { suggestions: Suggestion[]; issues?: SourceIssue[] };
+      })
+      .then((b) => {
         addIssues(b.issues);
         setSuggestions((m) => {
           const next = new Map(m);
@@ -515,7 +521,11 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
           return next;
         });
       })
-      .catch(() => setAiFailed(true))
+      .catch((e: Error) => {
+        // Let the rows it took be asked again after Try again.
+        batch.forEach((i) => asked.current.delete(i.id));
+        setAiError(e.message || "The AI didn't answer.");
+      })
       .finally(() => setFetching(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suggesting, aiFailed, fetching, items, filter, currentId]);
@@ -721,6 +731,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                 asking={asking === current.id}
                 answered={answers.get(current.id)?.length ?? 0}
                 askNote={askNote?.id === current.id ? askNote.text : null}
+                aiError={suggesting && !suggestions.has(current.id) ? aiError : null}
+                onRetryAi={() => setAiError(null)}
                 onAnswer={(text) => answer(current, text)}
                 onDropAsk={() => dropAsk(current.id)}
                 projects={projects}
@@ -768,6 +780,8 @@ function ClarifyCard({
   asking,
   answered,
   askNote,
+  aiError,
+  onRetryAi,
   onAnswer,
   onDropAsk,
 }: {
@@ -779,6 +793,9 @@ function ClarifyCard({
   /** Questions already answered on this item. */
   answered: number;
   askNote: string | null;
+  /** Why there's no suggestion: the AI call failed. Shown so it never fails quietly. */
+  aiError: string | null;
+  onRetryAi: () => void;
   onAnswer: (text: string) => void;
   onDropAsk: () => void;
   projects: Project[];
@@ -1127,6 +1144,16 @@ function ClarifyCard({
           <AskBlock key={s.ask.question} ask={s.ask} round={answered + 1} busy={busy} onAnswer={answerWith} onDrop={onDropAsk} />
         ) : null}
         {askNote && !asking && !s?.ask ? <p className="clarify__note">{askNote}</p> : null}
+        {aiError ? (
+          <div className="rq__ai rq__ai--failed" role="status">
+            <span className="rq__ai-text">
+              No suggestion: {aiError} You can still sort it by hand.
+            </span>
+            <button type="button" className="rq__btn rq__btn--sm" onClick={onRetryAi}>
+              Try again
+            </button>
+          </div>
+        ) : null}
         {s && !asking ? (
           <div className={`rq__ai${s.outcome === "trash" ? " rq__ai--trash" : ""}`}>
             <span className="rq__ai-text">

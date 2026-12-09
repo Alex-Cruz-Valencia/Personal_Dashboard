@@ -4,6 +4,7 @@
  */
 
 import { threadFromPermalink } from "@/lib/full-message";
+import { stripInvisible } from "@/lib/google/mail-text";
 import type { Channel, Message } from "@/lib/messages";
 import type { ClarifyItem, Urgency } from "@/lib/types";
 
@@ -232,7 +233,7 @@ export function accountTodoItems(fetched: GmailFetched[], channel: "work" | "sch
       id: thread,
       messageId: m.messageId,
       title: clip(decode(m.subject || m.preview?.subject || "(no subject)"), 140),
-      detail: clip(decode(m.preview?.body || m.messageText || ""), 1_500),
+      detail: clip(stripInvisible(decode(m.preview?.body || m.messageText || "")), 1_500),
       from: senderName(m.sender),
       addedAt: Number.isFinite(when) ? when : now.getTime(),
       url: gmailUrl(thread, account),

@@ -1692,6 +1692,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .rq__ai--trash { border-left-color: var(--mark-negative); }
 .rq__ai--leave { border-left-color: var(--line); }
 .rq__ai--loading { color: var(--ink-soft); border-left-color: var(--line); }
+.rq__ai--failed { color: var(--ink-soft); border-left-color: var(--mark-warning); }
 .rq__ai-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .rq__ai-kicker { color: var(--ink-soft); }
 .rq__ai-then, .rq__ai-why { color: var(--ink-soft); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeAddresses, htmlToText, replyRecipient } from "./mail-text";
+import { cleanSnippet, encodeAddresses, htmlToText, looksLikeHtml, partsToText, replyRecipient } from "./mail-text";
 
 describe("htmlToText", () => {
   it("keeps a link's address", () => {
@@ -48,5 +48,54 @@ describe("replyRecipient", () => {
 
   it("doesn't address you when the message is your own", () => {
     expect(replyRecipient({ from: "Me <ME@x.co>", replyTo: "", to: "Ann <a@x.co>" }, "me@x.co")).toBe("Ann <a@x.co>");
+  });
+});
+
+describe("cleanSnippet", () => {
+  it("decodes entities and drops preview padding", () => {
+    expect(cleanSnippet("Review 3+ items &amp; you&#39;ll save ‌ ‌ ‌­ now")).toBe("Review 3+ items & you'll save now");
+  });
+});
+
+describe("looksLikeHtml", () => {
+  it("spots markup sent as plain text", () => {
+    expect(looksLikeHtml('<!doctype html><html xmlns="x"><head>')).toBe(true);
+    expect(looksLikeHtml("Apply now.\n<center>\n<table role=\"presentation\">")).toBe(true);
+  });
+
+  it("leaves ordinary text alone, even with a stray angle bracket", () => {
+    expect(looksLikeHtml("Meet at 3 <or 4> if that works.\nThanks, Jo")).toBe(false);
+  });
+});
+
+describe("partsToText", () => {
+  it("uses the plain part when it's really text", () => {
+    expect(partsToText("Hi Alex,\n\nSee you Friday.", "<p>ignored</p>")).toBe("Hi Alex,\n\nSee you Friday.");
+  });
+
+  it("uses the HTML part when the plain one is markup", () => {
+    expect(partsToText("<!doctype html><html><body><p>raw</p></body></html>", "<p>Invest with <b>just $1</b></p>")).toBe("Invest with just $1");
+  });
+
+  it("converts markup in the plain part when there's no HTML part", () => {
+    expect(partsToText("Apply for aid. ‌ ‌ ‌\n<center><table><tr><td>Click <a href=\"https://x.gov/a\">here</a></td></tr></table></center>", null)).toBe(
+      "Apply for aid.\nClick here (https://x.gov/a)",
+    );
+  });
+
+  it("returns nothing when there's no text at all", () => {
+    expect(partsToText(null, null)).toBe("");
+  });
+});
+
+describe("htmlToText padding", () => {
+  it("drops padding written as entities", () => {
+    expect(htmlToText("<p>Apply now.</p>&zwnj; &zwnj; &zwnj;&shy;<p>Click here</p>")).toBe("Apply now.\nClick here");
+  });
+});
+
+describe("decodeEntities", () => {
+  it("knows the typographic names newsletters use", () => {
+    expect(htmlToText("<p>FAFSA &reg; Form &mdash; it&rsquo;s here&hellip;</p>")).toBe("FAFSA ® Form — it’s here…");
   });
 });
