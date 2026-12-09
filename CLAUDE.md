@@ -314,8 +314,10 @@
   `refined` = smooth curve, past dimmer than ahead). `?now=14.5` previews another hour.
 - **Calendar heading (2026-12-09):** just "Today" (the date is the top card's) with Now on the right; the Next/Now
   readout is its own line under it (`.vcal__upnext`): the event's color bar, a quiet label, the name, then
-  `upNextWhen()` (`attention.ts`: "2:45pm · in 1h 44m" / "until 3:45pm · 40 min left"). `upNext()` returns the event,
-  and the readout opens it.
+  `upNextWhen()` (`attention.ts`: "2:45pm · in 1h 44m" / "until 3:45pm · 40 min left"). `upNext()` returns the event;
+  clicking the readout scrolls the calendar to it and pulses its block (`.vcal__event--flash`, 2s; it doesn't open it).
+  × hides the line for that one event (`upNextKey`: day + id or name + start; `lib/upnext-state.ts`, localStorage
+  `dashboard_hidden_upnext`, 2 days, with undo), so the next event brings it back.
 - **Current page layout (2026-10-28):** header + weather, `AttentionStrip`, then
   `DayCalendar` (vertical, Google-Calendar-style day view: `HOUR_PX`, side-by-side
   overlap lanes from `layoutOverlaps()`, a now line (glides each 15s tick, snaps on a jump over 5 min: `nowJumped()` in `use-now.ts`), lands near now; owns the

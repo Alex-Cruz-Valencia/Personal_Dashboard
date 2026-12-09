@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent, type WheelEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { upNext, upNextWhen } from "@/lib/attention";
+import { upNext, upNextKey, upNextWhen } from "@/lib/attention";
 import { endOfDayShown } from "@/lib/day-part";
 import { hideBanner, showBanner, useHiddenBanners } from "@/lib/banner-state";
+import { hideUpNext, showUpNext, useHiddenUpNext } from "@/lib/upnext-state";
 import { decimalHourToTimeInput, formatHour, layoutOverlaps } from "@/lib/format";
 import { cascade, hourLabel, shortSpan, shortTime } from "@/lib/gcal-look";
 import { isTaskBlock, minutesLabel, taskMinutes } from "@/lib/plan";
@@ -125,6 +126,13 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   });
   const lanes = layoutOverlaps(agenda);
   const next = upNext(agenda, nowHour);
+  // The readout under the heading, unless × hid it for this event.
+  const hiddenUpNext = useHiddenUpNext();
+  const readoutKey = next ? upNextKey(today.iso, next.event) : null;
+  const readout = next && readoutKey && !hiddenUpNext.has(readoutKey) ? next : null;
+  /** The event the readout just pointed at: its block pulses for a moment. */
+  const [flash, setFlash] = useState<string | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nowVisible = nowHour >= arc.from && nowHour <= arc.to;
 
   const hourMarks: number[] = [];
@@ -301,6 +309,20 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     const r = el.getBoundingClientRect();
     if (clientY < r.top + EDGE_PX) el.scrollTop -= 12;
     else if (clientY > r.bottom - EDGE_PX) el.scrollTop += 12;
+  };
+
+  /**
+   * The readout's click: bring its event into view (a third of the way down) and make its block pulse.
+   * `at` (epoch ms, from the click) counts as touching the calendar, so the quiet-minute drift back to
+   * now doesn't undo it at once.
+   */
+  const goToEvent = (e: AgendaEvent, at: number) => {
+    const el = scrollerRef.current;
+    if (el) el.scrollTo({ top: Math.max(0, y(e.start) - hiddenPx - el.clientHeight / 3), behavior: "smooth" });
+    lastTouch.current = at;
+    setFlash(upNextKey(today.iso, e));
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), 2000);
   };
 
   const [notice, setNotice] = useState<string | null>(null);
@@ -517,20 +539,35 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
               {focus.done ? "Dismiss" : "Stop"}
             </button>
           </div>
-        ) : next ? (
+        ) : readout && readoutKey ? (
           // Its own line under the heading: the event's color bar, a quiet label, the name, then the
-          // clock time before the countdown. Opens the event, like its block on the calendar.
+          // clock time before the countdown. A click scrolls to the event and makes it pulse; × hides
+          // the line for this event (this browser, today), with undo.
           <div className="vcal__status vcal__upnext" aria-live="polite">
-            <button
-              type="button"
-              className={`vcal__upnext-btn vcal__upnext--${next.event.kind}`}
-              data-color={next.event.color}
-              onClick={(ev) => open(next.event, ev.currentTarget)}
-            >
-              <span className="vcal__tag">{next.mode === "now" ? "Now" : "Next"}</span>
-              <span className="vcal__name">{next.name}</span>
-              <span className="vcal__when">{upNextWhen(next, (h) => formatHour(h, use24), minutesLabel)}</span>
-            </button>
+            <div className={`vcal__upnext-btn vcal__upnext--${readout.event.kind}`} data-color={readout.event.color}>
+              <button
+                type="button"
+                className="vcal__upnext-go"
+                title="Show it on the calendar"
+                onClick={(ev) => goToEvent(readout.event, performance.timeOrigin + ev.timeStamp)}
+              >
+                <span className="vcal__tag">{readout.mode === "now" ? "Now" : "Next"}</span>
+                <span className="vcal__name">{readout.name}</span>
+                <span className="vcal__when">{upNextWhen(readout, (h) => formatHour(h, use24), minutesLabel)}</span>
+              </button>
+              <button
+                type="button"
+                className="vcal__upnext-x"
+                aria-label={`Hide "${readout.name}" from this line`}
+                title="Hide this line until the next event"
+                onClick={() => {
+                  hideUpNext(readoutKey);
+                  offerUndo("Line hidden", async () => showUpNext(readoutKey));
+                }}
+              >
+                ×
+              </button>
+            </div>
           </div>
         ) : null}
         <button
@@ -737,7 +774,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
                 <div
                   key={e.id ?? `${e.name}${i}`}
                   data-color={e.color}
-                  className={`vcal__event vcal__event--${e.kind} vcal__event--${state}${isSelected(e) ? " vcal__event--selected" : ""}${canEdit ? " vcal__event--editable" : ""}${dragging ? " vcal__event--dragging" : ""}${dragging?.popped ? " vcal__event--popped" : ""}`}
+                  className={`vcal__event vcal__event--${e.kind} vcal__event--${state}${isSelected(e) ? " vcal__event--selected" : ""}${canEdit ? " vcal__event--editable" : ""}${dragging ? " vcal__event--dragging" : ""}${dragging?.popped ? " vcal__event--popped" : ""}${flash && flash === upNextKey(today.iso, e) ? " vcal__event--flash" : ""}`}
                   style={
                     {
                       top,

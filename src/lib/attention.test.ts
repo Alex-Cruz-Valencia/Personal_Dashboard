@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionChips, buildAttention, conflictSpans, freeSpans, upNext, upNextWhen } from "./attention";
+import { attentionChips, buildAttention, conflictSpans, freeSpans, upNext, upNextKey, upNextWhen } from "./attention";
 import type { AgendaEvent, Reply, Task } from "./types";
 
 const ev = (name: string, start: number, end: number, extra: Partial<AgendaEvent> = {}): AgendaEvent => ({ name, start, end, kind: "meeting", where: "", ...extra });
@@ -80,5 +80,13 @@ describe("upNext and its readout", () => {
   it("leads with the clock time, then the countdown", () => {
     expect(upNextWhen(upNext([ev("Eye doctor", 14.75, 15.75)], 13)!, clock, span)).toBe("14:45 · in 105 min");
     expect(upNextWhen(upNext([ev("Standup", 9, 9.5)], 9.25)!, clock, span)).toBe("until 9:30 · 15 min left");
+  });
+
+  it("keys the readout per event and day, so × hides only that event", () => {
+    const a = ev("Eye doctor", 14.75, 15.75, { id: "cal:abc" });
+    expect(upNextKey("2026-12-09", a)).toBe("2026-12-09|cal:abc|14.75");
+    expect(upNextKey("2026-12-10", a)).not.toBe(upNextKey("2026-12-09", a));
+    // Work events have no id: the name and start stand in, so a same-named later event differs.
+    expect(upNextKey("2026-12-09", ev("Sync", 10, 11))).not.toBe(upNextKey("2026-12-09", ev("Sync", 15, 16)));
   });
 });

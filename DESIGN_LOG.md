@@ -3948,7 +3948,9 @@ is hidden: every card is the same plain surface. Glass keeps the scenes. The cal
 "Today" with Now on the right; the readout moves to its own line underneath, as one clickable unit:
 the event's color bar, a quiet "Next"/"Now" label, the name as the one focal point, then the clock
 time before the countdown ("2:45pm · in 1h 44m", "until 3:45pm · 40 min left"). Clicking it
-opens the event, like its block on the calendar.
+scrolls the calendar to the event and makes its block pulse for two seconds; the block itself
+still opens the details. A × hides the line for that event only, in this browser, with undo;
+the next event brings the line back.
 
 **Reasoning.** "Solid" should look solid. For the readout: hierarchy (the heading stands alone,
 the status sits under it), proximity and common region (label, name and time grouped on a tinted
@@ -3956,8 +3958,10 @@ line, separate from the title), and recognition over recall (a clock time you ca
 plus the countdown for urgency). The color bar reuses the calendar's own marker, so the readout
 visibly points at that event.
 
-**Alternatives.** Keep the top card's scene on Solid at low strength (still not solid); a pill on
-the heading row (crowds "Today" and the Now button and truncates sooner); countdown only (what it
+**Alternatives.** Clicking opens the event's details (it hides the calendar, so you lose where it
+sits in the day); × hides the line for the rest of the day or for good (then a surprise meeting
+has no readout; a setting would be the place for "never"). Keep the top card's scene on Solid at
+low strength (still not solid); a pill on the heading row (crowds "Today" and the Now button and truncates sooner); countdown only (what it
 was); clock time only (loses the urgency).
 
 **Tradeoffs.** On Solid the top card loses its weather animation (Glass still has it). The readout

@@ -3117,13 +3117,33 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .vcal__head .vcal__upnext { order: 3; flex: 1 0 100%; margin-top: -4px; }
 .vcal__upnext-btn {
   --upnext: var(--mark-meeting);
-  display: flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 100%;
-  padding: 5px 10px 5px 12px; margin-left: -2px; position: relative;
-  font: inherit; font-size: 14px; text-align: left; color: var(--ink);
-  background: color-mix(in srgb, var(--upnext) 8%, transparent); border: 0; border-radius: 6px; cursor: pointer;
+  display: inline-flex; align-items: center; max-width: 100%; min-width: 0;
+  margin-left: -2px; position: relative; border-radius: 6px;
+  background: color-mix(in srgb, var(--upnext) 8%, transparent);
 }
 .vcal__upnext-btn::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: 2px; background: var(--upnext); }
 .vcal__upnext-btn:hover { background: color-mix(in srgb, var(--upnext) 14%, transparent); }
+.vcal__upnext-go {
+  display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 5px 4px 5px 12px;
+  font: inherit; font-size: 14px; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 6px; cursor: pointer;
+}
+/* ×: quiet until the line is hovered or it's focused, always a comfortable target. */
+.vcal__upnext-x {
+  flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; margin-right: 2px;
+  font: inherit; font-size: 16px; line-height: 1; color: var(--ink-faint); background: none; border: 0; border-radius: 6px;
+  cursor: pointer; opacity: 0.55; transition: opacity 0.15s, background 0.15s;
+}
+.vcal__upnext-btn:hover .vcal__upnext-x, .vcal__upnext-x:focus-visible { opacity: 1; }
+.vcal__upnext-x:hover { color: var(--ink); background: color-mix(in srgb, var(--upnext) 18%, transparent); }
+@media (hover: none) { .vcal__upnext-x { opacity: 1; } }
+/* The readout's event, just scrolled to: a soft accent ring pulses twice. */
+.vcal__event--flash { animation: vcal-flash 1s ease-in-out 2; z-index: 4; }
+@keyframes vcal-flash {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); }
+  45% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .vcal__event--flash { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); } }
+.morning--still .vcal__event--flash { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); }
 .vcal__upnext--focus { --upnext: var(--mark-focus); }
 .vcal__upnext--personal { --upnext: var(--mark-personal); }
 .vcal__upnext-btn[data-color] { --upnext: var(--ev); }

@@ -293,6 +293,15 @@ export function upNext(agenda: AgendaEvent[], nowHour: number): UpNext | null {
 }
 
 /**
+ * One event on one day, for hiding the calendar's readout (×) for just that event: the next event
+ * gets a readout again, and the same event doesn't come back when it turns from "Next" to "Now".
+ * Work and school events have no id, so their name and start stand in.
+ */
+export function upNextKey(iso: string, e: Pick<AgendaEvent, "id" | "name" | "start">): string {
+  return `${iso}|${e.id ?? e.name}|${e.start}`;
+}
+
+/**
  * The time half of the calendar's readout: a clock time first, then the countdown, since "2:45pm"
  * is what you plan around and "in 1h 44m" is how soon. "2:45pm · in 1h 44m" / "until 3:45pm · 40 min left".
  * `clock` and `span` format an hour and a duration in minutes the way the page does.
