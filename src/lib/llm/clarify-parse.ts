@@ -28,6 +28,8 @@ export interface ClarifyInput {
   body: string;
   from?: string;
   project?: string;
+  /** An email in the work or school inbox, through Composio: only task, event or done there. */
+  account?: "work" | "school";
   /** Earlier questions on this item and the person's answers, oldest first. Trusted, unlike the item. */
   answers?: ClarifyAnswer[];
 }
@@ -134,6 +136,11 @@ export const FOR_KIND: Record<ClarifyInput["kind"], readonly ClarifyOutcome[]> =
   email: ["task", "event", "reply", "file", "done", "trash"],
 };
 
+/** Work and school mail: no drafts, filing or trash there, so it becomes a task, an event, or is done. */
+export const FOR_ACCOUNT_MAIL: readonly ClarifyOutcome[] = ["task", "event", "done"];
+
+export const outcomesFor = (item: Pick<ClarifyInput, "kind" | "account">) => (item.kind === "email" && item.account ? FOR_ACCOUNT_MAIL : FOR_KIND[item.kind]);
+
 /** Room left under the client's 12k cap for the reply format and rounding. */
 export const INPUT_BUDGET = 11_000;
 const MAX_BODY_CHARS = 1_500;
@@ -226,7 +233,7 @@ export function parseClarify(
     const r = (entry ?? {}) as Record<string, unknown>;
     const item = typeof r.n === "number" && Number.isInteger(r.n) ? items[r.n - 1] : undefined;
     if (!item || out.has(item.id)) continue;
-    const outcome = FOR_KIND[item.kind].find((o) => o === r.outcome);
+    const outcome = outcomesFor(item).find((o) => o === r.outcome);
     if (!outcome) continue;
     const label = typeof r.label === "string" ? (labelByName.get(r.label.trim().toLowerCase()) ?? null) : null;
     if (outcome === "file" && !label) continue;
@@ -349,6 +356,7 @@ export function buildClarifyPrompt(input: {
     `You help ${input.me} clarify rough to-dos and emails marked as needing action. For each numbered item decide what it really is and name the very next action.`,
     "outcome for a task: task (a clear thing to do), event (happens at a set time, or is a meeting), waiting (someone else has to act first), someday (an idea or a maybe, nothing to do now), done (nothing is left to do), trash (no longer worth keeping).",
     "outcome for an email: task, event, reply (the next action is only to answer it), file (keep for reference; label must be one of my labels), done, trash.",
+    'An email with inbox="work" or inbox="school": outcome only task, event or done (I answer those in Gmail myself).',
     "Prefer task when unsure. Never pick trash or done unless the item plainly says so.",
     "title: the next physical action, imperative, at most 12 words, keeping my names and terms. Never invent a detail I didn't write.",
     `date: only when the item states or clearly implies one. Today is ${weekday} ${input.todayIso}. start and end: 24h times, only when stated.`,
@@ -371,7 +379,7 @@ export function buildClarifyPrompt(input: {
 
   const head = (it: ClarifyInput, i: number) =>
     [
-      `<item n="${i + 1}" kind="${it.kind}"${finalRound(it) ? ' final="true"' : ""}>`,
+      `<item n="${i + 1}" kind="${it.kind}"${it.kind === "email" && it.account ? ` inbox="${it.account}"` : ""}${finalRound(it) ? ' final="true"' : ""}>`,
       ...(it.from ? [`From: ${untagged(it.from.slice(0, 160))}`] : []),
       `Title: ${untagged(it.title.slice(0, 300))}`,
       "",

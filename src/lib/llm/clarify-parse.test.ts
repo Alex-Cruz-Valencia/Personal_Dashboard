@@ -221,3 +221,17 @@ describe("also (extra outcomes)", () => {
     expect(parse([{ ...main, also: "nope" }])[0].also).toEqual([]);
   });
 });
+
+describe("work and school mail", () => {
+  const school: ClarifyInput = { id: "s1", kind: "email", account: "school", title: "PS6 posted", body: "Due Wednesday", from: "Prof" };
+  it("becomes only a task, an event or done", () => {
+    expect(parse([{ n: 1, outcome: "reply", title: "x" }], [school])).toEqual([]);
+    expect(parse([{ n: 1, outcome: "file", title: "x", label: "Reference" }], [school])).toEqual([]);
+    expect(parse([{ n: 1, outcome: "trash", title: "x" }], [school])).toEqual([]);
+    expect(parse([{ n: 1, outcome: "task", title: "Do PS6", project: "School" }], [school])[0]).toMatchObject({ outcome: "task", projectId: "p-sc" });
+  });
+  it("tells the model which inbox it's in", () => {
+    const { user } = buildClarifyPrompt({ items: [school], projects, labels, todayIso: TODAY, me: "Alex" });
+    expect(user).toContain('kind="email" inbox="school"');
+  });
+});

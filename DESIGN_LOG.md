@@ -18,6 +18,37 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-07 — Clarify covers work and school to-do mail, read-mostly
+
+**Problem / trigger** — The weekly session left out two inboxes. Mail marked to-do in the work
+(DALI) and school accounts lives in Gmail accounts the dashboard reaches only through Composio,
+whose key can also send, draft and delete.
+
+**Decision**
+- Clarify lists conversations under the to-do label in those inboxes too, marked "Work email" or
+  "School email". By default the label has the personal one's name; `COMPOSIO_WORK_TODO_LABEL` and
+  `COMPOSIO_SCHOOL_TODO_LABEL` override it per inbox.
+- The model sees Gmail's preview of the newest message only, re-read on the server, never sent
+  from the browser. These items can become a task, an event, or "done" (taken off the label).
+- No reply drafts, filing or trash there. "Open in Gmail" opens the right account for replying,
+  and **Archive** replaces Trash: it takes the conversation off the label and out of the inbox,
+  with undo.
+- The Composio allowlist grows by one read (`GMAIL_LIST_LABELS`, to find the label's id). A thread
+  may now come off, or go back on, that one user label (`Label_N`, resolved on the server). System
+  labels like TRASH and SPAM are still refused.
+
+**Reasoning** — The never-send rule is enforced in code, and Composio drafts would be a new path
+around it. Opening Gmail costs one click and keeps the guarantee whole. Archive rather than
+trash keeps every Clarify action in those accounts reversible.
+
+**Alternatives considered** — Composio drafts (they break the rule's "drafts only through
+`googleFetch`" guarantee). Trash with undo (irreversible after 30 days, and these are someone
+else's institution's accounts). Full message bodies (bigger reads that Composio truncates to a
+`data_preview`).
+
+**Tradeoffs / open questions** — The model sees less of a work or school email than a personal
+one. If a label name differs from the personal one, it has to be set by hand.
+
 ## 2026-12-07 — One Clarify item can become several things
 
 **Problem / trigger** — Real items often hold more than one action. A lab email needs a reply *and*

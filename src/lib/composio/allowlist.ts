@@ -10,6 +10,8 @@ export const READ_TOOLS = [
   "GMAIL_FETCH_EMAILS",
   "GMAIL_GET_PROFILE",
   "GOOGLECALENDAR_EVENTS_LIST",
+  /** Only to find the to-do label's id, so Clarify can take a thread off it. */
+  "GMAIL_LIST_LABELS",
   /** Reading one message, or its conversation, in full when a row is opened. */
   "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
   "GMAIL_FETCH_MESSAGE_BY_THREAD_ID",
@@ -44,13 +46,21 @@ export class ToolNotAllowedError extends Error {
 
 const labelList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v == null ? [] : [String(v)]);
 
-/** Throws unless this exact call is one the dashboard is allowed to make. */
-export function assertAllowed(slug: string, args: Record<string, unknown>): asserts slug is ComposioTool {
+/** A user label's id ("Label_12"), never a system one like TRASH or SPAM. */
+const USER_LABEL = /^Label_\d{1,12}$/;
+
+/**
+ * Throws unless this exact call is one the dashboard is allowed to make. `todoLabel` is the id of
+ * the account's own to-do label, resolved on the server from its name: a whole conversation may
+ * also be taken off it (Clarify's "clear") or put back on it (undo). Nothing else.
+ */
+export function assertAllowed(slug: string, args: Record<string, unknown>, todoLabel?: string): asserts slug is ComposioTool {
   if (!ALLOWED.has(slug)) throw new ToolNotAllowedError(`Composio tool not allowed: ${slug}`);
   if (slug === "GMAIL_ADD_LABEL_TO_EMAIL" || slug === "GMAIL_MODIFY_THREAD_LABELS") {
+    const extra = slug === "GMAIL_MODIFY_THREAD_LABELS" && todoLabel && USER_LABEL.test(todoLabel) ? todoLabel : null;
     const labels = [...labelList(args.add_label_ids), ...labelList(args.remove_label_ids)];
-    if (!labels.length || labels.some((l) => !LABELS.has(l))) {
-      throw new ToolNotAllowedError("Only INBOX and UNREAD may change through Composio");
+    if (!labels.length || labels.some((l) => !LABELS.has(l) && l !== extra)) {
+      throw new ToolNotAllowedError("Only INBOX, UNREAD and the to-do label may change through Composio");
     }
   }
   // Gmail reads stay on the connected account; never another mailbox by address.

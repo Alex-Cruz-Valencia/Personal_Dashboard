@@ -12,7 +12,8 @@ import type { GCalEvent } from "@/lib/google/calendar";
 import type { Message } from "@/lib/messages";
 import { dayBoundsUtc } from "@/lib/time";
 import { runTool } from "./client";
-import { gmailMessages, mailWaiting, slackMatches, slackWaiting } from "./parse";
+import type { ClarifyItem } from "@/lib/types";
+import { accountTodoItems, findLabelId, gmailMessages, labelQuery, mailWaiting, slackMatches, slackWaiting } from "./parse";
 
 const MESSAGES_TTL_MS = 60_000;
 /** Results per Slack search; much more and Composio sends only a preview. */
@@ -95,6 +96,51 @@ export const getSchoolMail = () => mailbox("school", config.composio.schoolMail)
 /** Which Composio account a channel's actions go through. */
 export function accountFor(channel: "slack" | "work" | "school"): string | undefined {
   return channel === "slack" ? config.composio.slack : channel === "work" ? config.composio.workMail : config.composio.schoolMail;
+}
+
+/* ---------- Clarify: the to-do label in work and school mail ---------- */
+
+const LABEL_TTL_MS = 60 * 60_000;
+
+/** The to-do label's name in that inbox: its own setting, else the personal one's. */
+export const todoLabelName = (channel: "work" | "school") =>
+  (channel === "work" ? config.composio.workTodoLabel : config.composio.schoolTodoLabel) ?? config.google.todoLabel;
+
+/** Its id, which writes need; null when the inbox has no such label. */
+function todoLabelId(channel: "work" | "school", account: string): Promise<string | null> {
+  return cached(`todolabel:${account}`, LABEL_TTL_MS, () =>
+    runTool<unknown>("GMAIL_LIST_LABELS", account, {}).then((d) => findLabelId(d, todoLabelName(channel))),
+  );
+}
+
+/** Conversations under the to-do label in one Composio inbox; [] when that inbox isn't set up. */
+export async function getAccountTodo(channel: "work" | "school"): Promise<ClarifyItem[]> {
+  const account = accountFor(channel);
+  if (!account) return [];
+  return cached(`msgs:todo:${channel}`, MESSAGES_TTL_MS, async () => {
+    const [data, email] = await Promise.all([
+      runTool<unknown>("GMAIL_FETCH_EMAILS", account, { query: labelQuery(todoLabelName(channel)), max_results: 20, verbose: false, include_payload: false }),
+      profileEmail(account).catch(() => undefined),
+    ]);
+    return accountTodoItems(gmailMessages(data), channel, email, new Date());
+  });
+}
+
+/**
+ * Clarify's only writes to these inboxes: take a conversation off the to-do label (and, for
+ * "archive", out of the inbox), or put it back for undo. Never trash, file, draft or send.
+ */
+export async function setAccountTodo(channel: "work" | "school", threadId: string, action: "clear" | "archive" | "restore", inbox = false): Promise<void> {
+  const account = accountFor(channel);
+  if (!account) throw new Error(`Composio ${channel} mail isn't set up`);
+  const label = await todoLabelId(channel, account);
+  if (!label) throw new Error(`No label named ${todoLabelName(channel)} in ${channel} mail`);
+  const args =
+    action === "restore"
+      ? { thread_id: threadId, add_label_ids: inbox ? [label, "INBOX"] : [label] }
+      : { thread_id: threadId, remove_label_ids: action === "archive" ? [label, "INBOX"] : [label] };
+  await runTool("GMAIL_MODIFY_THREAD_LABELS", account, args, label);
+  forgetMessages();
 }
 
 /* ---------- Calendars ---------- */

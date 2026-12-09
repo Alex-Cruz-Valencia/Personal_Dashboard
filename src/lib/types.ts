@@ -391,6 +391,10 @@ export interface ClarifyItem {
   dueDate?: string;
   /** Task: Todoist's P1–P4 (1 = urgent). */
   priority?: 1 | 2 | 3 | 4;
+  /** Email in a Composio inbox (work or school) instead of the personal one. */
+  account?: "work" | "school";
+  /** Email: where it opens in Gmail, in the right account. */
+  url?: string;
   /** Task: labels, duration and deadline already on it. */
   labels?: string[];
   durationMinutes?: number;

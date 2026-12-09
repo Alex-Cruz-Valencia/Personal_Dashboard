@@ -26,8 +26,8 @@ let nextId = 1;
  * Runs one allowed tool on one connected account (its Composio id or alias, e.g.
  * `gmail_buran-hunker`). Throws on anything but a clean success.
  */
-export async function runTool<T>(slug: ComposioTool, account: string, args: Record<string, unknown>): Promise<T> {
-  assertAllowed(slug, args);
+export async function runTool<T>(slug: ComposioTool, account: string, args: Record<string, unknown>, todoLabel?: string): Promise<T> {
+  assertAllowed(slug, args, todoLabel);
   const id = nextId++;
   const res = await fetch(ENDPOINT, {
     method: "POST",
