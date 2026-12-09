@@ -294,7 +294,9 @@
   **Night has no theme:** `sceneSky()` drops `time` then, so the original night sky and Ambient stay untouched; don't add
   a night palette. Partly cloudy, overcast and fog draw as clear under sky themes (no cloud cover or mist over the sky, and not offered in ⚙ Sky weather; Plain keeps them). Clear mornings, noons and afternoons get `Puff` clouds, and birds; noon and afternoon only get dark's blue and light's pale blue
   (default; ⚙ **Light sky** `settings.lightSky`, `?lightsky=cream`, the one exception to no blue in light, with a clay counterpart).
-  Art stays in the background: the top card draws its own sky at 45%; how much page sky shows through cards is ⚙ Card opacity.
+  Art stays in the background: on Glass the top card draws its own sky at 45%; on Solid (2026-12-09) the top card's own scene
+  (and the classic `.hello` / `.weather` scenes) is hidden, so it's as plain as every other card. How much page sky shows
+  through cards is ⚙ Card opacity.
 - **Card opacity** (⚙ Card opacity; one control, a separate value per surface, both in the last block of `globals.css`).
   Every card follows it, the top card too (2026-12-09: on Solid nothing is glassy). Solid surfaces: `settings.cardOpacity`,
   `?opacity=solid|subtle|sheer|frosted`, `data-cards` (100%, 97% default, 85% + blur, 60% + blur), over the page scene day and
@@ -310,6 +312,12 @@
   curve as a full-width band, sun/moon included) or "classic" (`HelloCard` + `WeatherCard`),
   switchable under ⚙ **Top row**. The curve is `TempCurve` (sizes "full" and "wide",
   `refined` = smooth curve, past dimmer than ahead). `?now=14.5` previews another hour.
+- **Calendar heading (2026-12-09):** just "Today" (the date is the top card's) with Now on the right; the Next/Now
+  readout is its own line under it (`.vcal__upnext`): the event's color bar, a quiet label, the name, then
+  `upNextWhen()` (`attention.ts`: "2:45pm · in 1h 44m" / "until 3:45pm · 40 min left"). `upNext()` returns the event;
+  clicking the readout scrolls the calendar to it and pulses its block (`.vcal__event--flash`, 2s; it doesn't open it).
+  × hides the line for that one event (`upNextKey`: day + id or name + start; `lib/upnext-state.ts`, localStorage
+  `dashboard_hidden_upnext`, 2 days, with undo), so the next event brings it back.
 - **Current page layout (2026-10-28):** header + weather, `AttentionStrip`, then
   `DayCalendar` (vertical, Google-Calendar-style day view: `HOUR_PX`, side-by-side
   overlap lanes from `layoutOverlaps()`, a now line (glides each 15s tick, snaps on a jump over 5 min: `nowJumped()` in `use-now.ts`), lands near now; owns the

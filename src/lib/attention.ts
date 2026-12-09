@@ -271,14 +271,43 @@ export function conflictSpans(agenda: AgendaEvent[]): { start: number; end: numb
   return out;
 }
 
+/** What's under way or coming up, with the event itself (for its time, color and detail card). */
+export interface UpNext {
+  mode: "now" | "next";
+  name: string;
+  /** Minutes left (now) or until it starts (next), at least 1. */
+  minutes: number;
+  event: AgendaEvent;
+}
+
 /** "Now: X, 20 min left" or "Next: Y in 1h 5m"; null when the day is clear. */
-export function upNext(agenda: AgendaEvent[], nowHour: number): { mode: "now" | "next"; name: string; minutes: number } | null {
+export function upNext(agenda: AgendaEvent[], nowHour: number): UpNext | null {
   const ev = timed(agenda);
   const current = ev
     .filter((e) => e.start <= nowHour && e.end > nowHour)
     .sort((a, b) => a.end - b.end)[0];
-  if (current) return { mode: "now", name: current.name, minutes: Math.max(1, Math.round((current.end - nowHour) * 60)) };
+  if (current) return { mode: "now", name: current.name, minutes: Math.max(1, Math.round((current.end - nowHour) * 60)), event: current };
   const next = ev.filter((e) => e.start > nowHour).sort((a, b) => a.start - b.start)[0];
-  if (next) return { mode: "next", name: next.name, minutes: Math.max(1, Math.round((next.start - nowHour) * 60)) };
+  if (next) return { mode: "next", name: next.name, minutes: Math.max(1, Math.round((next.start - nowHour) * 60)), event: next };
   return null;
+}
+
+/**
+ * One event on one day, for hiding the calendar's readout (×) for just that event: the next event
+ * gets a readout again, and the same event doesn't come back when it turns from "Next" to "Now".
+ * Work and school events have no id, so their name and start stand in.
+ */
+export function upNextKey(iso: string, e: Pick<AgendaEvent, "id" | "name" | "start">): string {
+  return `${iso}|${e.id ?? e.name}|${e.start}`;
+}
+
+/**
+ * The time half of the calendar's readout: a clock time first, then the countdown, since "2:45pm"
+ * is what you plan around and "in 1h 44m" is how soon. "2:45pm · in 1h 44m" / "until 3:45pm · 40 min left".
+ * `clock` and `span` format an hour and a duration in minutes the way the page does.
+ */
+export function upNextWhen(next: UpNext, clock: (h: number) => string, span: (minutes: number) => string): string {
+  return next.mode === "now"
+    ? `until ${clock(next.event.end)} · ${span(next.minutes)} left`
+    : `${clock(next.event.start)} · in ${span(next.minutes)}`;
 }
