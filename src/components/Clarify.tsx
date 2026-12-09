@@ -7,6 +7,7 @@ import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggesti
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
 import type { SourceIssue } from "@/lib/source-issues";
 import { loadTaskMeta } from "@/lib/task-meta";
+import { addLater, dropLater, isLater, LATER_KEY, readLater, sessionSummary, type LaterMap } from "@/lib/clarify-session";
 import { offerUndo, write } from "@/lib/undo";
 import type { ClarifyItem, Project, Section } from "@/lib/types";
 import { DraftPanel } from "./ReplyQueue";
@@ -79,6 +80,18 @@ interface ApplyContext {
   homes: Homes;
   todayIso: string;
 }
+
+/** How a bulk-applied item reads in the end-of-session summary. */
+const BATCH_RESULT: Record<ClarifySuggestion["outcome"], string> = {
+  task: "Became a task",
+  event: "Went on the calendar",
+  reply: "Answered",
+  waiting: "Waiting on someone",
+  someday: "Moved to Someday",
+  file: "Filed",
+  done: "Already done",
+  trash: "Let go",
+};
 
 /** Where the email opens: its own account's link for work and school mail. */
 const mailLink = (item: ClarifyItem) => item.url ?? gmailLink(item.id);
@@ -247,6 +260,10 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const [applying, setApplying] = useState(false);
   const [batchNote, setBatchNote] = useState<string | null>(null);
   const [cleared, setCleared] = useState(0);
+  /** What each cleared item became this session, for the summary at the end. */
+  const [results, setResults] = useState<string[]>([]);
+  /** Items put off until another day, in this browser only. */
+  const [later, setLater] = useState<LaterMap>({});
   const [suggestions, setSuggestions] = useState<ReadonlyMap<string, Suggestion | null>>(new Map());
   const [aiFailed, setAiFailed] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -273,6 +290,11 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
         setItems(b.items);
         setCalendars(b.calendars ?? []);
         setTodayIso(b.todayIso);
+        try {
+          setLater(readLater(window.localStorage.getItem(LATER_KEY), b.todayIso));
+        } catch {
+          /* private mode: nothing was put off */
+        }
         setNowHour(b.nowHour);
         setIssues(b.issues ?? []);
         setSample(Boolean(b.sample));
@@ -299,7 +321,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     root.current?.focus({ preventScroll: true });
   }, []);
 
-  const shown = (items ?? []).filter((i) => filter === "all" || i.kind === filter);
+  const waiting = (items ?? []).filter((i) => !isLater(later, i.id, todayIso));
+  const shown = waiting.filter((i) => filter === "all" || i.kind === filter);
   const shownIds = shown.map((i) => i.id);
   const current = shown.find((i) => i.id === selected) ?? shown[0] ?? null;
   const homes = findHomes(projects);
@@ -379,6 +402,22 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     [suggestions, answers, asking, dropAsk],
   );
 
+  /** Put the item off until tomorrow, on this browser; nothing changes in Todoist or Gmail. */
+  const putOff = (item: ClarifyItem) => {
+    const save = (next: LaterMap) => {
+      setLater(next);
+      try {
+        window.localStorage.setItem(LATER_KEY, JSON.stringify(next));
+      } catch {
+        /* private mode: it still works for this visit */
+      }
+    };
+    open(nextAfter(shownIds, item.id));
+    const before = later;
+    save(addLater(later, item.id, todayIso));
+    offerUndo("Back tomorrow", async () => save(dropLater(before, item.id)));
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The rest of the page is still in use, so only keys pressed in here count.
@@ -398,6 +437,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
         e.preventDefault();
         step(-1);
       } else if (key === "x" && current && ready(current)) toggle(current.id);
+      else if (key === "l" && current) putOff(current);
       else if (/^[1-4]$/.test(e.key) && current) {
         // 1–4 pick an answer to the question on screen, like tapping it.
         const choice = suggestions.get(current.id)?.ask?.choices[Number(e.key) - 1];
@@ -455,6 +495,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     open(nextAfter(shownIds, item.id));
     forget(new Set([item.id]));
     setCleared((n) => n + 1);
+    const result = taken?.text ?? "";
+    setResults((r) => [...r, result]);
     // What it became shows up on the calendar and task list right away.
     router.refresh();
     if (!taken) return;
@@ -462,6 +504,10 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       await taken.undo();
       setItems((list) => (list ? [item, ...list] : list));
       setCleared((n) => n - 1);
+      setResults((r) => {
+        const i = r.lastIndexOf(result);
+        return i < 0 ? r : [...r.slice(0, i), ...r.slice(i + 1)];
+      });
     });
   };
 
@@ -493,17 +539,20 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     if (current && gone.has(current.id)) open(shownIds.find((id) => !gone.has(id)) ?? null);
     forget(gone);
     setCleared((n) => n + done.length);
+    setResults((r) => [...r, ...done.map((d) => BATCH_RESULT[suggestions.get(d.item.id)?.outcome ?? "task"])]);
     router.refresh();
     offerUndo(`${done.length} ${done.length === 1 ? "item" : "items"} clarified`, async () => {
       // Newest first, the reverse of how they were made.
       for (const d of [...done].reverse()) await d.taken.undo();
       setItems((list) => (list ? [...done.map((d) => d.item), ...list] : list));
       setCleared((n) => n - done.length);
+      setResults((r) => r.slice(0, Math.max(0, r.length - done.length)));
     });
   };
 
-  const total = (items ?? []).length;
-  const count = (k: Filter) => (items ?? []).filter((i) => k === "all" || i.kind === k).length;
+  const total = waiting.length;
+  const putOffCount = (items ?? []).length - waiting.length;
+  const count = (k: Filter) => waiting.filter((i) => k === "all" || i.kind === k).length;
   const pct = total + cleared > 0 ? Math.round((cleared / (total + cleared)) * 100) : 0;
   const allReadyTicked = readyShown.length > 0 && readyShown.every((i) => checked.has(i.id));
 
@@ -578,8 +627,19 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
 
       {items && !failed && shown.length === 0 ? (
         <div className="clarify__end">
-          <p className="clarify__end-big">All clear.</p>
-          <p className="clarify__note">{total ? "Nothing here in this view." : "Nothing here needs clarifying."}</p>
+          <p className="clarify__end-big">{results.length ? `${results.length} clarified. All clear.` : "All clear."}</p>
+          {results.length ? (
+            <ul className="clarify__summary" aria-label="This session">
+              {sessionSummary(results).map((r) => (
+                <li key={r.text}>
+                  <span className="clarify__summary-n">{r.count}×</span> {r.text}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="clarify__note">
+            {total ? "Nothing here in this view." : putOffCount ? `${putOffCount} put off until tomorrow.` : "Nothing here needs clarifying."}
+          </p>
           <button type="button" className="rq__btn" onClick={onExit}>
             Back to tasks
           </button>
@@ -639,6 +699,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                 ai={ai}
                 onCleared={(taken) => remove(current, taken)}
                 onNext={shown.length > 1 ? () => step(1) : undefined}
+                onLater={todayIso ? () => putOff(current) : undefined}
               />
             ) : null}
           </div>
@@ -667,6 +728,7 @@ function ClarifyCard({
   ai,
   onCleared,
   onNext,
+  onLater,
   asking,
   answered,
   askNote,
@@ -696,6 +758,8 @@ function ClarifyCard({
   onCleared: (taken?: Taken | void) => void;
   /** Open the next row; absent when this is the only one. */
   onNext?: () => void;
+  /** Hide it until tomorrow, on this browser. */
+  onLater?: () => void;
 }) {
   const isEmail = item.kind === "email";
   const [outcome, setOutcome] = useState<"task" | "event" | "reply" | "file">("task");
@@ -1268,6 +1332,11 @@ function ClarifyCard({
               {isEmail ? "Trash" : "Delete"}
             </button>
           )}
+          {onLater ? (
+            <button type="button" className="rq__btn" disabled={busy} onClick={onLater} title="Back tomorrow, on this browser (L)">
+              Later
+            </button>
+          ) : null}
           {onNext ? (
             <button type="button" className="rq__btn clarify__skip" disabled={busy} onClick={onNext} title="Press S or J (K goes back)">
               Next

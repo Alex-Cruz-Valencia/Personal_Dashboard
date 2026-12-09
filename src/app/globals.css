@@ -2657,6 +2657,9 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .clarify__clash { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--warning, var(--ink)); padding-left: 10px; border-left: 3px solid var(--mark-warning); }
 .clarify__wait { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
 .rq__btn.is-on { border-color: var(--accent); }
+/* Clarify phase 7: end-of-session summary */
+.clarify__summary { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--ink); }
+.clarify__summary-n { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink-soft); }
 /* Clarify phase 3: extra outcomes from one item */
 .clarify__also { display: grid; gap: 6px; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); }
 .clarify__also-row { display: grid; grid-template-columns: 24px auto 1fr; align-items: center; gap: 4px 8px; min-height: 44px; }

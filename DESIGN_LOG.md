@@ -18,6 +18,33 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-07 — Clarify session polish: Later, and a summary at the end
+
+**Problem / trigger** — A weekly session hits items that can't be decided today: waiting on a
+fact, or too big to think about now. Next only skipped an item for the rest of the visit. At the
+end, "All clear" said nothing about what the session had done.
+
+**Decision**
+- **Later** (button, or the L key) puts the item off until tomorrow, in this browser only
+  (localStorage `dashboard_clarify_later`, at most 200 entries). Nothing changes in Todoist or
+  Gmail, and Undo brings it straight back. Put-off items drop out of the counts, and the end screen
+  says how many are waiting until tomorrow.
+- The end screen sums up the session: "5 clarified. All clear.", then what the items became,
+  grouped ("2× Task added, email cleared", "1× Moved to Someday"). Undoing an item takes it off the
+  tally.
+
+**Reasoning** — "Come back later" should cost nothing and leave no trace in the real tools. A
+date-stamped note in Todoist would be another thing to clean up. The summary is the closure a
+weekly review needs, built from the same toast texts so it can't disagree with what happened.
+
+**Alternatives considered** — Snoozing in Todoist by giving the task a date (it would leave the
+Inbox, which is the opposite of "not decided yet"). Syncing Later across devices through Redis
+(not worth a store for a one-day hide). A summary that lists every item by name (long, and the
+undo toasts already showed each one).
+
+**Tradeoffs / open questions** — Later is per browser: an item put off on the laptop still shows
+on the phone.
+
 ## 2026-12-07 — The Saturday batch starts as a read-only MCP tool
 
 **Problem / trigger** — The weekly review is easier as one conversation: "here's everything in my
