@@ -10,7 +10,7 @@ export function DashboardNav({ active }: { active: "day" | "health" }) {
   const current = useSearchParams();
   const [dismissed, setDismissed] = useState<string | null>(null);
   const params = new URLSearchParams();
-  for (const key of ["theme", "palette", "look", "cal", "surface", "motion", "background", "skytheme", "skypart", "skyweather", "lightsky", "timeFormat", "time", "density", "dayStart", "dayEnd", "weatherStart", "windDown", "noteStyle", "past", "top", "lat", "lon", "tz"]) {
+  for (const key of ["theme", "palette", "look", "cal", "surface", "motion", "background", "opacity", "skytheme", "skypart", "skyweather", "lightsky", "timeFormat", "time", "density", "dayStart", "dayEnd", "weatherStart", "windDown", "noteStyle", "past", "top", "lat", "lon", "tz"]) {
     const value = current.get(key);
     if (value !== null) params.set(key, value);
   }

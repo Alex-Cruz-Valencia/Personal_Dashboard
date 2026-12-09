@@ -1891,6 +1891,12 @@ a:hover { color: var(--ink); text-decoration: underline; }
 }
 .vcal__eod-spacer { flex: 0 0 auto; height: 0; }
 .vcal--full .vcal__eod-spacer { height: var(--eod-h); }
+/* "That's the day" is all or nothing (endOfDayShown): when it shows, it is the whole calendar,
+   exactly the scroller's height, so there's nothing to scroll and no hours peeking above it. */
+.vcal--done .vcal__eod { flex: 1 0 auto; min-height: max(220px, var(--view-h, 240px)); }
+.vcal--done .vcal__eod .eod__title { margin-top: clamp(12px, 14cqh, 72px); }
+.eod__hours { margin: 6px 0 0; padding: 4px 8px; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-faint); cursor: pointer; border-radius: 6px; }
+.eod__hours:hover { color: var(--ink-soft); background: var(--row-hover, transparent); }
 
 /* the greeting card has its own scene too (stars, clouds, rain; no sun or moon) */
 .hello { position: relative; overflow: hidden; }
@@ -3062,4 +3068,28 @@ a:hover { color: var(--ink); text-decoration: underline; }
 @media (max-width: 600px) {
   .mfull { padding: 12px; }
   .mfull__to, .mfull__body, .mfull__quoted, .mfull__files { margin-left: 0; }
+}
+
+/* ---- ⚙ Card opacity (settings.cardOpacity, ?opacity=, data-cards on .morning) ----
+   One opacity for every working card over the page scene, day and night, so the calendar and the
+   task card always match (the night sky and Plain sky used to leave them at 60% + blur, and the
+   bright corner of the night sky sat behind the mostly empty task card). Only with solid surfaces:
+   Glass has its own tokens. The top card (.card--scene, classic .weather/.hello) keeps its own,
+   since it carries its own scene. Colors come from --surface, so light, clay and dark all follow. */
+.morning--scene:not(.morning--glass) { --card-alpha: 97%; --card-blur: none; }
+.morning--scene:not(.morning--glass)[data-cards="solid"] { --card-alpha: 100%; }
+.morning--scene:not(.morning--glass)[data-cards="sheer"] { --card-alpha: 85%; --card-blur: blur(8px); }
+.morning--scene:not(.morning--glass)[data-cards="frosted"] { --card-alpha: 60%; --card-blur: blur(3px); }
+.morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn):not(.card--scene, .weather, .hello) {
+  background: color-mix(in srgb, var(--surface) var(--card-alpha), transparent);
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
+}
+/* Asked for less transparency or more contrast: always solid. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn):not(.card--scene, .weather, .hello) {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

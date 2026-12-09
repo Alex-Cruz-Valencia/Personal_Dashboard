@@ -291,10 +291,15 @@
   `?skyweather=`) hold the sky at a pick (Night means the original sky and always shows the page dark; under Daylight the page follows the picked hour), "auto" by default; they change the sky only, never the clock, greeting or forecast
   text, so scenes get `isDay` and `time` from `sceneSky()`. `Ambient` wears the same skies and follows the page's theme
   and palette (`.ambient--sky`); its old sun-driven look remains under Plain. Glass's `SkyTint` is still separate.
-  **Night has no theme:** `sceneSky()` drops `time` then, so the original night sky, cards and Ambient stay untouched; don't add
+  **Night has no theme:** `sceneSky()` drops `time` then, so the original night sky and Ambient stay untouched; don't add
   a night palette. Partly cloudy, overcast and fog draw as clear under sky themes (no cloud cover or mist over the sky, and not offered in ⚙ Sky weather; Plain keeps them). Clear mornings, noons and afternoons get `Puff` clouds, and birds; noon and afternoon only get dark's blue and light's pale blue
   (default; ⚙ **Light sky** `settings.lightSky`, `?lightsky=cream`, the one exception to no blue in light, with a clay counterpart).
-  Art stays in the background: working cards are 97% opaque under sky themes, the top card is see-through with its sky at 45%.
+  Art stays in the background: the top card is see-through with its sky at 45%.
+- **Card opacity** (2026-12-08, ⚙ Card opacity, `settings.cardOpacity`, `?opacity=solid|subtle|sheer|frosted`, `data-cards`
+  on `.morning`): one opacity for every working card over the page scene, day and night (Solid 100%, Subtle 97% default,
+  Sheer 85% + blur, Frosted 60% + blur). Its block is the last in `globals.css`; it skips the top card (`.card--scene`,
+  `.weather`, `.hello`) and Glass, and goes solid under `prefers-reduced-transparency` / `prefers-contrast: more`. Shown in ⚙
+  only with Solid surfaces, Scene background and Motion on. Colors come from `--surface`, so palettes need nothing extra.
 - **Ambient** (`Ambient.tsx`): a full-screen clock over the sky (`WeatherScene` page variant with
   `fenced={false}` so meteors aren't cut out), opened by clicking the clock (`AmbientClock`, Enter/Space
   too; no button on the page); any key/click exits.
@@ -324,9 +329,12 @@
   marker); no quotes around names. From `settings.windDown` (default 21,
   ⚙ "Wind down at") the note is a fixed wind-down line (no AI call) and
   `PlanCard` hides suggestions; before it, free time is capped at wind-down.
-  The calendar's "That's the day" scene (`EndOfDay`) starts at this hour or at
-  nightfall (`eveningFrom()` in `day-part.ts`: sunset + dusk), whichever is first;
-  with nothing left today it then replaces the hours entirely. It shows **Tomorrow at a glance**
+  The calendar's "That's the day" scene (`EndOfDay`) is all or nothing (2026-12-08): `endOfDayShown()` in
+  `day-part.ts` shows it once it's evening (`eveningFrom()`: wind-down or nightfall, sunset + dusk, whichever is
+  first) and no timed event (free ones too) is still ahead or under way; then it fills the whole calendar card
+  (`.vcal--done`) and the hours go. Otherwise no scene at all, never part of the card. "Today's hours" (or a firm
+  pull up) brings the hours back, opening on now; "Now" returns to the scene. `?now=` holds the calendar at that
+  hour (`TodayInfo.preview`), so each state can be previewed. It shows **Tomorrow at a glance**
   (`tomorrowGlance()` in `lib/tomorrow-glance.ts`: first timed event, `weather.tomorrow`, top task),
   from the week strip's tomorrow and the 2-day forecast; no extra fetch. The page-wide
   `WeatherScene` (variant "page") adds meteors on clear nights and drifting
