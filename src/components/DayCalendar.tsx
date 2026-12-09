@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { upNext } from "@/lib/attention";
 import { endOfDayShown } from "@/lib/day-part";
 import { hideBanner, showBanner, useHiddenBanners } from "@/lib/banner-state";
-import { dateLineFor, decimalHourToTimeInput, formatHour, layoutOverlaps } from "@/lib/format";
+import { decimalHourToTimeInput, formatHour, layoutOverlaps } from "@/lib/format";
 import { cascade, hourLabel, shortSpan, shortTime } from "@/lib/gcal-look";
 import { isTaskBlock, minutesLabel, taskMinutes } from "@/lib/plan";
 import { draggedTask, setDraggedTask } from "@/lib/task-drag";
@@ -493,7 +493,6 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
         <h2 className="card__title">
           <SourceMark source="gcal" />
           Today
-          <span className="vcal__date">{dateLineFor(today.iso)}</span>
           <StaleTag source={source} reconnect={reconnect} />
         </h2>
         {headExtra}
