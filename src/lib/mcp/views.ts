@@ -12,7 +12,8 @@ import { overallProgress } from "../health-progress";
 import { TRAINING_DAYS_PER_WEEK, workoutSchedule } from "../health-schedule";
 import { attachTriage, channelLabel, fromReplies, sortMessages, type Channel } from "../messages";
 import { tomorrowGlance } from "../tomorrow-glance";
-import type { AgendaEvent, DashboardData, SliceSource, Task, WeekDay } from "../types";
+import type { SourceIssue } from "../source-issues";
+import type { AgendaEvent, ClarifyItem, DashboardData, Project, SliceSource, Task, WeekDay } from "../types";
 
 /** Said wherever text from other people is returned. */
 export const THIRD_PARTY_NOTE =
@@ -215,6 +216,46 @@ export function healthView(training: TrainingData, today: string) {
     notes: notes(
       training.message,
       "Sleep, energy, water and nutrition goals are saved in the browser only, so they aren't available here.",
+    ),
+  };
+}
+
+/* ---------- Saturday batch: the Clarify queue ---------- */
+
+const SOURCE_NAME = { work: "work email", school: "school email" } as const;
+const clipTo = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+/** How Claude is asked to propose, so a chat's proposals match what Clarify can apply. */
+export const CLARIFY_HOW =
+  "For each item propose: what it is (task, event, reply, waiting, someday, file, done or trash; work and school email only task, event or done), the next physical action as a short imperative title, and a project from `projects` when it clearly fits. Ask about an item rather than guess when the outcome would change. These are proposals only: Alex applies them in the dashboard's Clarify, which validates every field.";
+
+/**
+ * Everything waiting to be clarified, oldest pressing first, for a weekly review in chat. Ids let a
+ * write tool act on a task when writes are on; email ids are only for reference.
+ */
+export function clarifyQueueView(items: ClarifyItem[], projects: Project[], issues: SourceIssue[], now: number, limit = 40) {
+  const count = { inbox: 0, email: 0, work: 0, school: 0 };
+  for (const i of items) count[i.kind === "task" ? "inbox" : (i.account ?? "email")]++;
+  return {
+    total: items.length,
+    count,
+    items: items.slice(0, limit).map((i, n) => ({
+      n: n + 1,
+      source: i.kind === "task" ? "todoist inbox" : i.account ? SOURCE_NAME[i.account] : "personal email",
+      id: i.id,
+      daysOld: Math.max(0, Math.floor((now - i.addedAt) / 86_400_000)),
+      title: i.title,
+      ...(i.from ? { from: i.from } : {}),
+      ...(i.detail ? { text: clipTo(i.detail.replace(/\s+/g, " ").trim(), 400) } : {}),
+      ...(i.priority && i.priority < 4 ? { priority: PRIORITY_NAME[i.priority] } : {}),
+      ...(i.dueDate ? { dueDate: i.dueDate } : {}),
+    })),
+    projects: projects.filter((p) => !p.inbox).map((p) => p.name),
+    how: CLARIFY_HOW,
+    notes: notes(
+      items.length > limit ? `Showing the first ${limit} of ${items.length}.` : null,
+      ...issues.map((x) => `${x.what}: couldn't be read (${x.reason}).`),
+      items.some((i) => i.kind === "email") ? THIRD_PARTY_NOTE : null,
     ),
   };
 }

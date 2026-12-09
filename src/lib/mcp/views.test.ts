@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MOCK_AGENDA, MOCK_ARC, MOCK_DAY_NOTE, MOCK_REPLIES, MOCK_TASKS, MOCK_TODAY, MOCK_USER, MOCK_WEATHER } from "../mock-data";
 import type { TrainingData } from "../health";
 import type { DashboardData } from "../types";
-import { healthView, messagesView, THIRD_PARTY_NOTE, todayView, tomorrowView, weekView } from "./views";
+import { clarifyQueueView, healthView, messagesView, THIRD_PARTY_NOTE, todayView, tomorrowView, weekView } from "./views";
 
 function data(over: Partial<DashboardData> = {}): DashboardData {
   return {
@@ -128,5 +128,34 @@ describe("healthView", () => {
     expect(v.today).toMatchObject({ weekday: "Monday", restDay: false, plannedRoutines: ["Push (Mon)"], completed: ["Push (60 min)"] });
     expect(v.last7Days).toEqual({ trainingDays: 2, target: 5 });
     expect(v.notes?.join(" ")).toContain("browser only");
+  });
+});
+
+describe("clarifyQueueView", () => {
+  const now = Date.parse("2026-12-12T12:00:00Z");
+  const day = 86_400_000;
+  const items = [
+    { kind: "task" as const, id: "t1", title: "evie thing", addedAt: now - 9 * day, priority: 1 as const, dueDate: "2026-12-12" },
+    { kind: "email" as const, id: "e1", title: "Lab", from: "Dana", detail: "Can you\n\ncome   Tuesday?", addedAt: now - 2 * day },
+    { kind: "email" as const, account: "school" as const, id: "s1", title: "PS6", detail: "x".repeat(500), addedAt: now },
+  ];
+  const projects = [
+    { id: "in", name: "Inbox", inbox: true },
+    { id: "sc", name: "School" },
+  ];
+  it("counts by source and shapes each item", () => {
+    const v = clarifyQueueView(items, projects, [], now);
+    expect(v.count).toEqual({ inbox: 1, email: 1, work: 0, school: 1 });
+    expect(v.items[0]).toEqual({ n: 1, source: "todoist inbox", id: "t1", daysOld: 9, title: "evie thing", priority: "P1", dueDate: "2026-12-12" });
+    expect(v.items[1]).toMatchObject({ source: "personal email", from: "Dana", text: "Can you come Tuesday?" });
+    expect(v.items[2].source).toBe("school email");
+    expect(v.items[2].text).toHaveLength(400);
+    expect(v.projects).toEqual(["School"]);
+    expect(v.notes).toContain(THIRD_PARTY_NOTE);
+  });
+  it("says what it left out and what couldn't be read", () => {
+    const v = clarifyQueueView(items.slice(0, 1), projects, [{ service: "google", what: "Emails labeled @@TO-DO", reason: "Google needs reconnecting", fix: "", kind: "auth" } as never], now, 1);
+    expect(v.notes).toEqual(["Emails labeled @@TO-DO: couldn't be read (Google needs reconnecting)."]);
+    expect(clarifyQueueView(items, projects, [], now, 2).notes[0]).toBe("Showing the first 2 of 3.");
   });
 });
