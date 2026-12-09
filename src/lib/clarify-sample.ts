@@ -82,7 +82,16 @@ export function sampleSuggestion(id: string, answers: ClarifyAnswer[], todayIso:
     return make({ outcome: "task", title: "Send Evie the budget numbers", projectId: project?.id ?? null, priority: 3, duration: 15, taskLabels: ["computer"], reason: project ? `you said ${project.name}` : "best guess" });
   }
   if (id === "sample-e1") {
-    return make({ outcome: "event", title: "Lab meeting", date: plusDays(todayIso, 4), start: "15:00", end: "16:00", calendarId: "sample-lab-calendar", reason: "a meeting with a time" });
+    return make({
+      outcome: "event",
+      title: "Lab meeting",
+      date: plusDays(todayIso, 4),
+      start: "15:00",
+      end: "16:00",
+      calendarId: "sample-lab-calendar",
+      reason: "a meeting with a time, and something to bring",
+      also: [{ outcome: "task", title: "Finish the draft figures for lab meeting", projectId: "sample-school", date: plusDays(todayIso, 3), start: null, end: null, priority: 2, clash: null }],
+    });
   }
   if (id === "sample-t3") {
     return make({

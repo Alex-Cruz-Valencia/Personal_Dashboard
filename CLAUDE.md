@@ -265,6 +265,10 @@
   `clash` (server-computed by `clashWith` from `getAgenda`, never from the model; `GET /api/events/day` re-checks in the
   form). Writes go through `planTaskEdit`/`planWaiting` (`clarify-batch.ts`), which return the patch and its exact undo;
   labels are only added. `POST /api/events` takes `calendarId`, checked against `listWritableCalendars()`.
+- **Clarify extras** (phase 3): `ClarifySuggestion.also` holds up to `MAX_EXTRAS` (2) `ClarifyExtra` tasks/events
+  (`parseExtras`: events need a full time; none for trash). `makeExtras` in `Clarify.tsx` writes them *before* the main
+  outcome, once (`extrasMade` ref), and the main failing takes them back; one undo covers all. `batchReady` needs every
+  extra ready; `markClashes` checks extra events too.
 - **Day review** (`DayReview.tsx`, `ReviewPrompt.tsx`, `lib/day-review.ts`, open state in `lib/review-state.ts`):
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue

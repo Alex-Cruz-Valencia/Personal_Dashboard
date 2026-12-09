@@ -18,6 +18,37 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-07 — One Clarify item can become several things
+
+**Problem / trigger** — Real items often hold more than one action. A lab email needs a reply *and*
+the meeting on the calendar; an assignment is a task *and* a draft due earlier. Clarify turned each
+item into exactly one thing, so the second action was lost or had to be typed by hand.
+
+**Decision**
+- The model may add up to two extras ("also") to a suggestion. Each extra is a task or an event,
+  checked like the main outcome: real projects only, and an event needs a date, a start and an end.
+  An extra is dropped if it repeats the main title or if the item is being trashed.
+- The card lists the extras under "Also make". Each has a tickbox and an editable title, and is on
+  by default. The row says "+1 event" or "+2 more".
+- The extras are made first, then the main outcome. If the main write fails, the extras are taken
+  back, so nothing is half done. A retry doesn't make them twice. One undo removes the whole set.
+- Each extra's notes link back to where it came from (the email, or the Inbox task).
+- Bulk apply includes the extras. A row is ready only when every extra is ready: a task needs a
+  project, and an event must not clash.
+
+**Reasoning** — Clearing an item should capture everything it asked of you, in one click, without
+splitting a single action into steps (the prompt forbids that). Keeping the extras visible and
+untickable keeps the person in charge. Writing extras before the main outcome means a failure
+leaves the source item where it was, rather than filed with its follow-ups missing.
+
+**Alternatives considered** — An unlimited list of sub-outcomes (too easy for the model to pad).
+Todoist subtasks (they hide the event half, and the extras usually belong to different projects).
+Making the extras after the main write (a failure there would lose them silently).
+
+**Tradeoffs / open questions** — Extras get only a title, a project, a date and a priority. Sections,
+labels and durations stay on the main outcome. Undo is several reverse writes, and one failing
+midway leaves part of the set.
+
 ## 2026-12-07 — A message row opens in place to the whole message, looking like Gmail or Slack
 
 **Problem.** A Messages row shows a line or two of preview. That's often not enough to decide whether to

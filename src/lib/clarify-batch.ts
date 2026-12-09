@@ -38,6 +38,13 @@ export function shortDate(iso: string, todayIso: string): string {
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+/** "+1 task", "+1 event", "+2 more" for the row. */
+export function extrasNote(s: ClarifySuggestion): string {
+  if (!s.also.length) return "";
+  if (s.also.length === 1) return `+1 ${s.also[0].outcome}`;
+  return `+${s.also.length} more`;
+}
+
 /** The suggestion in a few words for the row: "Task · Evergreen / Ops · Fri · 30m", "Event · Thu Dec 10 3pm · Lab". */
 export function suggestionLine(
   s: ClarifySuggestion,
@@ -80,6 +87,8 @@ export function suggestionLine(
  */
 export function batchReady(item: ClarifyItem, s: ClarifySuggestion | null | undefined, homes: Homes): boolean {
   if (!s || s.ask || s.id !== item.id) return false;
+  // Every extra has to be ready too: a task with a home, an event with nothing booked then.
+  if (!s.also.every((x) => (x.outcome === "task" ? Boolean(x.projectId) : !x.clash))) return false;
   switch (s.outcome) {
     case "task":
       return Boolean(s.projectId && s.title.trim());

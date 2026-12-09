@@ -181,3 +181,43 @@ describe("phase 2 fields", () => {
   });
 });
 
+
+describe("also (extra outcomes)", () => {
+  const main = { n: 2, outcome: "reply", title: "Answer Prof about Tuesday" };
+  it("keeps a task and a full-time event, at most two", () => {
+    const [s] = parse([
+      {
+        ...main,
+        also: [
+          { outcome: "task", title: "Draft figures", project: "school", date: "2026-12-07", priority: 2 },
+          { outcome: "event", title: "Lab meeting", date: "2026-12-08", start: "15:00", end: "16:00" },
+          { outcome: "task", title: "A third thing" },
+        ],
+      },
+    ]);
+    expect(s.also).toEqual([
+      { outcome: "task", title: "Draft figures", projectId: "p-sc", date: "2026-12-07", start: null, end: null, priority: 2, clash: null },
+      { outcome: "event", title: "Lab meeting", projectId: null, date: "2026-12-08", start: "15:00", end: "16:00", priority: 4, clash: null },
+    ]);
+  });
+  it("drops events without a whole time, other outcomes, repeats and the main title", () => {
+    const [s] = parse([
+      {
+        ...main,
+        also: [
+          { outcome: "event", title: "No end", date: "2026-12-08", start: "15:00" },
+          { outcome: "trash", title: "Bin it" },
+          { outcome: "task", title: "answer prof about tuesday" },
+          { outcome: "task", title: "Once" },
+        ],
+      },
+    ]);
+    expect(s.also.map((x) => x.title)).toEqual(["Once"]);
+    const [t] = parse([{ ...main, also: [{ outcome: "task", title: "Twice" }, { outcome: "task", title: "TWICE", project: "Inbox" }, { outcome: "task", title: "Inbox home", project: "Inbox" }] }]);
+    expect(t.also.map((x) => [x.title, x.projectId])).toEqual([["Twice", null], ["Inbox home", null]]);
+  });
+  it("is empty when the item is thrown away or the field is junk", () => {
+    expect(parse([{ n: 1, outcome: "trash", title: "x", also: [{ outcome: "task", title: "y" }] }])[0].also).toEqual([]);
+    expect(parse([{ ...main, also: "nope" }])[0].also).toEqual([]);
+  });
+});
