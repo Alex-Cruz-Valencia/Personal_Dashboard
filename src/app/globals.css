@@ -3081,6 +3081,10 @@ a:hover { color: var(--ink); text-decoration: underline; }
   -webkit-backdrop-filter: var(--card-blur);
   backdrop-filter: var(--card-blur);
 }
+/* Solid surfaces mean solid cards, the top card too: its own scene (sky wash, sun glow, clouds, rain)
+   is Glass-only, so on Solid the top card is the same plain surface as every other card. Covers the
+   classic top row's greeting and weather cards as well. */
+.morning:not(.morning--glass) :is(.card--scene, .hello, .weather) > .scene { display: none; }
 /* Glass surfaces (settings.glassOpacity, ?glass=, data-glass on .morning): the same knob, with
    Glass's own default ("frosted" = the --glass-fill it was designed with). Set on .morning, so the
    cards inherit it and the portalled popovers keep their stronger fill. */
@@ -3105,3 +3109,26 @@ a:hover { color: var(--ink); text-decoration: underline; }
     backdrop-filter: none;
   }
 }
+
+/* ---- the calendar's Next / Now readout (2026-12-09) ----
+   Its own line under "Today" instead of trailing the heading at a smaller size: one clear focal
+   point (the event name), a quiet label, the clock time before the countdown, and the event's own
+   color as a short bar (a mark, so --mark-* / --ev, never text). The whole line opens the event. */
+.vcal__head .vcal__upnext { order: 3; flex: 1 0 100%; margin-top: -4px; }
+.vcal__upnext-btn {
+  --upnext: var(--mark-meeting);
+  display: flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 100%;
+  padding: 5px 10px 5px 12px; margin-left: -2px; position: relative;
+  font: inherit; font-size: 14px; text-align: left; color: var(--ink);
+  background: color-mix(in srgb, var(--upnext) 8%, transparent); border: 0; border-radius: 6px; cursor: pointer;
+}
+.vcal__upnext-btn::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: 2px; background: var(--upnext); }
+.vcal__upnext-btn:hover { background: color-mix(in srgb, var(--upnext) 14%, transparent); }
+.vcal__upnext--focus { --upnext: var(--mark-focus); }
+.vcal__upnext--personal { --upnext: var(--mark-personal); }
+.vcal__upnext-btn[data-color] { --upnext: var(--ev); }
+.vcal__upnext .vcal__tag { flex: 0 0 auto; }
+.vcal__upnext .vcal__name { flex: 0 1 auto; }
+.vcal__upnext .vcal__when { flex: 0 0 auto; }
+/* The heading row is just "Today" (+ alerts) and the Now button, which keeps to the right. */
+.vcal__head .vcal__now-btn { margin-left: auto; }

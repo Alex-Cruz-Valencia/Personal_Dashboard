@@ -3934,3 +3934,31 @@ day the calendar is. The freed space goes to the next event's name.
 reuses that line); keep both (redundant).
 
 **Tradeoffs.** Scrolled past the top card, the calendar no longer names the date, only "Today".
+
+## 2026-12-09 — On Solid the top card is plain; the calendar's Next readout gets its own line
+
+**Problem.** With Solid surfaces and solid cards, the top card still looked like glass: its own
+scene (a sky wash, sun glow and clouds) drew inside it, so it never matched the plain cards below.
+Separately, with the date gone from the calendar heading, the Next readout ran straight on from
+"Today" at a smaller size, in three shades of gray ("Next · name · in 1h 44m"), so it read as a
+broken heading rather than a piece of information, and it only said how soon, not when.
+
+**Decision.** On Solid, the top card's own scene (and the classic greeting and weather cards')
+is hidden: every card is the same plain surface. Glass keeps the scenes. The calendar heading is
+"Today" with Now on the right; the readout moves to its own line underneath, as one clickable unit:
+the event's color bar, a quiet "Next"/"Now" label, the name as the one focal point, then the clock
+time before the countdown ("2:45pm · in 1h 44m", "until 3:45pm · 40 min left"). Clicking it
+opens the event, like its block on the calendar.
+
+**Reasoning.** "Solid" should look solid. For the readout: hierarchy (the heading stands alone,
+the status sits under it), proximity and common region (label, name and time grouped on a tinted
+line, separate from the title), and recognition over recall (a clock time you can plan around,
+plus the countdown for urgency). The color bar reuses the calendar's own marker, so the readout
+visibly points at that event.
+
+**Alternatives.** Keep the top card's scene on Solid at low strength (still not solid); a pill on
+the heading row (crowds "Today" and the Now button and truncates sooner); countdown only (what it
+was); clock time only (loses the urgency).
+
+**Tradeoffs.** On Solid the top card loses its weather animation (Glass still has it). The readout
+takes one extra line of height in the calendar card.

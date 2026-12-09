@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent, type WheelEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { upNext } from "@/lib/attention";
+import { upNext, upNextWhen } from "@/lib/attention";
 import { endOfDayShown } from "@/lib/day-part";
 import { hideBanner, showBanner, useHiddenBanners } from "@/lib/banner-state";
 import { decimalHourToTimeInput, formatHour, layoutOverlaps } from "@/lib/format";
@@ -518,12 +518,19 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
             </button>
           </div>
         ) : next ? (
-          <div className="vcal__status" aria-live="polite">
-            <span className="vcal__tag">{next.mode === "now" ? "Now" : "Next"}</span>
-            <span className="vcal__name">{next.name}</span>
-            <span className="vcal__when">
-              {next.mode === "now" ? `${minutesLabel(next.minutes)} left` : `in ${minutesLabel(next.minutes)}`}
-            </span>
+          // Its own line under the heading: the event's color bar, a quiet label, the name, then the
+          // clock time before the countdown. Opens the event, like its block on the calendar.
+          <div className="vcal__status vcal__upnext" aria-live="polite">
+            <button
+              type="button"
+              className={`vcal__upnext-btn vcal__upnext--${next.event.kind}`}
+              data-color={next.event.color}
+              onClick={(ev) => open(next.event, ev.currentTarget)}
+            >
+              <span className="vcal__tag">{next.mode === "now" ? "Now" : "Next"}</span>
+              <span className="vcal__name">{next.name}</span>
+              <span className="vcal__when">{upNextWhen(next, (h) => formatHour(h, use24), minutesLabel)}</span>
+            </button>
           </div>
         ) : null}
         <button

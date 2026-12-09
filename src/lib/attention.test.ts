@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionChips, buildAttention, conflictSpans, freeSpans } from "./attention";
+import { attentionChips, buildAttention, conflictSpans, freeSpans, upNext, upNextWhen } from "./attention";
 import type { AgendaEvent, Reply, Task } from "./types";
 
 const ev = (name: string, start: number, end: number, extra: Partial<AgendaEvent> = {}): AgendaEvent => ({ name, start, end, kind: "meeting", where: "", ...extra });
@@ -58,5 +58,27 @@ describe("waiting on others", () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ kind: "waiting", count: 2, detail: "Longest: Priya, 8 days", waitingIds: ["a", "b"] });
     expect(attentionChips(items)[0].label).toBe("waiting on others");
+  });
+});
+
+describe("upNext and its readout", () => {
+  const clock = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+  const span = (m: number) => `${m} min`;
+
+  it("returns the event under way, with the event itself", () => {
+    const meeting = ev("Standup", 9, 9.5);
+    const n = upNext([meeting, ev("Later", 11, 12)], 9.25);
+    expect(n).toMatchObject({ mode: "now", name: "Standup", minutes: 15 });
+    expect(n?.event).toBe(meeting);
+  });
+
+  it("returns the next event when nothing is under way, and null when the day is clear", () => {
+    expect(upNext([ev("Lunch", 12, 13)], 10)).toMatchObject({ mode: "next", name: "Lunch", minutes: 120 });
+    expect(upNext([ev("Done", 8, 9)], 10)).toBeNull();
+  });
+
+  it("leads with the clock time, then the countdown", () => {
+    expect(upNextWhen(upNext([ev("Eye doctor", 14.75, 15.75)], 13)!, clock, span)).toBe("14:45 · in 105 min");
+    expect(upNextWhen(upNext([ev("Standup", 9, 9.5)], 9.25)!, clock, span)).toBe("until 9:30 · 15 min left");
   });
 });
