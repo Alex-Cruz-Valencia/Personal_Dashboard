@@ -269,6 +269,11 @@
   (`parseExtras`: events need a full time; none for trash). `makeExtras` in `Clarify.tsx` writes them *before* the main
   outcome, once (`extrasMade` ref), and the main failing takes them back; one undo covers all. `batchReady` needs every
   extra ready; `markClashes` checks extra events too.
+- **Clarify accounts** (phase 4): `getAccountTodo(channel)` (`composio/data.ts`) lists work/school threads under
+  `todoLabelName()` (`COMPOSIO_*_TODO_LABEL`, else `GMAIL_TODO_LABEL`) as `ClarifyItem`s with `account` + `url`
+  (`accountTodoItems`, preview text only). `outcomesFor` limits them to task/event/done. The thread route takes
+  `account` and only `clear`/`archive`/`restore` (`setAccountTodo`); `assertAllowed`'s `todoLabel` lets that one
+  `Label_N` change on `GMAIL_MODIFY_THREAD_LABELS`. No drafts, filing or trash in those inboxes.
 - **Day review** (`DayReview.tsx`, `ReviewPrompt.tsx`, `lib/day-review.ts`, open state in `lib/review-state.ts`):
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue

@@ -32,6 +32,17 @@ describe("assertAllowed", () => {
     expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", remove_label_ids: ["INBOX"], user_id: "someone@example.com" })).toThrow(/connected account/);
   });
 
+  it("lets a conversation come off or go back on the to-do label, and nothing else", () => {
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", remove_label_ids: ["Label_7", "INBOX"] }, "Label_7")).not.toThrow();
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", add_label_ids: ["Label_7"] }, "Label_7")).not.toThrow();
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", remove_label_ids: ["Label_8"] }, "Label_7")).toThrow();
+    // A system label passed as the to-do label is still refused.
+    expect(() => assertAllowed("GMAIL_MODIFY_THREAD_LABELS", { thread_id: "t1", add_label_ids: ["TRASH"] }, "TRASH")).toThrow();
+    // Per-message labels stay INBOX/UNREAD only.
+    expect(() => assertAllowed("GMAIL_ADD_LABEL_TO_EMAIL", { message_id: "a1", remove_label_ids: ["Label_7"] }, "Label_7")).toThrow();
+    expect(() => assertAllowed("GMAIL_LIST_LABELS", { user_id: "x@y.com" })).toThrow(/connected account/);
+  });
+
   it("keeps Gmail on the connected account", () => {
     expect(() => assertAllowed("GMAIL_FETCH_EMAILS", { user_id: "someone@example.com" })).toThrow(/connected account/);
     expect(() => assertAllowed("GMAIL_FETCH_MESSAGE_BY_THREAD_ID", { thread_id: "t1", user_id: "someone@example.com" })).toThrow(/connected account/);

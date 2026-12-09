@@ -5,7 +5,7 @@
 
 import { threadFromPermalink } from "@/lib/full-message";
 import type { Channel, Message } from "@/lib/messages";
-import type { Urgency } from "@/lib/types";
+import type { ClarifyItem, Urgency } from "@/lib/types";
 
 /* ---------- shared ---------- */
 
@@ -198,4 +198,44 @@ export function mailWaiting(fetched: GmailFetched[], channel: Exclude<Channel, "
         url: gmailUrl(m.messageId, account),
       };
     });
+}
+
+/* ---------- Clarify: to-do mail in another account ---------- */
+
+/** The id of the label with this name (any case), from `GMAIL_LIST_LABELS`. */
+export function findLabelId(data: unknown, name: string): string | null {
+  const d = data as { labels?: { id?: unknown; name?: unknown }[] };
+  const want = name.trim().toLowerCase();
+  const hit = (d.labels ?? []).find((l) => typeof l?.name === "string" && l.name.trim().toLowerCase() === want && typeof l.id === "string");
+  return hit ? (hit.id as string) : null;
+}
+
+/** Gmail's search for a label by name: quoted, so spaces and @ survive. */
+export const labelQuery = (name: string) => `label:"${name.replace(/"/g, "")}"`;
+
+/**
+ * Threads under an account's to-do label → Clarify items, one per conversation (its newest
+ * message). The text is Gmail's preview only: the model sees no more than that from these inboxes.
+ */
+export function accountTodoItems(fetched: GmailFetched[], channel: "work" | "school", account: string | undefined, now: Date): ClarifyItem[] {
+  const byThread = new Map<string, GmailFetched>();
+  for (const m of fetched) {
+    const key = m.threadId || m.messageId;
+    const seen = byThread.get(key);
+    if (!seen || Number(new Date(m.messageTimestamp ?? 0)) > Number(new Date(seen.messageTimestamp ?? 0))) byThread.set(key, m);
+  }
+  return [...byThread.entries()].map(([thread, m]) => {
+    const when = m.messageTimestamp ? Date.parse(m.messageTimestamp) : NaN;
+    return {
+      kind: "email" as const,
+      account: channel,
+      id: thread,
+      messageId: m.messageId,
+      title: clip(decode(m.subject || m.preview?.subject || "(no subject)"), 140),
+      detail: clip(decode(m.preview?.body || m.messageText || ""), 1_500),
+      from: senderName(m.sender),
+      addedAt: Number.isFinite(when) ? when : now.getTime(),
+      url: gmailUrl(thread, account),
+    };
+  });
 }

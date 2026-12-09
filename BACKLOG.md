@@ -23,7 +23,7 @@ an afternoon, M a few days, L a week or more.
   apply and one undo (from trying #104: one-at-a-time felt trapping); 2. fully specified tasks and
   events (sections, duration, labels, calendar choice, conflict warning, "waiting" with who and
   when; shipped, 2026-12-07); 3. several outcomes per item, written together with one undo (shipped, 2026-12-07); 4. school and DALI to-do
-  mail through Composio; 5. a Saturday batch of proposals (MCP tools first, cron later if wanted);
+  mail through Composio (shipped, 2026-12-07: no drafts or trash there, archive only); 5. a Saturday batch of proposals (MCP tools first, cron later if wanted);
   6. the Notion Notes in-tray; 7. session polish (keys, come back later, an end-of-session summary).
   Learning from corrections stays a proposal.
 - **Open decisions:** drafts and trash on school/DALI mail (the hard no-send rule blocks Composio

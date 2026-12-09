@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gmailUrl, looksBulk, mailWaiting, relativeAge, slackMatches, slackName, slackText, slackWaiting, type SlackMatch } from "./parse";
+import { accountTodoItems, findLabelId, gmailUrl, labelQuery, looksBulk, mailWaiting, relativeAge, slackMatches, slackName, slackText, slackWaiting, type SlackMatch } from "./parse";
 
 const now = new Date("2026-12-03T20:00:00Z");
 const ts = (iso: string) => String(new Date(iso).getTime() / 1000);
@@ -112,5 +112,35 @@ describe("mail", () => {
   it("ages read like the inbox", () => {
     expect(relativeAge(new Date("2026-12-01T20:00:00Z"), now)).toBe("2d");
     expect(relativeAge(new Date("2026-12-03T19:58:00Z"), now)).toBe("2m");
+  });
+});
+
+describe("Clarify: to-do mail in another account", () => {
+  it("finds the label's id by name, in any case", () => {
+    const data = { labels: [{ id: "INBOX", name: "INBOX" }, { id: "Label_7", name: "@@TO-DO" }] };
+    expect(findLabelId(data, "@@to-do")).toBe("Label_7");
+    expect(findLabelId(data, "Later")).toBeNull();
+    expect(findLabelId({}, "x")).toBeNull();
+  });
+  it("quotes the label in the search", () => {
+    expect(labelQuery('@@TO-DO')).toBe('label:"@@TO-DO"');
+    expect(labelQuery('a"b')).toBe('label:"ab"');
+  });
+  it("makes one item per conversation, from its newest message", () => {
+    const now = new Date("2026-12-07T12:00:00Z");
+    const items = accountTodoItems(
+      [
+        { messageId: "m1", threadId: "t1", subject: "Old", sender: "Dana <d@x.edu>", messageTimestamp: "2026-12-01T10:00:00Z", preview: { body: "first" } },
+        { messageId: "m2", threadId: "t1", subject: "Re: Old", sender: "Dana <d@x.edu>", messageTimestamp: "2026-12-03T10:00:00Z", preview: { body: "newer &amp; better" } },
+        { messageId: "m3", subject: "Solo", sender: "lab@x.edu" },
+      ],
+      "school",
+      "me@x.edu",
+      now,
+    );
+    expect(items).toEqual([
+      { kind: "email", account: "school", id: "t1", messageId: "m2", title: "Re: Old", detail: "newer & better", from: "Dana", addedAt: Date.parse("2026-12-03T10:00:00Z"), url: "https://mail.google.com/mail/u/me%40x.edu/#inbox/t1" },
+      { kind: "email", account: "school", id: "m3", messageId: "m3", title: "Solo", detail: "", from: "Lab", addedAt: now.getTime(), url: "https://mail.google.com/mail/u/me%40x.edu/#inbox/m3" },
+    ]);
   });
 });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sampleSuggestion } from "@/lib/clarify-sample";
+import { getAccountTodo } from "@/lib/composio/data";
 import { config, features, forceMock, isDemoMode } from "@/lib/config";
 import { clashWith } from "@/lib/clarify-batch";
 import { getAgenda, listWritableCalendars } from "@/lib/google/calendar";
@@ -21,12 +22,17 @@ interface Asked {
   kind?: unknown;
   id?: unknown;
   messageId?: unknown;
+  account?: unknown;
   answers?: unknown;
 }
 
 const validAsked = (a: Asked) =>
   typeof a.id === "string" &&
-  (a.kind === "task" ? validTaskId(a.id) : a.kind === "email" && validMessageId(a.id) && typeof a.messageId === "string" && validMessageId(a.messageId));
+  (a.kind === "task" ? validTaskId(a.id) : a.kind === "email" &&
+      validMessageId(a.id) &&
+      typeof a.messageId === "string" &&
+      validMessageId(a.messageId) &&
+      (a.account === undefined || a.account === "work" || a.account === "school"));
 
 /**
  * Suggest what each item is and fill in its form. Read-only: every write is a later click.
@@ -101,6 +107,12 @@ export async function POST(request: Request) {
             const t = await getTaskForAssist(id);
             return { id, kind: "task", title: t.content, body: t.description ?? "", answers: given };
           }
+          if (a.account === "work" || a.account === "school") {
+            // Read again on the server, never taken from the browser: Gmail's preview of the newest message.
+            const found = (await getAccountTodo(a.account)).find((t) => t.id === id);
+            if (!found) throw new Error(`That ${a.account} email is no longer labeled`);
+            return { id, kind: "email", account: a.account, title: found.title, body: found.detail ?? "", from: found.from, answers: given };
+          }
           const m = await getMessageForDraft(a.messageId as string);
           return { id, kind: "email", title: m.subject, body: m.body, from: m.from, answers: given };
         }),
@@ -113,7 +125,7 @@ export async function POST(request: Request) {
           })
         : ([] as Project[]),
       // The to-do label itself is no place to file something out of it.
-      listGmailLabels()
+      (features.google ? listGmailLabels() : Promise.resolve([]))
         .then((ls) => ls.map((l) => l.name).filter((n) => n.toLowerCase() !== config.google.todoLabel.toLowerCase()))
         .catch((err): string[] => {
           note(classifyError("google", "Label suggestions in Clarify", err));
@@ -125,7 +137,7 @@ export async function POST(request: Request) {
     const unread = settled.find((r): r is PromiseRejectedResult => r.status === "rejected");
     if (unread) {
       const n = settled.filter((r) => r.status === "rejected").length;
-      note(classifyError(asked.some((a) => a.kind === "email") ? "google" : "todoist", `Suggestions for ${n === 1 ? "one item" : `${n} items`}`, unread.reason));
+      note(classifyError(asked.some((a) => a.account) ? "composio" : asked.some((a) => a.kind === "email") ? "google" : "todoist", `Suggestions for ${n === 1 ? "one item" : `${n} items`}`, unread.reason));
     }
     const todayIso = isoDateInZone(new Date(), timezone);
     const suggestions = await clarifyItems({ items, projects, labels, todayIso, choices: await choices });

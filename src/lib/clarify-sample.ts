@@ -53,6 +53,17 @@ export function sampleClarifyItems(now = Date.now()): ClarifyItem[] {
       detail: "Good news: your order is on its way and should arrive Tuesday. No action needed.",
       addedAt: now - 1 * DAY,
     },
+    {
+      kind: "email",
+      account: "school",
+      id: "sample-s1",
+      messageId: "sample-sm1",
+      title: "Problem set 6 posted",
+      from: "Prof. Okafor",
+      detail: "Problem set 6 is up on Canvas. It's due next Wednesday at 11:59pm. Office hours move to Thursday this week.",
+      addedAt: now - 2 * DAY,
+      url: "https://mail.google.com/mail/u/0/#inbox/sample-s1",
+    },
   ];
 }
 
@@ -110,6 +121,8 @@ export function sampleSuggestion(id: string, answers: ClarifyAnswer[], todayIso:
   if (id === "sample-t4") {
     return make({ outcome: "waiting", title: "Hear back about the radiator repair", waiting: { who: "the landlord", followUp: plusDays(todayIso, 3) }, reason: "the landlord has to act first" });
   }
+  if (id === "sample-s1")
+    return make({ outcome: "task", title: "Do problem set 6", projectId: "sample-school", date: plusDays(todayIso, 4), priority: 2, reason: "due next Wednesday" });
   if (id === "sample-e2") return make({ outcome: "done", title: "Order shipped", reason: "a notice, nothing to do" });
   if (id === "sample-t2") return make({ outcome: "someday", title: "Look into a new bike light", reason: "an idea with no deadline" });
   return null;

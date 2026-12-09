@@ -132,6 +132,9 @@ export const config = {
     schoolMail: str("COMPOSIO_SCHOOL_GMAIL"),
     workCalendar: str("COMPOSIO_WORK_CALENDAR"),
     schoolCalendar: str("COMPOSIO_SCHOOL_CALENDAR"),
+    /** The to-do label in each of those inboxes, for Clarify; the personal one's name when unset. */
+    workTodoLabel: str("COMPOSIO_WORK_TODO_LABEL"),
+    schoolTodoLabel: str("COMPOSIO_SCHOOL_TODO_LABEL"),
   },
 
   /**

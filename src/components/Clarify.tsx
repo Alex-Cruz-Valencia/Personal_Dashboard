@@ -80,8 +80,16 @@ interface ApplyContext {
   todayIso: string;
 }
 
+/** Where the email opens: its own account's link for work and school mail. */
+const mailLink = (item: ClarifyItem) => item.url ?? gmailLink(item.id);
+/** The thread route, told which inbox when it isn't the personal one. */
+const threadUrl = (item: ClarifyItem) => `/api/clarify/thread/${item.id}`;
+const threadBody = (item: ClarifyItem, body: Record<string, unknown>) => (item.account ? { ...body, account: item.account } : body);
+const KIND_NAME = { work: "Work email", school: "School email" } as const;
+const kindName = (item: ClarifyItem) => (item.kind === "task" ? "Inbox task" : item.account ? KIND_NAME[item.account] : "Email");
+
 /** Where an extra came from, in its notes, so it can be traced back. */
-const sourceNote = (item: ClarifyItem) => (item.kind === "email" ? `From ${item.from}: ${item.title}\n${gmailLink(item.id)}` : `From the Inbox task: ${plain(item.title)}`);
+const sourceNote = (item: ClarifyItem) => (item.kind === "email" ? `From ${item.from}: ${item.title}\n${mailLink(item)}` : `From the Inbox task: ${plain(item.title)}`);
 
 /**
  * Make the extra tasks and events an item also turns into. Returns the undo that removes them,
@@ -145,10 +153,10 @@ async function applySuggestion(item: ClarifyItem, s: Suggestion, ctx: ApplyConte
 
 async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, todayIso }: ApplyContext): Promise<Taken> {
   const isEmail = item.kind === "email";
-  const source = isEmail ? `From ${item.from}: ${item.title}\n${gmailLink(item.id)}` : "";
+  const source = isEmail ? `From ${item.from}: ${item.title}\n${mailLink(item)}` : "";
   const finish = async (): Promise<() => Promise<void>> => {
-    await (isEmail ? send(`/api/clarify/thread/${item.id}`, "POST", { action: "clear" }) : send(`/api/tasks/${item.id}/complete`, "POST"));
-    return () => (isEmail ? write(`/api/clarify/thread/${item.id}`, "POST", { action: "restore" }) : write(`/api/tasks/${item.id}/reopen`, "POST"));
+    await (isEmail ? send(threadUrl(item), "POST", threadBody(item, { action: "clear" })) : send(`/api/tasks/${item.id}/complete`, "POST"));
+    return () => (isEmail ? write(threadUrl(item), "POST", threadBody(item, { action: "restore" })) : write(`/api/tasks/${item.id}/reopen`, "POST"));
   };
   // A link in the rough title would vanish with the rewrite, so it moves to the notes.
   const notes = item.detail ?? "";
@@ -193,8 +201,8 @@ async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, tod
       return { text: "", undo: async () => { if (inboxId) await write(`/api/tasks/${item.id}`, "PATCH", { projectId: inboxId }); } };
     }
     case "file": {
-      const { inbox } = await send(`/api/clarify/thread/${item.id}`, "POST", { action: "file", label: s.label });
-      return { text: "", undo: () => write(`/api/clarify/thread/${item.id}`, "POST", { action: "restore", label: s.label, inbox }) };
+      const { inbox } = await send(threadUrl(item), "POST", threadBody(item, { action: "file", label: s.label }));
+      return { text: "", undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", label: s.label, inbox })) };
     }
     case "done":
       return { text: "", undo: await finish() };
@@ -349,7 +357,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       fetch("/api/clarify/suggest", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ items: [{ kind: item.kind, id: item.id, messageId: item.messageId, answers: given }] }),
+        body: JSON.stringify({ items: [{ kind: item.kind, id: item.id, messageId: item.messageId, account: item.account, answers: given }] }),
       })
         .then(async (r) => {
           const b = (await r.json().catch(() => ({}))) as { suggestions?: Suggestion[]; issues?: SourceIssue[]; error?: string };
@@ -422,7 +430,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     fetch("/api/clarify/suggest", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ items: batch.map(({ kind, id, messageId }) => ({ kind, id, messageId })) }),
+      body: JSON.stringify({ items: batch.map(({ kind, id, messageId, account }) => ({ kind, id, messageId, account })) }),
     })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
       .then((b: { suggestions: Suggestion[]; issues?: SourceIssue[] }) => {
@@ -598,7 +606,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                   </label>
                   <button type="button" className="clarify__row-main" aria-current={on ? "true" : undefined} onClick={() => open(i.id, true)}>
                     <span className="clarify__row-top">
-                      <span className="clarify__row-kind">{i.kind === "email" ? "Email" : "Inbox"}</span>
+                      <span className="clarify__row-kind">{i.kind === "task" ? "Inbox" : i.account ? KIND_NAME[i.account] : "Email"}</span>
                       <span className="clarify__row-title">{plain(i.title)}</span>
                       <span className="clarify__row-age">{age(i.addedAt)}</span>
                     </span>
@@ -711,7 +719,7 @@ function ClarifyCard({
   const [date, setDate] = useState(item.dueDate ?? "");
   const [start, setStart] = useState(() => nextHour(nowHour));
   const [end, setEnd] = useState(() => plusHour(nextHour(nowHour)));
-  const [body, setBody] = useState<string | null>(isEmail ? null : (item.detail ?? ""));
+  const [body, setBody] = useState<string | null>(isEmail && !item.account ? null : (item.detail ?? ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -721,7 +729,8 @@ function ClarifyCard({
   const madeUndo = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
-    if (!isEmail || !item.messageId) return;
+    // Work and school mail come with Gmail's preview already; there's no reader for those inboxes.
+    if (!isEmail || !item.messageId || item.account) return;
     let alive = true;
     fetch(`/api/clarify/message/${item.messageId}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
@@ -730,7 +739,7 @@ function ClarifyCard({
     return () => {
       alive = false;
     };
-  }, [isEmail, item.messageId, item.detail]);
+  }, [isEmail, item.messageId, item.detail, item.account]);
 
   // The suggestion fills the form once, unless you've already started on it.
   useEffect(() => {
@@ -822,10 +831,10 @@ function ClarifyCard({
 
   /** Finish the source item once what it became exists elsewhere. */
   const finishSource = async (): Promise<Taken> => {
-    await (isEmail ? send(`/api/clarify/thread/${item.id}`, "POST", { action: "clear" }) : send(`/api/tasks/${item.id}/complete`, "POST"));
+    await (isEmail ? send(threadUrl(item), "POST", threadBody(item, { action: "clear" })) : send(`/api/tasks/${item.id}/complete`, "POST"));
     return {
       text: isEmail ? "Email cleared" : "Task completed",
-      undo: () => (isEmail ? write(`/api/clarify/thread/${item.id}`, "POST", { action: "restore" }) : write(`/api/tasks/${item.id}/reopen`, "POST")),
+      undo: () => (isEmail ? write(threadUrl(item), "POST", threadBody(item, { action: "restore" })) : write(`/api/tasks/${item.id}/reopen`, "POST")),
     };
   };
 
@@ -853,7 +862,7 @@ function ClarifyCard({
     return lost.length ? [notes, ...lost].filter(Boolean).join("\n") : null;
   };
 
-  const source = isEmail ? `From ${item.from}: ${item.title}\n${gmailLink(item.id)}` : "";
+  const source = isEmail ? `From ${item.from}: ${item.title}\n${mailLink(item)}` : "";
 
   const saveTask = () =>
     run(async () => {
@@ -913,8 +922,8 @@ function ClarifyCard({
     });
   const file = (label: string) =>
     run(async () => {
-      const { inbox } = await send(`/api/clarify/thread/${item.id}`, "POST", { action: "file", label });
-      return { text: `Filed to ${label}`, undo: () => write(`/api/clarify/thread/${item.id}`, "POST", { action: "restore", label, inbox }) };
+      const { inbox } = await send(threadUrl(item), "POST", threadBody(item, { action: "file", label }));
+      return { text: `Filed to ${label}`, undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", label, inbox })) };
     });
   const trash = () =>
     run(async () => {
@@ -922,8 +931,13 @@ function ClarifyCard({
         await send(`/api/tasks/${item.id}`, "DELETE");
         return;
       }
-      await send(`/api/clarify/thread/${item.id}`, "POST", { action: "trash" });
-      return { text: "Email moved to Trash", undo: () => write(`/api/clarify/thread/${item.id}`, "POST", { action: "untrash" }) };
+      if (item.account) {
+        // Nothing is trashed in work or school mail: archive takes it off the label and out of the inbox.
+        await send(threadUrl(item), "POST", threadBody(item, { action: "archive" }));
+        return { text: "Email archived", undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", inbox: true })) };
+      }
+      await send(threadUrl(item), "POST", threadBody(item, { action: "trash" }));
+      return { text: "Email moved to Trash", undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "untrash" })) };
     });
   const waitingId = home("waiting on");
   const somedayId = home("someday");
@@ -944,17 +958,17 @@ function ClarifyCard({
   const tabs: { key: typeof outcome; name: string }[] = [
     { key: "task", name: "Task" },
     { key: "event", name: "Event" },
-    ...(isEmail ? ([...(ai ? ([{ key: "reply", name: "Reply" }] as const) : []), { key: "file", name: "File" }] as const) : []),
+    ...(isEmail && !item.account ? ([...(ai ? ([{ key: "reply", name: "Reply" }] as const) : []), { key: "file", name: "File" }] as const) : []),
   ];
 
   return (
     <div className="clarify__grid">
       <article className="clarify__item">
         <div className="clarify__meta">
-          <span className="clarify__kind">{isEmail ? "Email" : "Inbox task"}</span>
+          <span className="clarify__kind">{kindName(item)}</span>
           <span>{age(item.addedAt)}</span>
           {isEmail ? (
-            <a href={gmailLink(item.id)} target="_blank" rel="noreferrer">
+            <a href={mailLink(item)} target="_blank" rel="noreferrer">
               Open in Gmail
             </a>
           ) : (
@@ -1231,7 +1245,11 @@ function ClarifyCard({
           <button type="button" className="rq__btn" disabled={busy} onClick={() => run(finishSource)} title={isEmail ? "Takes it off the to-do label" : "Completes the task"}>
             Done
           </button>
-          {confirming ? (
+          {item.account ? (
+            <button type="button" className="rq__btn" disabled={busy} onClick={trash} title="Takes it off the to-do label and out of the inbox">
+              Archive
+            </button>
+          ) : confirming ? (
             <>
               <button
                 type="button"
