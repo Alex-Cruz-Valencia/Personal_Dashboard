@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { features } from "@/lib/config";
 import { ASSIST_MODES, runAssist, type AssistMode } from "@/lib/llm/assist";
 import { guardAi } from "@/lib/llm/guard";
@@ -10,6 +11,9 @@ import { getTaskForAssist } from "@/lib/tasks/todoist";
  * applying one is a separate, ordinary task write the person clicks.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/tasks/[id]/assist">) {
+  // Details on demand stay closed while privacy mode is on.
+  const hidden = rejectInPrivacy(request);
+  if (hidden) return hidden;
   const blocked = guardAi(request, { spendsTokens: true });
   if (blocked) return blocked;
   if (!features.todoist) return NextResponse.json({ error: "Set TODOIST_API_TOKEN to use Task Assist." }, { status: 400 });

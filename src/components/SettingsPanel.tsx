@@ -80,6 +80,15 @@ export function SettingsPanel({ settings, shownTheme }: { settings: DashboardSet
           className="settings"
           ariaLabel="Display settings"
         >
+          <Segmented<"off" | "on">
+            label="Privacy (⇧P)"
+            value={settings.privacy}
+            options={[
+              ["off", "Off"],
+              ["on", "Hide details"],
+            ]}
+            onPick={(privacy) => update({ privacy })}
+          />
           <Segmented<ThemeChoice>
             label="Appearance"
             value={settings.theme}

@@ -18,6 +18,37 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-10 — Privacy mode: the page stays up, the details don't
+
+**Problem** — Sharing my screen, or leaving the dashboard up in public, shows every meeting title, task, sender
+and email preview. Closing the tab loses the one thing the page is for: what's next and how much is left.
+
+**Decision** — A privacy mode (⚙ Privacy, ⇧P, `?privacy=on`). The server redacts the data before rendering
+(`lib/privacy.ts`): events become "Busy" blocks with their times and colors, tasks become "Task" rows that keep
+their P1–P4 rings, due times, deadlines and overdue marks, and messages keep only their channel and count.
+The AI day note becomes a count ("2 events still ahead and 5 tasks today"), Health shows three counts, and a
+Focus session's tab title says "Focus". Everything that would load or write details stays shut: event and task
+popovers, the task menu, drag-to-calendar, Add task, Ramble, Clarify, the day review, the reply queue, Waiting
+on and full messages. Their API routes also answer 423 while the cookie (or the page's `?privacy=on`) says
+privacy is on. A quiet "Private · Show details" badge sits top right; ⇧P or that button turns it off.
+
+**Reasoning** — Redacting the data, not the pixels: a blur still ships the text to the browser, where view-source,
+a screenshot tool, a slow repaint or a screen reader finds it. With the names never sent, nothing can leak by
+accident. Keeping times, colors and counts keeps the page useful: I can still see I'm busy until 7 and have five
+tasks, one urgent. View-only beats half-working: an editor opened on a redacted task would save "Task" back to
+Todoist, and a dragged task would create a calendar event called "Task".
+
+**Alternatives considered** — CSS blur or hover-to-reveal: fast to build, but the text is in the DOM and one
+hover on a shared screen shows it. Hiding cards entirely: loses the shape of the day, which was the point.
+Showing event kinds ("Meeting", "Personal") instead of "Busy": `kind` is a guess from the title, so it can be
+wrong and still says something; "Busy" is what Google shows people without access. ⇧P because Todoist's own
+keys and Clarify's plain letters don't use it, and it never fires inside a text field.
+
+**Tradeoffs / open questions** — Events at the exact same times get "Busy" and "Busy 2" so a real double booking
+still reads as a conflict. Turning it on reloads from the server, so the page is blurred for a moment in between.
+The city in the weather line and my first name in the greeting stay. Completing a task with its checkbox still
+works, since it needs only the id. The Dashboard MCP isn't affected: it's for Claude, not a screen.
+
 ## 2026-12-10 — Claude is the main AI, Dartmouth the backup
 
 **Problem** — Claude fills suggestions through the MCP a few times a day, but the page filled any gap with

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { rejectInPrivacy } from '@/lib/privacy-guard';
 import { rejectCrossSite } from '@/lib/request-guard';
 import { getFatSecretDay } from '@/lib/fatsecret/data';
 import { nutritionDateInt } from '@/lib/fatsecret/normalize';
@@ -8,6 +9,9 @@ import { isoDateInZone } from '@/lib/time';
 import { dayOffset } from '@/lib/health';
 export const dynamic='force-dynamic';
 export async function GET(request:Request) {
+  // Details on demand stay closed while privacy mode is on.
+  const hidden = rejectInPrivacy(request);
+  if (hidden) return hidden;
   const blocked=rejectCrossSite(request);if(blocked) return blocked;
   const headers={'Cache-Control':'private, no-store'};
   try {

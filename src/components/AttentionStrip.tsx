@@ -13,6 +13,7 @@ import type { AgendaEvent, Nudge, Reply, Task, TriageSuggestion, Waiting } from 
 import { useEventDetail } from "./EventDetail";
 import { Popover } from "./Popover";
 import { ReplyQueue } from "./ReplyQueue";
+import { usePrivacy } from "./Privacy";
 
 const TARGETS: Record<AttentionItem["target"], string> = {
   arc: ".dayarc, .vcal",
@@ -73,6 +74,8 @@ export function AttentionStrip({
   const hidden = useHiddenReplyIds();
   const okConflicts = useDismissedConflicts(okShared);
   const [open, setOpen] = useState<{ item: AttentionItem; anchor: DOMRect } | null>(null);
+  // Privacy mode: the reply queue, Waiting on and the day review would show (and load) the details.
+  const privacy = usePrivacy();
   const [resolving, setResolving] = useState<{ item: AttentionItem; el: HTMLElement } | null>(null);
   const [picking, setPicking] = useState<{ chip: AttentionChip; el: HTMLElement } | null>(null);
   const [waitingAt, setWaitingAt] = useState<HTMLElement | null>(null);
@@ -113,6 +116,7 @@ export function AttentionStrip({
                 aria-label={`${chip.count} ${chip.label}. ${about}`}
                 aria-haspopup={first.replyIds?.length || first.events || first.waitingIds ? "dialog" : undefined}
                 onClick={(e) => {
+                  if (privacy && (first.kind === "waiting" || first.replyIds?.length || first.kind === "overdue")) return;
                   if (first.kind === "waiting") setWaitingAt(e.currentTarget);
                   else if (first.replyIds?.length) setOpen({ item: first, anchor: e.currentTarget.getBoundingClientRect() });
                   else if (first.kind === "overdue") setReviewOpen(true);

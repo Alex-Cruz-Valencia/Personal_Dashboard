@@ -71,6 +71,8 @@ export type SkyPart = DayPart | "auto";
 export type SkyWeather = (typeof SKY_PICKS)[number] | "auto";
 /** Voice of the "shape of the day" note — see src/lib/day-note.ts. */
 export type NoteStyle = "timely" | "gentle" | "plain";
+/** "on" hides names, senders, subjects and previews for screen sharing (src/lib/privacy.ts). */
+export type Privacy = "on" | "off";
 
 export interface DashboardSettings {
   theme: ThemeChoice;
@@ -108,6 +110,8 @@ export interface DashboardSettings {
   windDown: number;
   /** Connections turned off in this browser: the page doesn't read them (⚙ → Connections window). */
   off: ConnectionKey[];
+  /** Privacy mode: the page redacts every name and preview on the server (⇧P, `?privacy=on`). */
+  privacy: Privacy;
 }
 
 /**
@@ -140,6 +144,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   weatherStart: 6,
   windDown: 21,
   off: [],
+  privacy: "off",
 };
 
 /** Settings as rendered: the theme already resolved (see `shownTheme`). */
@@ -226,6 +231,7 @@ export function parseSettings(
     windDown: pickHour(searchParams.windDown, base.windDown),
     // Only ever from the cookie: a shared link shouldn't switch sources off.
     off: cleanOff(base.off),
+    privacy: pick(searchParams.privacy, ["on", "off"], base.privacy),
   };
 }
 
@@ -309,6 +315,7 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
     out.windDown = obj.windDown;
   }
   if (Array.isArray(obj.off)) out.off = cleanOff(obj.off);
+  if (obj.privacy === "on" || obj.privacy === "off") out.privacy = obj.privacy;
   return out;
 }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { features, forceMock, isDemoMode } from "@/lib/config";
 import type { BusySlot } from "@/lib/clarify-batch";
 import { getAgenda } from "@/lib/google/calendar";
@@ -13,6 +14,9 @@ export const dynamic = "force-dynamic";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: Request) {
+  // Details on demand stay closed while privacy mode is on.
+  const hidden = rejectInPrivacy(request);
+  if (hidden) return hidden;
   const date = new URL(request.url).searchParams.get("date") ?? "";
   if (!DATE.test(date)) return NextResponse.json({ error: "date must be YYYY-MM-DD" }, { status: 400 });
   // Demo mode: one sample meeting every afternoon, so the warning can be seen.

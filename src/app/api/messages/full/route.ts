@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { getComposioMail, getSlackFull } from "@/lib/composio/full";
 import { features, forceMock, isDemoMode } from "@/lib/config";
 import { parseFullRequest, previewFull } from "@/lib/full-message";
@@ -12,6 +13,9 @@ import { badId, rejectCrossSite } from "@/lib/request-guard";
  * ids checked before they reach a URL, and errors name the source and status, never the mail.
  */
 export async function GET(request: Request) {
+  // Details on demand stay closed while privacy mode is on.
+  const hidden = rejectInPrivacy(request);
+  if (hidden) return hidden;
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
   const q = new URL(request.url).searchParams;

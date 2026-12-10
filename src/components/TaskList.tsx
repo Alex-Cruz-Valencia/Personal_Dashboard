@@ -20,6 +20,7 @@ import { useTaskDetail } from "./TaskDetail";
 import { setClarifyOpen } from "@/lib/clarify-open";
 import { DayReview } from "./DayReview";
 import { SourceMark } from "./SourceMark";
+import { usePrivacy } from "./Privacy";
 
 interface TaskListProps {
   /** Extra controls in the header (PROTOTYPE: the overdue chip). */
@@ -51,6 +52,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const reviewing = useReviewOpen();
+  const privacy = usePrivacy();
 
   // Sample tasks keep their reference labels ("EOD"); live ones follow ⚙ Time.
   const use24 = use24Hour(settings); // a plain function, but named like a hook: call it unconditionally
@@ -95,7 +97,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
       });
   };
 
-  if (reviewing) {
+  if (reviewing && !privacy) {
     const mode = reviewMode(nowHour, settings.windDown);
     return (
       <section className="card column--tasks">
@@ -177,10 +179,10 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
                 />
                 <div
                   className="task__body"
-                  role={task ? "button" : undefined}
-                  tabIndex={task ? 0 : -1}
-                  title={task ? (canPlan ? "Click for the menu, or drag onto the calendar" : "Task menu") : undefined}
-                  aria-haspopup={task ? "menu" : undefined}
+                  role={task && !privacy ? "button" : undefined}
+                  tabIndex={task && !privacy ? 0 : -1}
+                  title={task && !privacy ? (canPlan ? "Click for the menu, or drag onto the calendar" : "Task menu") : undefined}
+                  aria-haspopup={task && !privacy ? "menu" : undefined}
                   // A click opens the same Todoist menu as a right-click; its Edit opens the full editor.
                   onClick={(e) => task && openMenu(task, e.clientX, e.clientY, e.currentTarget)}
                   onKeyDown={(e) => {
@@ -204,10 +206,13 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
                         {t.deadlineLabel}
                       </span>
                     ) : null}
-                    <span className="task__place">
-                      {t.place}
-                      <span className="task__hash" style={t.projectColor ? { color: t.projectColor } : undefined} aria-hidden>#</span>
-                    </span>
+                    {/* No project name (privacy mode) means no "#" either: a lone mark on its own line says nothing. */}
+                    {t.place ? (
+                      <span className="task__place">
+                        {t.place}
+                        <span className="task__hash" style={t.projectColor ? { color: t.projectColor } : undefined} aria-hidden>#</span>
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </li>
@@ -216,7 +221,8 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
         </ul>
         {error ? <p className="tasks__error">{error}</p> : null}
       </div>
-      <div className="tasks__adds">
+      {/* Privacy mode: nothing to add or sort here, just the list as it stands. */}
+      {privacy ? null : <div className="tasks__adds">
         <AddTask theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} />
         {ai && source === "live" ? <RambleButton theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} /> : null}
         {clarifyCount ? (
@@ -224,7 +230,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
             Clarify
           </button>
         ) : null}
-      </div>
+      </div>}
     </section>
   );
 }

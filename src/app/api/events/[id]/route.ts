@@ -1,4 +1,5 @@
 import { revalidateTag } from "next/cache";
+import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { NextResponse } from "next/server";
 import { features } from "@/lib/config";
 import { CALENDAR_TAG, deleteEvent, getEventDetails, restoreEvent, setRsvp, updateEvent, type EventPatch } from "@/lib/google/calendar";
@@ -30,7 +31,10 @@ interface PatchBody {
 }
 
 /** What the event card loads when it opens: repeat rule, guests, reminders, calendar. */
-export async function GET(_request: Request, ctx: RouteContext<"/api/events/[id]">) {
+export async function GET(request: Request, ctx: RouteContext<"/api/events/[id]">) {
+  // Details on demand stay closed while privacy mode is on.
+  const hidden = rejectInPrivacy(request);
+  if (hidden) return hidden;
   if (!features.google) return notConfigured();
   const { id } = await ctx.params;
   try {

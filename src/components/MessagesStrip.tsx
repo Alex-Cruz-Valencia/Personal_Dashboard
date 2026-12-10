@@ -37,6 +37,7 @@ import type { Theme } from "@/lib/settings";
 import { offerUndo, write } from "@/lib/undo";
 import type { AgendaEvent, Nudge, Task, Waiting } from "@/lib/types";
 import { ChipItems, ConflictCard, WaitingList } from "./AttentionStrip";
+import { usePrivacy } from "./Privacy";
 
 const DONE_WORD: Record<MessageAction, string> = {
   reply: "Replied",
@@ -110,6 +111,8 @@ export function MessagesStrip({
   theme: Theme;
 }) {
   const snoozed = useHiddenReplyIds();
+  // Privacy mode: the counts per channel are the whole story; rows and Waiting on stay closed.
+  const privacy = usePrivacy();
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState<Channel | "all">("all");
@@ -143,6 +146,7 @@ export function MessagesStrip({
   };
   /** A chip filters the open card, or opens it on that channel; the active chip closes it again. */
   const pick = (f: Channel | "all") => {
+    if (privacy) return;
     if (expanded && shownFilter === f) return toggle(false);
     setFilter(f);
     if (!expanded) toggle(true);
@@ -208,7 +212,7 @@ export function MessagesStrip({
     );
   }
 
-  const open = expanded && live.length > 0;
+  const open = expanded && live.length > 0 && !privacy;
   return (
     <section className={`attn msgs${open ? " msgs--open" : ""}`} aria-label="Messages">
       {open ? (
@@ -255,8 +259,9 @@ export function MessagesStrip({
                 <button
                   type="button"
                   className={`attn__chip msgs__chip msgs__chip--${c.channel}`}
-                  aria-expanded={false}
-                  aria-controls="msgs-list"
+                  aria-expanded={privacy ? undefined : false}
+                  aria-controls={privacy ? undefined : "msgs-list"}
+                  disabled={privacy}
                   onClick={() => pick(c.channel)}
                 >
                   <ChannelLogo channel={c.channel} />
@@ -270,7 +275,8 @@ export function MessagesStrip({
                 <button
                   type="button"
                   className="attn__chip attn__chip--waiting msgs__chip"
-                  aria-haspopup="dialog"
+                  aria-haspopup={privacy ? undefined : "dialog"}
+                  disabled={privacy}
                   onClick={(e) => setWaitingAt(e.currentTarget)}
                 >
                   <span className="msgs__chip-label">Waiting on</span>
@@ -279,7 +285,7 @@ export function MessagesStrip({
               </li>
             ) : null}
           </ul>
-          {live.length ? (
+          {live.length && !privacy ? (
             <button type="button" className="msgs__all" aria-expanded={false} aria-controls="msgs-list" onClick={() => toggle(true)}>
               Show all {live.length}
             </button>
@@ -302,7 +308,7 @@ export function MessagesStrip({
           }}
         />
       ) : null}
-      {waitingAt && stillWaiting.length ? (
+      {waitingAt && stillWaiting.length && !privacy ? (
         <WaitingList waiting={stillWaiting} nudges={aiDraft ? nudges : {}} anchorEl={waitingAt} theme={theme} onClose={() => setWaitingAt(null)} />
       ) : null}
     </section>
@@ -536,10 +542,11 @@ export function CalendarAlerts({
 
 /** Overdue tasks, as one chip in the task card's header; it opens the day review like before. */
 export function OverdueChip({ tasks }: { tasks: Task[] }) {
+  const privacy = usePrivacy();
   const n = tasks.filter((t) => (t.overdueDays ?? 0) > 0).length;
   if (!n) return null;
   return (
-    <button type="button" className="attn__chip attn__chip--overdue card__alert" onClick={() => setReviewOpen(true)}>
+    <button type="button" className="attn__chip attn__chip--overdue card__alert" disabled={privacy} onClick={() => setReviewOpen(true)}>
       <span>
         <span className="attn__count">{n}</span> overdue
       </span>

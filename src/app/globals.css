@@ -3235,3 +3235,32 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .vcal__upnext .vcal__when { flex: 0 0 auto; }
 /* The heading row is just "Today" (+ alerts) and the Now button, which keeps to the right. */
 .vcal__head .vcal__now-btn { margin-left: auto; }
+
+/* ===================================================================
+   PRIVACY MODE (2026-12-10, not in the reference): the data is redacted on the server
+   (lib/privacy.ts); this is only the quiet "Private" badge with its way out, and the cover
+   that hides the page between ⇧P and the redacted render. Tokens only, so every palette
+   (daylight, clay, dark) follows without its own colors.
+   =================================================================== */
+.privacy-badge {
+  position: fixed; top: 12px; right: 16px; z-index: 60;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 4px 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px; font-weight: 600; line-height: 1;
+}
+.privacy-badge svg { flex: 0 0 auto; }
+.privacy-badge__off {
+  border: 0; background: transparent; color: var(--ink);
+  font: inherit; font-weight: 600; padding: 5px 8px; border-radius: 999px; cursor: pointer;
+  min-height: 24px;
+}
+.privacy-badge__off:hover { background: var(--line); }
+.privacy-badge__off:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.privacy-badge__off:disabled { opacity: .6; cursor: default; }
+/* ⇧P pressed: cover everything until the server's redacted render replaces it. */
+:root[data-privacy-pending] .dashboard-content { filter: blur(14px); pointer-events: none; transition: filter .08s ease; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-privacy-pending] .dashboard-content { transition: none; }
+}
