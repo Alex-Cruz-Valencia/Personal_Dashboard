@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clarifyKey, cleanStored, KEEP_MS, MAX_CLARIFY_CHARS, missingKeys, parseNudge, replyKey, waitingKey, type StoredTriage } from "./triage-keys";
+import { byClaude, clarifyKey, cleanStored, KEEP_MS, MAX_CLARIFY_CHARS, missingKeys, parseNudge, replyKey, waitingKey, type StoredTriage } from "./triage-keys";
 
 const NOW = 1_800_000_000_000;
 
@@ -70,5 +70,29 @@ describe("parseNudge", () => {
     const n = parseNudge(JSON.stringify({ action: "nudge", reason: "r".repeat(300), draft: "d".repeat(5000) }));
     expect(n?.reason).toHaveLength(140);
     expect(n?.draft).toHaveLength(1500);
+  });
+});
+
+describe("who made a suggestion", () => {
+  const nudge = { kind: "waiting", at: NOW - 1000, nudge: { action: "let_go", reason: "Answered elsewhere." } };
+
+  it("keeps Claude's mark through a read", () => {
+    const v = cleanStored({ ...nudge, by: "claude" }, NOW);
+    expect(v).toEqual({ ...nudge, by: "claude" });
+    expect(byClaude(v ?? undefined)).toBe(true);
+  });
+
+  it("treats an unmarked or unknown source as the dashboard's own model", () => {
+    expect(cleanStored(nudge, NOW)).toEqual(nudge);
+    expect(byClaude(cleanStored(nudge, NOW) ?? undefined)).toBe(false);
+    expect(cleanStored({ ...nudge, by: "someone" }, NOW)).toEqual(nudge);
+    expect(byClaude(undefined)).toBe(false);
+  });
+
+  it("keeps the mark on Clarify entries and null triage answers", () => {
+    const clar = { kind: "clarify", at: NOW - 1000, raw: { n: 1, title: "Call the bank" }, by: "claude" };
+    expect(cleanStored(clar, NOW)).toEqual(clar);
+    const none = { kind: "reply", at: NOW - 1000, suggestion: null, by: "claude" };
+    expect(cleanStored(none, NOW)).toEqual(none);
   });
 });

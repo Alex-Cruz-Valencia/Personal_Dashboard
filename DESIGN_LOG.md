@@ -18,6 +18,26 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-10 — Claude is the main AI, Dartmouth the backup
+
+**Problem** — Claude fills suggestions through the MCP a few times a day, but the page filled any gap with
+Dartmouth on the next render. Whenever Dartmouth was up, it answered nearly everything first, and Claude only
+saw what was still empty: the backup had become the main AI.
+
+**Decision** — Suggestions record who made them. Dartmouth still fills anything new at once, but can never
+overwrite one of Claude's, and Claude's next run treats Dartmouth's answers as pending and replaces them.
+
+**Reasoning** — Nothing waits hours for a scheduled run, and every suggestion ends up Claude's within a run.
+If Claude's run doesn't happen (computer asleep, dev server off), Dartmouth's answers simply stay.
+
+**Alternatives considered** — Hold Dartmouth back for a few hours so Claude goes first: items would sit empty
+between runs. Turn Dartmouth off: nothing when the scheduled run can't reach the dashboard. Call Claude from the
+page through the API: a separate key and bill, still open as a later option.
+
+**Tradeoffs / open questions** — Claude can redo a suggestion you already saw, so a Clarify item may read
+differently on a later visit. The scheduled run is local, so production gets Claude's answers only while this
+computer runs the dev server.
+
 ## 2026-12-09 — Clarify leads with the suggestion: Accept or Change
 
 **Problem / trigger** — Alex found Clarify "pretty unfriendly": hard to make sense of and hard to move

@@ -7,7 +7,7 @@ import { readEmailProfile } from "./email-profile";
 import { suggestNudge } from "./nudge";
 import { triageEmails, type TriageEmail } from "./triage";
 import { missingKeys, replyKey, waitingKey, type StoredTriage } from "./triage-keys";
-import { readTriage, writeTriage } from "./triage-store";
+import { readTriage, writeFallback } from "./triage-store";
 import { classifyError, logLine, type IssueService } from "@/lib/source-issues";
 
 /**
@@ -168,7 +168,7 @@ async function fill(replies: Reply[], waiting: Waiting[], others: TriageEmail[])
   }
 
   await pool(jobs);
-  await writeTriage(results).catch((err: unknown) => logFailure("store", "Background email triage (save)", err));
+  await writeFallback(results).catch((err: unknown) => logFailure("store", "Background email triage (save)", err));
 }
 
 /** Results from the reply queue's own on-demand call, kept so they aren't asked for twice. */
@@ -178,5 +178,5 @@ export async function rememberTriage(ids: string[], suggestions: TriageSuggestio
   const entries = new Map<string, StoredTriage>(
     ids.map((id) => [replyKey(id), { kind: "reply", at, suggestion: suggestions.find((s) => s.id === id) ?? null }]),
   );
-  await writeTriage(entries).catch((err: unknown) => logFailure("store", "Saved triage suggestions", err));
+  await writeFallback(entries).catch((err: unknown) => logFailure("store", "Saved triage suggestions", err));
 }

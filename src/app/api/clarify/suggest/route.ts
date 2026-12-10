@@ -6,7 +6,7 @@ import { loadClarifyBasics, loadClarifyChoices, loadClarifyInput, markClashes } 
 import { clarifyItems, cleanAnswers, parseStoredClarify, type ClarifyInput, type ClarifySuggestion } from "@/lib/llm/clarify";
 import { guardAi, validMessageId } from "@/lib/llm/guard";
 import { clarifyKey, type StoredTriage } from "@/lib/llm/triage-keys";
-import { readTriage, writeTriage } from "@/lib/llm/triage-store";
+import { readTriage, writeFallback } from "@/lib/llm/triage-store";
 import { resolveLocation } from "@/lib/location";
 import { validNotionId } from "@/lib/notion/parse";
 import { rejectCrossSite, validTaskId } from "@/lib/request-guard";
@@ -140,7 +140,7 @@ export async function POST(request: Request) {
           if (!answered && got.entries.size) {
             const now = Date.now();
             const entries = new Map<string, StoredTriage>([...got.entries].map(([id, raw]) => [clarifyKey(id), { kind: "clarify", at: now, raw }]));
-            await writeTriage(entries).catch((err: unknown) => note(classifyError("store", "Saving Clarify suggestions", err)));
+            await writeFallback(entries).catch((err: unknown) => note(classifyError("store", "Saving Clarify suggestions", err)));
           }
         } catch (err) {
           if (!suggestions.length) throw err;
