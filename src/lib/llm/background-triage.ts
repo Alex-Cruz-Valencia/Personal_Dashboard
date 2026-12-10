@@ -28,7 +28,10 @@ const HOUR = 3_600_000;
 const calls: number[] = [];
 let running: Promise<void> | null = null;
 
+/** Model calls from here need the dashboard's own model. */
 const enabled = () => features.llm && features.google && !isDemoMode && !forceMock;
+/** Reading what's kept doesn't: Claude can fill the store through the MCP with no model set up here. */
+const readable = () => features.google && !isDemoMode && !forceMock;
 
 function takeCall(): boolean {
   const now = Date.now();
@@ -72,7 +75,7 @@ export async function storedTriage(
   others: TriageEmail[] = [],
 ): Promise<{ triage: Record<string, TriageSuggestion | null>; nudges: Record<string, Nudge> }> {
   const empty = { triage: {}, nudges: {} };
-  if (!enabled()) return empty;
+  if (!readable()) return empty;
   const mail = [...replies.flatMap((r) => (r.id ? [r.id] : [])), ...others.map((o) => o.id)];
   const withLast = waiting.filter((w) => w.lastId);
   // A store that can't be read throws; the page reports it like any other failed read.

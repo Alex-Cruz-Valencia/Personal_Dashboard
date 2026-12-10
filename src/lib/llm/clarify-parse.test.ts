@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildClarifyPrompt, cleanAnswers, MAX_ROUNDS, parseClarify, parseDuration, type ClarifyChoices, type ClarifyInput } from "./clarify-parse";
+import { buildClarifyPrompt, clarifyEntries, cleanAnswers, parseStoredClarify, MAX_ROUNDS, parseClarify, parseDuration, type ClarifyChoices, type ClarifyInput } from "./clarify-parse";
 
 const TODAY = "2026-12-05";
 const projects = [
@@ -268,5 +268,27 @@ describe("Notion notes", () => {
     expect(withNote.user).toContain('kind="note"');
     const without = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex", choices });
     expect(without.system).not.toContain("notion_project");
+  });
+});
+
+describe("clarifyEntries / parseStoredClarify", () => {
+  it("keeps only accepted entries, renumbered, and re-checks them later", () => {
+    const text = reply([
+      { n: 1, outcome: "task", title: "Email Evie the budget", project: "Evergreen", date: "2026-12-08" },
+      { n: 2, outcome: "reply-all-nope" },
+    ]);
+    const items = [task, email];
+    const accepted = parseClarify(text, items, projects, labels, TODAY);
+    const entries = clarifyEntries(text, items, accepted);
+    expect([...entries.keys()]).toEqual(["t1"]);
+    const raw = entries.get("t1") as Record<string, unknown>;
+    expect(raw.n).toBe(1);
+    expect(parseStoredClarify(raw, task, projects, labels, TODAY)).toMatchObject({ id: "t1", projectId: "p-ev", date: "2026-12-08" });
+    // A day later the date has passed, and a removed project no longer resolves.
+    expect(parseStoredClarify(raw, task, projects.filter((p) => p.id !== "p-ev"), labels, "2026-12-09")).toMatchObject({ projectId: null, date: null });
+  });
+
+  it("finds nothing in garbage", () => {
+    expect(clarifyEntries("nope", [task], []).size).toBe(0);
   });
 });

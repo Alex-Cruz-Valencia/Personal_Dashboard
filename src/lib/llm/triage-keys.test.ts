@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanStored, KEEP_MS, missingKeys, parseNudge, replyKey, waitingKey, type StoredTriage } from "./triage-keys";
+import { clarifyKey, cleanStored, KEEP_MS, MAX_CLARIFY_CHARS, missingKeys, parseNudge, replyKey, waitingKey, type StoredTriage } from "./triage-keys";
 
 const NOW = 1_800_000_000_000;
 
@@ -32,6 +32,14 @@ describe("stored triage", () => {
       at: NOW,
       nudge: { action: "let_go", reason: "Old." },
     });
+  });
+
+  it("keeps a Clarify entry only as a plain, bounded object", () => {
+    const raw = { kind: "clarify", at: NOW, raw: { n: 1, outcome: "task", title: "x" } };
+    expect(cleanStored(raw, NOW)).toEqual(raw);
+    expect(cleanStored({ kind: "clarify", at: NOW, raw: [1] }, NOW)).toBeNull();
+    expect(cleanStored({ kind: "clarify", at: NOW, raw: { title: "x".repeat(MAX_CLARIFY_CHARS) } }, NOW)).toBeNull();
+    expect(clarifyKey("t1")).toBe("c:t1");
   });
 
   it("lists only what nothing is stored for, once each", () => {

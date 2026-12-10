@@ -11,12 +11,20 @@ const MAX_BODY_CHARS = 3_000;
  * For an email I sent that nobody answered: is a follow-up worth it, and if so a short one, written
  * ahead of time. Proposal only: the draft reaches Gmail as a draft, and only on a click.
  */
-export async function suggestNudge(input: {
+export interface NudgeInput {
   to: string;
   subject: string;
   days: number;
   body: string;
-}): Promise<Nudge | null> {
+}
+
+export async function suggestNudge(input: NudgeInput): Promise<Nudge | null> {
+  const { system, user } = buildNudgePrompt(input);
+  return parseNudge(await chat({ system, user, maxTokens: 1500 }));
+}
+
+/** The prompt, shared by the dashboard's own model call and Claude through the MCP. */
+export function buildNudgePrompt(input: NudgeInput): { system: string; user: string } {
   const me = config.userName ?? "me";
   const system = [
     `You help ${me} with emails ${me} sent that got no answer.`,
@@ -40,5 +48,5 @@ export async function suggestNudge(input: {
     input.body.replace(/\s+\n/g, "\n").slice(0, MAX_BODY_CHARS),
     "</email>",
   ].join("\n");
-  return parseNudge(await chat({ system, user, maxTokens: 1500 }));
+  return { system, user };
 }

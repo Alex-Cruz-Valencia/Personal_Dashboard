@@ -18,6 +18,38 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-09 — Claude makes the AI suggestions, through the dashboard's MCP
+
+**Problem / trigger** — Every AI suggestion (Clarify, email triage, Waiting on nudges) came from
+Dartmouth Chat. When it went down, Clarify had no suggestions and the reply queue no "AI" lines.
+Claude already reads the dashboard through its MCP, so it could do this work instead.
+
+**Decision**
+- Two MCP tools, for local callers only: `get_ai_work` hands out what still has no suggestion
+  (Clarify items, reply-queue emails and messages, Waiting on threads), each batch with the exact
+  prompt the dashboard's own model would get. `save_ai_suggestions` takes Claude's JSON back.
+- A save goes through the same parser as the model's output (`parseClarify`, `parseTriage`,
+  `parseNudge`), may only name items waiting right now, and re-reads their text on the server.
+  What passes goes into the store the page already reads (`triage-store`, 3 days).
+- Clarify entries are kept raw and checked again when served, against today's projects, labels
+  and date, so a stale suggestion can't name a deleted project or a past day.
+- `/api/clarify/suggest` serves kept suggestions first and calls the model only for the rest. If
+  the model fails, the kept ones still come back, with the failure listed. Its own answers are
+  kept too, so one item isn't paid for twice. Answers to a question always go to the model.
+- Saving needs no task-write switch: it writes only to the dashboard's own store, never to
+  Todoist, Gmail, the calendar or Notion. Every real change is still a click.
+
+**Reasoning** — Reusing the prompts and parsers means Claude's suggestions meet the same bar as
+the model's, with no second format to maintain. The dashboard decides what counts as valid,
+whichever AI wrote it.
+
+**Alternatives considered** — Calling the Anthropic API from the server (planned next, as the
+live fallback for questions and anything not yet filled). Letting Claude write to Todoist
+directly through the task tools: rejected, because suggestions should wait for a click.
+
+**Tradeoffs / open questions** — Suggestions are only as fresh as the last Claude run, so a
+scheduled run is part of this. A question asked in Clarify still needs a live model.
+
 ## 2026-12-07 — Clarify reads the Notion in-tray, through Notion's own token
 
 **Problem / trigger** — Quick thoughts land in Notion's in-tray (Home → In-tray), not only in

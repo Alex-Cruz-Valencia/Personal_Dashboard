@@ -228,6 +228,12 @@
   no delete. They share the task routes' checks (`lib/tasks/validate.ts`) and apply step (`applyTaskEdit`);
   args map in `lib/mcp/task-args.ts` (P1–P4; `fromMessage` adds a server-written source line). Any new write
   tool must reuse an existing route's logic and guards, never send, and never book calendar time.
+  **Claude as the AI** (`lib/mcp/ai-work.ts`, pure rules in `ai-work-plan.ts`; local token only, no write switch):
+  `get_ai_work` gives pending Clarify/triage/nudge batches with the dashboard's own prompts (`buildClarifyPrompt`,
+  `buildTriagePrompt`, `buildNudgePrompt`); `save_ai_suggestions` checks the answer with the matching parser and
+  only for items waiting now, then writes the triage store (Clarify as raw `c:<id>` entries, re-checked by
+  `parseStoredClarify` when served). `/api/clarify/suggest` serves kept suggestions first, keeps its own, and
+  returns kept ones with an issue when the model fails. `storedTriage` reads without `features.llm`.
 - **Claude chat MCP sign-in** (2026-12-06, `lib/mcp/oauth.ts` pure, `oauth-store.ts` Redis/`.data`): OAuth for a custom
   connector. An MCP-only Vercel project (`DASHBOARD_MCP_ONLY=true`, and any request for `DASHBOARD_MCP_PUBLIC_URL`'s host,
   `mcpOnlyPath` in `proxy.ts`) serves `/api/mcp`, `/api/mcp/oauth/authorize|token`, `/.well-known/oauth-*`. `authorize` → the
