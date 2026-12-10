@@ -376,7 +376,9 @@
 - **Current page layout (2026-10-28):** header + weather, `AttentionStrip`, then
   `DayCalendar` (vertical, Google-Calendar-style day view: `HOUR_PX`, side-by-side
   overlap lanes from `layoutOverlaps()`, a now line (glides each 15s tick, snaps on a jump over 5 min: `nowJumped()` in `use-now.ts`), lands near now; owns the
-  Now/Next readout and Focus timer controls) beside `TaskList` in `.twocol`, then
+  Now/Next readout and Focus timer controls) beside `TaskList` in `.twocol` (`SplitColumns`, 2026-12-10: a hidden handle in the gap, shown on
+  hover/focus, drags or arrow-keys the calendar's share, 35–70%, default 56%; double-click/Enter resets; `settings.split`
+  in the cookie, `?split=`, pure logic in `lib/split.ts`; no handle when the cards stack), then
   `WeekStrip`. **Archived (kept in the repo, not rendered):** `DayArc` (the
   horizontal arc and its `.dayarc*` CSS), `PlanCard` (so "Plan with AI" has no UI;
   `/api/plan/suggest` still exists), and `EmailList` (replies are reachable only via

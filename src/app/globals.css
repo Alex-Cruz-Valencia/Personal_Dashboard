@@ -1527,7 +1527,23 @@ a:hover { color: var(--ink); text-decoration: underline; }
    VERTICAL CALENDAR + TASKS (experiment; not in the static reference).
    Today as a Google-Calendar-style day view beside Today's tasks.
    ========================================================================== */
-.twocol { --twocol-cap: min(78vh, 780px); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--gap); align-items: stretch; }
+.twocol { --twocol-cap: min(78vh, 780px); position: relative; display: grid; grid-template-columns: var(--twocol-cols, minmax(0, 56fr) minmax(0, 44fr)); gap: var(--gap); align-items: stretch; }
+/* The width handle (`SplitColumns`): invisible in the gap until hovered or focused, then a thin accent
+   line. The hit strip is the gap plus 4px into each card (never the calendar's scrollbar or a task
+   row), at least 24px, and runs the full height of the row; it draws nothing but the line. */
+.twocol__handle {
+  position: absolute; top: 0; bottom: 0; z-index: 6; width: max(24px, var(--gap) + 8px); transform: translateX(-50%);
+  left: calc((100% - var(--gap)) * var(--twocol-split, 0.56) + var(--gap) / 2);
+  cursor: col-resize; touch-action: none; outline: none;
+}
+.twocol__handle::after {
+  content: ""; position: absolute; top: 12px; bottom: 12px; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px;
+  background: var(--accent); opacity: 0; transition: opacity 0.15s ease 0s;
+}
+.twocol__handle:hover::after { opacity: 0.55; transition-delay: 0.25s; }
+.twocol__handle:focus-visible::after, .twocol--resizing .twocol__handle::after { opacity: 1; width: 3px; margin-left: -1.5px; transition-delay: 0s; }
+.twocol--resizing { cursor: col-resize; user-select: none; }
+.twocol--resizing > :not(.twocol__handle) { pointer-events: none; }
 .twocol > .card { min-height: 0; max-height: var(--twocol-cap); display: flex; flex-direction: column; }
 /* Scrolls up and down only: a vertical swipe on a touch screen never drifts it sideways. */
 .twocol > .column--tasks .card__body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
@@ -1572,6 +1588,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
 
 @media (max-width: 900px) {
   .twocol { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
+  .twocol__handle { display: none; }
   .twocol { --twocol-cap: 72vh; }
   .vcal__status { order: 3; flex-basis: 100%; }
   .vcal__btn { margin-left: auto; }
