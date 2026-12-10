@@ -94,12 +94,8 @@ function profileBlock(profile: EmailProfile | null): string {
   ].join("\n");
 }
 
-export async function triageEmails(
-  emails: TriageEmail[],
-  labels: string[],
-  profile: EmailProfile | null,
-): Promise<TriageSuggestion[]> {
-  if (emails.length === 0) return [];
+/** The prompt for one batch, shared by the dashboard's own model call and Claude through the MCP. */
+export function buildTriagePrompt(emails: TriageEmail[], labels: string[], profile: EmailProfile | null): { system: string; user: string } {
   const me = config.userName ?? "me";
   const system = [
     `You sort ${me}'s email. For each numbered email pick exactly one action: reply, task, file, trash or leave.`,
@@ -114,13 +110,22 @@ export async function triageEmails(
     profileBlock(profile),
   ].join(" ");
   // Marketing mail pads its preview with invisible characters; drop them before slicing.
-  const text = (s: string) => s.replace(/[͏­​-‏⁠﻿]/g, "").replace(/\s+/g, " ").trim();
+  const text = (s: string) => s.replace(/[\u034f\u00ad\u200b-\u200f\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
   const head = (e: TriageEmail, i: number) =>
     [`<email n="${i + 1}">`, `From: ${e.from.slice(0, 160)}`, `Subject: ${e.subject.slice(0, 200)}`, ""].join("\n");
   const fixed = system.length + emails.reduce((n, e, i) => n + head(e, i).length + 12, 0);
   const bodyChars = Math.max(MIN_BODY_CHARS, Math.min(MAX_BODY_CHARS, Math.floor((INPUT_BUDGET - fixed) / emails.length)));
   const user = emails.map((e, i) => `${head(e, i)}\n${text(e.body).slice(0, bodyChars)}\n</email>`).join("\n\n");
+  return { system, user };
+}
 
+export async function triageEmails(
+  emails: TriageEmail[],
+  labels: string[],
+  profile: EmailProfile | null,
+): Promise<TriageSuggestion[]> {
+  if (emails.length === 0) return [];
+  const { system, user } = buildTriagePrompt(emails, labels, profile);
   // The token budget includes the model's hidden reasoning, so keep it roomy.
   return parseTriage(await chat({ system, user, maxTokens: 2000 }), emails, labels);
 }

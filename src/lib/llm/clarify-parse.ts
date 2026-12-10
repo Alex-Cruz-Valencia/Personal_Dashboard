@@ -440,3 +440,43 @@ export function buildClarifyPrompt(input: {
     .join("\n\n");
   return { system, user };
 }
+
+/**
+ * Each item's own entry from a model answer, keyed by item id and renumbered to 1, so it can be
+ * kept and checked again on its own later (`parseStoredClarify`). Only entries `parseClarify`
+ * accepted are kept: an answer is stored exactly as far as it was trusted.
+ */
+export function clarifyEntries(text: string, items: ClarifyInput[], accepted: readonly ClarifySuggestion[]): Map<string, Record<string, unknown>> {
+  const out = new Map<string, Record<string, unknown>>();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return out;
+  let raw: { items?: unknown };
+  try {
+    raw = JSON.parse(text.slice(start, end + 1)) as { items?: unknown };
+  } catch {
+    return out;
+  }
+  if (!Array.isArray(raw.items)) return out;
+  const ok = new Set(accepted.map((s) => s.id));
+  for (const entry of raw.items) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const r = entry as Record<string, unknown>;
+    const item = typeof r.n === "number" && Number.isInteger(r.n) ? items[r.n - 1] : undefined;
+    if (!item || !ok.has(item.id) || out.has(item.id)) continue;
+    out.set(item.id, { ...r, n: 1 });
+  }
+  return out;
+}
+
+/** A kept entry → a suggestion, held to every check a fresh answer gets (projects, labels and dates as they are now). */
+export function parseStoredClarify(
+  raw: Record<string, unknown>,
+  item: ClarifyInput,
+  projects: Project[],
+  labels: string[],
+  todayIso: string,
+  choices: ClarifyChoices = {},
+): ClarifySuggestion | null {
+  return parseClarify(JSON.stringify({ items: [{ ...raw, n: 1 }] }), [item], projects, labels, todayIso, choices)[0] ?? null;
+}
