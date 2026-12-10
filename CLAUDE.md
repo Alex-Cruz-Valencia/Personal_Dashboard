@@ -234,6 +234,12 @@
   only for items waiting now, then writes the triage store (Clarify as raw `c:<id>` entries, re-checked by
   `parseStoredClarify` when served). `/api/clarify/suggest` serves kept suggestions first, keeps its own, and
   returns kept ones with an issue when the model fails. `storedTriage` reads without `features.llm`.
+- **Task style** ("how I make tasks"): `lib/llm/task-style.ts` (pure: profile, corrections, `taskStyleBlock`, capped
+  at `MAX_STYLE_CHARS`) + `task-profile.ts` (Redis `dashboard:task-profile` / `dashboard:task-corrections`, or
+  `.data/`). Every prompt that writes a task appends it (Clarify, MCP `get_ai_work`, Ramble, Task Assist except tips,
+  email → task; `{ priority: false }` where the prompt isn't P1–P4). Clarify posts a correction to
+  `POST /api/clarify/learn` when a suggested task is saved changed. `npm run task:profile mine|pull|push|show`
+  (Todoist GETs only). Never in the repo. `planWaiting` takes the new "I'm waiting on …" title.
 - **Claude chat MCP sign-in** (2026-12-06, `lib/mcp/oauth.ts` pure, `oauth-store.ts` Redis/`.data`): OAuth for a custom
   connector. An MCP-only Vercel project (`DASHBOARD_MCP_ONLY=true`, and any request for `DASHBOARD_MCP_PUBLIC_URL`'s host,
   `mcpOnlyPath` in `proxy.ts`) serves `/api/mcp`, `/api/mcp/oauth/authorize|token`, `/.well-known/oauth-*`. `authorize` → the
