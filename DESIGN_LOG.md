@@ -4366,3 +4366,44 @@ and indirect); a visible grabber icon in the gap (permanent chrome for a rare ac
 you're near it, and the default now leans toward tasks, so most people won't need it. The split is
 per browser, like the other cookie settings. Leaving it at 56% changes the layout slightly for
 anyone who never touches it.
+
+## 2026-12-10 — Messages shows the whole inbox; the "needs a reply" curation is reversed
+
+**Problem.** Since Phase 4 the personal inbox was curated to "needs a reply": the Gmail search
+skipped Promotions and Social and anything older than 10 days, then `gmail.ts` dropped every
+message with an unsubscribe header that Gmail hadn't marked Important, plus bots and bounces, and
+kept 20. Work and school mail through Composio did the same, more strictly (all of Updates and
+Forums, and any no-reply or notifications sender). On 2026-12-09 the owner saw plenty of mail in
+Gmail and almost none on the dashboard. Checked against the live inbox: about 100 threads had
+arrived in three days, 13 got past the search, and only one or two survived the filter. The
+dashboard was working as designed; the design hid what the owner wanted to see. In their words:
+"Whatever is in the inbox should land in what I see for messages."
+
+**Decision.** Messages shows every conversation in each inbox (personal, work and school), read or
+unread, promotional or not, newest first, one row per conversation (its newest message). The search
+is plain `in:inbox` (`GMAIL_QUERY` can still narrow it). The bulk checks stay, but only as a `bulk`
+flag on the row: it still shows, and background AI triage skips it. Limits are about volume, not
+choice: the newest 100 personal conversations, the newest 50 messages from each Composio inbox
+(larger answers come back from Composio as a `data_preview`, which is an error), and Gmail metadata
+reads ten at a time (40 in parallel had already tripped Gmail's per-user limit once). The MCP's
+`get_focus` keeps an urgency-first order; it's picking what to act on, not listing the inbox.
+Waiting on others, Clarify, Later / Mark read and "never send" are unchanged.
+
+**Reasoning.** A curated list is only useful if the owner trusts what it leaves out. Here it left
+out nearly everything, so the dashboard couldn't replace a look at Gmail. Newest first is how
+every inbox reads, and it's what makes "is that email here?" easy to answer. Keeping the classifier
+as a flag means the AI budget stays where it was: promotions and newsletters were never going to
+get a useful suggestion, and triaging 100+ of them would have used the 60-calls-an-hour cap on
+noise.
+
+**Alternatives.** Keep the filter and show "N filtered" with a way to open them (keeps the curation
+but still hides mail by default, which is what the owner rejected). Loosen the filter (let Updates
+or Important through), which keeps the same trust problem at a different threshold. Triage
+everything (around 13 model calls for the first personal fill alone, and most of it on mail that
+needs nothing). Read the whole inbox with no cap (an inbox that's never archived holds thousands,
+and every read is a Gmail call on page render).
+
+**Tradeoffs.** The list is long and mostly promotions on a typical day; the urgent row no longer
+floats to the top, so the AI line and the channel chips do more of the work. Past the 100 / 50 caps
+the rest is in Gmail. Bulk rows have no AI line. Each render now reads up to 100 message headers
+instead of 40 (cached 90 seconds, read ten at a time), so a cold load is a little slower.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachTriage, fromReplies, type Message } from "./messages";
+import { attachTriage, fromReplies, sortByUrgency, sortMessages, type Message } from "./messages";
 
 const row = (over: Partial<Message>): Message => ({ key: "work:a1", channel: "work", sourceId: "a1", from: "Sam", where: "Hi", text: "t", age: "1h", urgency: 2, ...over });
 
@@ -48,5 +48,44 @@ describe("attachTriage", () => {
   it("leaves sample rows and untriaged rows alone", () => {
     const sample = row({ preview: true, suggestion: { action: "reply", reason: "r" } });
     expect(attachTriage([sample, row({ key: "work:zz" })], {})).toEqual([sample, row({ key: "work:zz" })]);
+  });
+});
+
+describe("sortMessages", () => {
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const row = (key: string, rest: Partial<Message>): Message => ({ key, channel: "personal", sourceId: key, from: "x", where: "x", text: "x", age: "", urgency: 3, ...rest });
+
+  it("lists newest first, like an inbox, whatever the urgency", () => {
+    const sorted = sortMessages(
+      [
+        row("old-urgent", { at: now - 3 * 3_600_000, urgency: 1 }),
+        row("new-promo", { at: now - 60_000, urgency: 3, bulk: true }),
+        row("mid", { at: now - 3_600_000, urgency: 2 }),
+      ],
+      now,
+    );
+    expect(sorted.map((m) => m.key)).toEqual(["new-promo", "mid", "old-urgent"]);
+  });
+
+  it("falls back to the age label for a source with no timestamp", () => {
+    const sorted = sortMessages([row("two-hours", { age: "2h" }), row("ten-min", { at: now - 10 * 60_000 }), row("unknown", { age: "?" })], now);
+    expect(sorted.map((m) => m.key)).toEqual(["ten-min", "two-hours", "unknown"]);
+  });
+
+  it("keeps urgency first for picking what to act on", () => {
+    const sorted = sortByUrgency([row("new", { at: now - 60_000, urgency: 3 }), row("urgent", { at: now - 3_600_000, urgency: 1 })], now);
+    expect(sorted.map((m) => m.key)).toEqual(["urgent", "new"]);
+  });
+});
+
+describe("fromReplies timing and bulk", () => {
+  it("carries the arrival time and the bulk flag onto the row", () => {
+    const [promo, person] = fromReplies([
+      { id: "a", from: "Shop", subject: "Sale", age: "1h", note: "Unread", urgency: 3, at: 1000, bulk: true },
+      { id: "b", from: "Sam", subject: "Hi", age: "2h", note: "Unread", urgency: 3, at: 500 },
+    ]);
+    expect(promo).toMatchObject({ at: 1000, bulk: true });
+    expect(person.at).toBe(500);
+    expect(person).not.toHaveProperty("bulk");
   });
 });

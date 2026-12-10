@@ -76,7 +76,7 @@ describe("slackWaiting", () => {
 });
 
 describe("mail", () => {
-  it("drops bulk categories and automated senders unless important", () => {
+  it("flags bulk categories and automated senders unless important", () => {
     expect(looksBulk({ messageId: "a", labelIds: ["CATEGORY_UPDATES"] })).toBe(true);
     expect(looksBulk({ messageId: "a", sender: "DALI <notifications@dali.edu>", labelIds: ["INBOX"] })).toBe(true);
     expect(looksBulk({ messageId: "a", sender: "DALI <notifications@dali.edu>", labelIds: ["INBOX", "IMPORTANT"] })).toBe(false);
@@ -107,6 +107,22 @@ describe("mail", () => {
     );
     expect(withThread.threadId).toBe("1a00");
     expect(without).not.toHaveProperty("threadId");
+  });
+
+  it("shows every inbox email, bulk included, one row per conversation", () => {
+    const rows = mailWaiting(
+      [
+        { messageId: "m3", threadId: "t1", sender: "Shop <deals@shop.com>", subject: "30% off", labelIds: ["INBOX", "CATEGORY_PROMOTIONS"], messageTimestamp: "2026-12-03T19:00:00Z" },
+        { messageId: "m2", threadId: "t2", sender: "Sam <sam@x.com>", subject: "Lunch?", labelIds: ["INBOX"], messageTimestamp: "2026-12-03T18:00:00Z" },
+        { messageId: "m1", threadId: "t1", sender: "Shop <deals@shop.com>", subject: "Earlier", labelIds: ["INBOX", "CATEGORY_PROMOTIONS"], messageTimestamp: "2026-12-02T18:00:00Z" },
+      ],
+      "work",
+      undefined,
+      now,
+    );
+    expect(rows.map((r) => r.sourceId)).toEqual(["m3", "m2"]);
+    expect(rows[0]).toMatchObject({ bulk: true, at: Date.parse("2026-12-03T19:00:00Z") });
+    expect(rows[1]).not.toHaveProperty("bulk");
   });
 
   it("ages read like the inbox", () => {

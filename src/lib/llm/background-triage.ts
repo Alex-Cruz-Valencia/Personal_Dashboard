@@ -60,11 +60,12 @@ async function pool(jobs: (() => Promise<void>)[]): Promise<void> {
 
 /**
  * Slack, work and school messages (Composio) as triage input, keyed by `Message.key`. Only the
- * preview the row already shows is sent, never a full message.
+ * preview the row already shows is sent, never a full message. Bulk mail is left out: it shows
+ * in the list but gets no AI line, which keeps the whole inbox inside the hourly model budget.
  */
 export function messageTriageInputs(messages: Message[]): TriageEmail[] {
   return messages
-    .filter((m) => m.channel !== "personal" && !m.preview)
+    .filter((m) => m.channel !== "personal" && !m.preview && !m.bulk)
     .map((m) => ({ id: m.key, from: m.from, subject: `${channelLabel(m.channel)}: ${m.where}`, body: m.text }));
 }
 

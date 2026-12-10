@@ -229,6 +229,10 @@ export interface Reply {
   /** Still unread — shown with a small marker. */
   unread?: boolean;
   urgency: Urgency;
+  /** When it arrived (epoch ms), for newest-first order. */
+  at?: number;
+  /** Newsletter, promotion, social or automated mail: still shown, but background AI triage skips it. */
+  bulk?: boolean;
 }
 
 /** An email I sent that nobody has answered yet ("Waiting on others"). */

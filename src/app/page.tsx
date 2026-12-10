@@ -40,7 +40,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   // Slack, work and school messages too, from the text their rows already show.
   {
     const live = data.sources.email === "live";
-    const fresh = live ? data.replies.filter((r) => r.id && !(r.id in data.triage)) : [];
+    // Bulk mail (promotions, newsletters, automated) shows but isn't triaged, to stay in the model budget.
+    const fresh = live ? data.replies.filter((r) => r.id && !r.bulk && !(r.id in data.triage)) : [];
     const freshWaiting = live ? data.waiting.filter((w) => !(w.id in data.nudges)) : [];
     const freshOthers = messageTriageInputs(data.messages).filter((o) => !(o.id in data.triage));
     // The AI turned off in this browser means no background model calls either.

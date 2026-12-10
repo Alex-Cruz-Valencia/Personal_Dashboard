@@ -7,7 +7,7 @@
 
 import { buildAttention, freeSpans, upNext } from "../attention";
 import { formatHour } from "../format";
-import { attachTriage, channelLabel, fromReplies, sortMessages } from "../messages";
+import { attachTriage, channelLabel, fromReplies, sortByUrgency } from "../messages";
 import type { AgendaEvent, DashboardData, Task } from "../types";
 import { THIRD_PARTY_NOTE } from "./views";
 
@@ -115,7 +115,7 @@ export function focusView(data: DashboardData, windDown: number) {
     .map((i) => ({ kind: i.kind, title: i.title, recommended: recommend(i.kind as "conflict" | "tight", i.events) }));
 
   const emailLive = data.sources.email === "live";
-  const messages = sortMessages(attachTriage([...data.messages, ...(emailLive ? fromReplies(data.replies) : [])], data.triage))
+  const messages = sortByUrgency(attachTriage([...data.messages, ...(emailLive ? fromReplies(data.replies) : [])], data.triage))
     .filter((m) => m.urgency === 1 || m.suggestion?.action === "reply" || m.suggestion?.action === "task")
     .slice(0, 3)
     .map((m) => ({

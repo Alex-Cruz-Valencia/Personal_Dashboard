@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSnippet, encodeAddresses, htmlToText, looksLikeHtml, partsToText, replyRecipient } from "./mail-text";
+import { cleanSnippet, encodeAddresses, htmlToText, looksLikeHtml, newestPerThread, partsToText, replyRecipient } from "./mail-text";
 
 describe("htmlToText", () => {
   it("keeps a link's address", () => {
@@ -97,5 +97,19 @@ describe("htmlToText padding", () => {
 describe("decodeEntities", () => {
   it("knows the typographic names newsletters use", () => {
     expect(htmlToText("<p>FAFSA &reg; Form &mdash; it&rsquo;s here&hellip;</p>")).toBe("FAFSA ® Form — it’s here…");
+  });
+});
+
+describe("newestPerThread", () => {
+  it("keeps one message per conversation, the newest, in Gmail's order", () => {
+    expect(
+      newestPerThread([
+        { id: "m5", threadId: "t1" },
+        { id: "m4", threadId: "t2" },
+        { id: "m3", threadId: "t1" },
+        { id: "m2" },
+        { id: "m1", threadId: "t3" },
+      ]),
+    ).toEqual(["m5", "m4", "m2", "m1"]);
   });
 });

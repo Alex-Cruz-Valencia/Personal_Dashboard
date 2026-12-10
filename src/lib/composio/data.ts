@@ -69,7 +69,10 @@ export async function getSlackMessages(): Promise<Message[]> {
 
 /* ---------- Gmail ---------- */
 
-const INBOX_QUERY = "in:inbox -from:me -category:promotions -category:social newer_than:10d";
+/** Everything in the inbox, newest first, as the personal inbox reads it (2026-12-10). */
+const INBOX_QUERY = "in:inbox";
+/** Newest messages per read. Kept modest: a large Composio answer comes back as a `data_preview`, which is an error. */
+const INBOX_MAX = 50;
 
 function profileEmail(account: string): Promise<string | undefined> {
   return cached(`profile:${account}`, PROFILE_TTL_MS, () =>
@@ -83,7 +86,7 @@ async function mailbox(channel: "work" | "school", account: string | undefined):
   if (!account) return [];
   return cached(`msgs:${channel}`, MESSAGES_TTL_MS, async () => {
     const [data, email] = await Promise.all([
-      runTool<unknown>("GMAIL_FETCH_EMAILS", account, { query: INBOX_QUERY, max_results: 25, verbose: false, include_payload: false }),
+      runTool<unknown>("GMAIL_FETCH_EMAILS", account, { query: INBOX_QUERY, max_results: INBOX_MAX, verbose: false, include_payload: false }),
       // The address only makes links open in the right account; without it they use /u/0.
       profileEmail(account).catch(() => undefined),
     ]);
