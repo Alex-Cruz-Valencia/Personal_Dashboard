@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { getDaySummary } from "@/lib/anthropic/summary";
 import { config, features } from "@/lib/config";
 import { getDashboardData } from "@/lib/dashboard-data";
@@ -16,6 +17,9 @@ import { rejectCrossSite } from "@/lib/request-guard";
  */
 
 export async function GET(request: Request) {
+  // Details on demand stay closed while privacy mode is on.
+  const hidden = rejectInPrivacy(request);
+  if (hidden) return hidden;
   // Each hit can call the model, so another site mustn't be able to trigger it.
   const blocked = rejectCrossSite(request, { allowDirect: true });
   if (blocked) return blocked;

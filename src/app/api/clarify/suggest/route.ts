@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { sampleSuggestion } from "@/lib/clarify-sample";
 import { forceMock, isDemoMode } from "@/lib/config";
 import { clashWith } from "@/lib/clarify-batch";
@@ -39,6 +40,9 @@ const validAsked = (a: Asked) =>
  * so an answer re-runs just the item it belongs to.
  */
 export async function POST(request: Request) {
+  // Details on demand stay closed while privacy mode is on.
+  const hidden = rejectInPrivacy(request);
+  if (hidden) return hidden;
   const payload = (await request.json().catch(() => ({}))) as { items?: unknown };
   const asked = Array.isArray(payload.items) ? (payload.items as Asked[]) : [];
   const answers = asked.map((a) => cleanAnswers(a.answers));

@@ -16,6 +16,7 @@ import { offerUndo, write } from "@/lib/undo";
 import type { AgendaEvent, EventDetails, RsvpStatus } from "@/lib/types";
 import { EventRead } from "./EventRead";
 import { flushFocus, Popover } from "./Popover";
+import { usePrivacy } from "./Privacy";
 
 interface OpenState {
   event: AgendaEvent;
@@ -59,10 +60,13 @@ export function EventDetailProvider({
   children: ReactNode;
 }) {
   const [state, setState] = useState<OpenState | null>(null);
+  // Privacy mode: the card would load guests, notes and the calendar's name, so it never opens.
+  const privacy = usePrivacy();
 
   const open = useCallback((event: AgendaEvent, anchorEl: HTMLElement, dateIso?: string) => {
+    if (privacy) return;
     setState({ event, anchor: anchorEl.getBoundingClientRect(), dateIso });
-  }, []);
+  }, [privacy]);
   const close = useCallback(() => setState(null), []);
 
   const api: EventDetailApi = {

@@ -9,6 +9,7 @@ import { fillTriage, messageTriageInputs } from "@/lib/llm/background-triage";
 import { DAY_PARTS, partHour } from "@/lib/day-part";
 import { parseLocationOverride } from "@/lib/location";
 import { parseSkyPreview } from "@/lib/weather/codes";
+import { redactDashboard } from "@/lib/privacy";
 import { PREFS_COOKIE, parseSettings, readStoredSettings } from "@/lib/settings";
 
 // Always render per-request: "now", weather and mail all move through the day.
@@ -50,7 +51,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   // jumps to that part of today's real sun. The live clock still runs; the calendar holds at the preview hour.
   const part = DAY_PARTS.find((p) => p === sp.part);
   const previewNow = part ? partHour(part, data.weather) : Number(typeof sp.now === "string" ? sp.now : NaN);
-  const shown = Number.isFinite(previewNow) && previewNow >= 0 && previewNow < 24 ? { ...data, today: { ...data.today, nowHour: previewNow, preview: true } } : data;
+  const previewed = Number.isFinite(previewNow) && previewNow >= 0 && previewNow < 24 ? { ...data, today: { ...data.today, nowHour: previewNow, preview: true } } : data;
+  // Privacy mode: names, senders and previews are removed here, so they never reach the browser.
+  const shown = settings.privacy === "on" ? redactDashboard(previewed) : previewed;
   return (
     <>
       <Dashboard

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { DashboardNav } from "@/components/DashboardNav";
 import { HealthDashboard } from "@/components/health/HealthDashboard";
+import { HealthPrivate } from "@/components/health/HealthPrivate";
+import { PrivacyControl } from "@/components/Privacy";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { WeatherScene } from "@/components/WeatherScene";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -16,6 +18,7 @@ import { decimalHourInZone, isoDateInZone } from "@/lib/time";
 import { getWeather } from "@/lib/weather/open-meteo";
 import { getFatSecretNutrition } from "@/lib/fatsecret/data";
 import { getHevyTraining } from "@/lib/hevy/data";
+import { healthPrivateSummary } from "@/lib/privacy";
 
 export const metadata: Metadata = { title: "Health · Personal Dashboard", description: "Training, recovery, daily energy, and a little space to check in with yourself." };
 export const dynamic = "force-dynamic";
@@ -38,14 +41,17 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
   ]);
   const theme = settings.skyTheme === "time" && settings.skyPart === "night" ? "dark" : shownTheme(settings.theme, skyHour(hour, weather, settings), weather);
   const pageScene = settings.motion === "on" && settings.background === "scene";
+  const privacy = settings.privacy === "on";
   return <div className={`morning morning--health${settings.look === "clean" ? " morning--clean" : ""}${settings.surface === "glass" ? " morning--glass" : ""}${settings.motion === "off" ? " morning--still" : ""}${pageScene ? " morning--scene" : ""}`} data-theme={theme === "system" ? undefined : theme} data-palette={settings.lightPalette} data-lightsky={settings.lightSky}>
     {pageScene ? <WeatherScene variant="page" sky={weather.sky} {...sceneSky(hour, weather, settings)} /> : null}
     <div className="dashboard-shell">
     <DashboardNav active="health" />
     <div className="dashboard-content">
-    <HealthDashboard key={today} today={today} timezone={location.timezone} training={training} nutrition={nutrition} />
+    {/* Privacy mode: only counts reach the browser, never the workouts, meals or check-ins. */}
+    {privacy ? <HealthPrivate today={today} summary={healthPrivateSummary(training, nutrition, today)} /> : <HealthDashboard key={today} today={today} timezone={location.timezone} training={training} nutrition={nutrition} />}
     <footer className="footline"><span>{healthDate(today, { weekday: "long", month: "long", day: "numeric" })}</span><div className="footline__right"><nav className="footline__links" aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav><SettingsPanel settings={settings} shownTheme={theme} /></div></footer>
     <AutoRefresh />
+    <PrivacyControl on={privacy} />
     </div>
     </div>
   </div>;

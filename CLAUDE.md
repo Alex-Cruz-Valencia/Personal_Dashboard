@@ -67,6 +67,18 @@
   user-set targets; only targets go into the local health journal, never meals.
   Preserve unknown versus zero and label today's intake as logged so far.
 
+- **Privacy mode** (2026-12-10, ⚙ Privacy, ⇧P, `?privacy=on`, `settings.privacy` in the prefs cookie):
+  `page.tsx` runs `redactDashboard` (`lib/privacy.ts`, pure) on the data before rendering, so names, places,
+  senders, subjects, previews, project names, links, event ids (they hold the calendar's address) and AI
+  triage/nudges never reach the browser. It keeps times, colors, kinds, counts, P1–P4, deadlines, due times,
+  overdue days, channels and ages. "It's fine" keys are rewritten to the redacted names (`redactOkKeys`);
+  events at identical times get "Busy", "Busy 2" so double bookings stay conflicts. Health renders
+  `HealthPrivate` from `healthPrivateSummary` (counts only). On the client, `PrivacyProvider`/`usePrivacy`
+  (`components/Privacy.tsx`) keeps details shut: Event/TaskDetail `open`, the task menu, drag, Add task,
+  Ramble, Clarify, day review, reply queue, Waiting on, message rows. Detail routes call `rejectInPrivacy`
+  (`lib/privacy-guard.ts`: cookie or the Referer's `?privacy=`, 423). `PrivacyControl` is the badge and the
+  ⇧P listener. Any new field with people's text gets redacted there; any new detail route gets the guard.
+
 - **Design decisions get logged.** When a change is a design/product choice
   (not just an implementation detail) — a new UI pattern, a behavior
   tradeoff, a naming/copy call, a security or architecture decision with

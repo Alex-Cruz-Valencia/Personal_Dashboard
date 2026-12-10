@@ -76,7 +76,7 @@ function save(s: Session | null) {
   }
 }
 
-export function FocusProvider({ nowHour, children }: { nowHour: number; children: ReactNode }) {
+export function FocusProvider({ nowHour, hideName = false, children }: { nowHour: number; hideName?: boolean; children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const nowHourRef = useRef(nowHour);
@@ -101,15 +101,18 @@ export function FocusProvider({ nowHour, children }: { nowHour: number; children
     return () => window.clearInterval(id);
   }, [running, done]);
 
+  // Privacy mode: the session runs on, but its task's name never shows (calendar block, tab title).
+  const shown = useMemo(() => (session && hideName ? { ...session, name: "Focus" } : session), [session, hideName]);
+
   // The countdown in the tab title, so it shows from another window.
   useEffect(() => {
-    if (!session) return;
+    if (!shown) return;
     const original = document.title;
-    document.title = done ? `Focus complete · ${session.name}` : `${formatClock(remainingMs)} · ${session.name}`;
+    document.title = done ? `Focus complete · ${shown.name}` : `${formatClock(remainingMs)} · ${shown.name}`;
     return () => {
       document.title = original;
     };
-  }, [session, remainingMs, done]);
+  }, [shown, remainingMs, done]);
 
   const update = useCallback((next: Session | null) => {
     setSession(next);
@@ -118,7 +121,7 @@ export function FocusProvider({ nowHour, children }: { nowHour: number; children
 
   const api = useMemo<FocusApi>(
     () => ({
-      session,
+      session: shown,
       remainingMs,
       done,
       start: (name, minutes) => {
@@ -135,7 +138,7 @@ export function FocusProvider({ nowHour, children }: { nowHour: number; children
       },
       stop: () => update(null),
     }),
-    [session, remainingMs, done, update],
+    [session, shown, remainingMs, done, update],
   );
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;

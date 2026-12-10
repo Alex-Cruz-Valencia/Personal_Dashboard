@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { getMessageForDraft, listGmailLabels } from "@/lib/google/gmail";
 import { rememberTriage } from "@/lib/llm/background-triage";
 import { readEmailProfile } from "@/lib/llm/email-profile";
@@ -14,6 +15,9 @@ const MAX_IDS = 8;
  * trash / move / task / draft routes.
  */
 export async function POST(request: Request) {
+  // Details on demand stay closed while privacy mode is on.
+  const hidden = rejectInPrivacy(request);
+  if (hidden) return hidden;
   const blocked = guardAi(request, { spendsTokens: true });
   if (blocked) return blocked;
 

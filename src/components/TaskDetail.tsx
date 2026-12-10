@@ -17,6 +17,7 @@ import type { Project, Section, Task } from "@/lib/types";
 import { useFocus } from "./Focus";
 import { flushFocus, Popover } from "./Popover";
 import { TaskFieldsMenu, TaskMenu, type TaskFields } from "./TaskMenu";
+import { usePrivacy } from "./Privacy";
 
 interface Meta {
   projects: Project[];
@@ -72,14 +73,18 @@ export function TaskDetailProvider({
     };
   }, [state, menu]);
 
+  // Privacy mode: the editor and menu would show project names and save the "Task" placeholder back.
+  const privacy = usePrivacy();
   const open = useCallback((task: Task, anchorEl: HTMLElement) => {
+    if (privacy) return;
     setMenu(null);
     setState({ task, anchor: anchorEl.getBoundingClientRect() });
-  }, []);
+  }, [privacy]);
   const openMenu = useCallback((task: Task, x: number, y: number, rowEl: HTMLElement) => {
+    if (privacy) return;
     setState(null);
     setMenu({ task, at: new DOMRect(x, y, 0, 0), rowEl });
-  }, []);
+  }, [privacy]);
   const close = useCallback(() => setState(null), []);
   const closeMenu = useCallback(() => setMenu(null), []);
 

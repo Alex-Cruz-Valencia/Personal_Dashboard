@@ -6,6 +6,7 @@ import { MOCK_TODAY } from "@/lib/mock-data";
 import { AttentionStrip } from "./AttentionStrip";
 import { CalendarAlerts, MessagesStrip, OverdueChip } from "./MessagesStrip";
 import { attachTriage, fromReplies, previewMessages } from "@/lib/messages";
+import { redactMessage } from "@/lib/privacy";
 import { SkyTint } from "./SkyTint";
 import { SplitColumns } from "./SplitColumns";
 import { ClarifySwap } from "./ClarifySwap";
@@ -27,6 +28,7 @@ import { WeatherCard } from "./WeatherCard";
 import { WeatherScene } from "./WeatherScene";
 import { WeekStrip } from "./WeekStrip";
 import { DashboardNav } from "./DashboardNav";
+import { PrivacyControl, PrivacyProvider } from "./Privacy";
 
 interface DashboardProps {
   data: DashboardData;
@@ -56,8 +58,11 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
   const review = reviewMode(data.today.nowHour, settings.windDown);
   const tomorrow = data.week?.find((d) => d.iso > data.today.iso) ?? null;
   const pageScene = settings.motion === "on" && settings.background === "scene";
+  // Privacy mode: `data` is already redacted on the server (page.tsx); here nothing opens details or writes a placeholder back.
+  const privacy = chosen.privacy === "on";
   return (
-    <FocusProvider nowHour={data.today.nowHour}>
+    <PrivacyProvider on={privacy}>
+    <FocusProvider nowHour={data.today.nowHour} hideName={privacy}>
     <EventDetailProvider
       use24={use24}
       theme={settings.theme}
@@ -129,7 +134,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
 
           <SourceNotice issues={data.issues} connectFailed={connectFailed} />
 
-          {data.sources.tasks === "live" ? (
+          {data.sources.tasks === "live" && !privacy ? (
             <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} />
           ) : null}
 
@@ -138,13 +143,13 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
             <MessagesStrip
               messages={[
                 ...attachTriage([...data.messages, ...(data.sources.email === "live" ? fromReplies(data.replies) : [])], data.triage),
-                ...(data.comms ? [] : previewMessages()),
+                ...(data.comms ? [] : privacy ? previewMessages().map(redactMessage) : previewMessages()),
               ]}
-              canTask={data.canAddTasks}
+              canTask={data.canAddTasks && !privacy}
               todayIso={data.today.iso}
               waiting={data.waiting}
               nudges={data.nudges}
-              aiDraft={data.ai}
+              aiDraft={data.ai && !privacy}
               theme={settings.theme}
             />
           ) : (
@@ -159,8 +164,8 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
             incomplete={data.sources.calendar === "mock" || data.sources.tasks === "mock" || data.sources.email === "mock"}
             nowHour={data.today.nowHour}
             theme={settings.theme}
-            aiDraft={data.ai}
-            canTask={data.canAddTasks}
+            aiDraft={data.ai && !privacy}
+            canTask={data.canAddTasks && !privacy}
             todayIso={data.today.iso}
             use24={use24}
           />
@@ -178,14 +183,14 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
               today={data.today}
               settings={settings}
               frozen={frozen || data.today.preview === true}
-              editable={data.sources.calendar === "live"}
+              editable={data.sources.calendar === "live" && !privacy}
               source={data.sources.calendar}
               reconnect={data.googleReconnect}
               tomorrow={tomorrow}
               sunset={data.weather.sunset}
               forecast={data.weather.tomorrow}
             />
-            <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai} clarifyCount={data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live"} />
+            <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
           </SplitColumns>
           </ClarifySwap>
 
@@ -199,6 +204,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
             connections={data.connections}
           />
           <UndoToast />
+          <PrivacyControl on={privacy} />
           {data.sources.calendar === "live" ? <EventAlerts agenda={data.agenda} today={data.today} use24={use24} /> : null}
           </div>
           </div>
@@ -206,5 +212,6 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
       </TaskDetailProvider>
     </EventDetailProvider>
     </FocusProvider>
+    </PrivacyProvider>
   );
 }
