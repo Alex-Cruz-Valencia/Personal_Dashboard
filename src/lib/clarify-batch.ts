@@ -1,5 +1,5 @@
 import type { ClarifySuggestion } from "@/lib/llm/clarify-parse";
-import type { ClarifyItem, Project, Section } from "@/lib/types";
+import type { ClarifyItem, Project } from "@/lib/types";
 
 /**
  * Clarify's list: how each row reads, and which suggestions are complete enough to apply in a
@@ -36,47 +36,6 @@ export function shortDate(iso: string, todayIso: string): string {
   const t = new Date(`${todayIso}T12:00:00Z`);
   if (Math.round((d.getTime() - t.getTime()) / 86_400_000) === 1) return "Tomorrow";
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-}
-
-/** "+1 task", "+1 event", "+2 more" for the row. */
-export function extrasNote(s: ClarifySuggestion): string {
-  if (!s.also.length) return "";
-  if (s.also.length === 1) return `+1 ${s.also[0].outcome}`;
-  return `+${s.also.length} more`;
-}
-
-/** The suggestion in a few words for the row: "Task · Evergreen / Ops · Fri · 30m", "Event · Thu Dec 10 3pm · Lab". */
-export function suggestionLine(
-  s: ClarifySuggestion,
-  projects: Project[],
-  todayIso: string,
-  more: { sections?: Section[]; calendars?: { id: string; label: string }[] } = {},
-): string {
-  const project = s.projectId ? projects.find((p) => p.id === s.projectId)?.name : undefined;
-  const section = s.sectionId ? more.sections?.find((x) => x.id === s.sectionId)?.name : undefined;
-  const when = s.date ? `${shortDate(s.date, todayIso)}${s.start ? ` ${shortTime(s.start)}` : ""}` : "";
-  switch (s.outcome) {
-    case "task":
-      return ["Task", project && section ? `${project} / ${section}` : project, when, s.duration ? `${s.duration}m` : "", ...s.taskLabels.map((l) => `@${l}`)]
-        .filter(Boolean)
-        .join(" · ");
-    case "event": {
-      const cal = s.calendarId ? more.calendars?.find((c) => c.id === s.calendarId)?.label : undefined;
-      return ["Event", when, cal, s.clash ? "clashes" : ""].filter(Boolean).join(" · ");
-    }
-    case "reply":
-      return "Reply";
-    case "waiting":
-      return s.waiting ? ["Waiting on " + s.waiting.who, s.waiting.followUp ? `check ${shortDate(s.waiting.followUp, todayIso)}` : ""].filter(Boolean).join(" · ") : "Waiting on someone";
-    case "someday":
-      return "Someday";
-    case "file":
-      return s.notion ? ["Keep in Notion", s.notion.type, s.notion.projectName].filter(Boolean).join(" · ") : `File to ${s.label ?? "a label"}`;
-    case "done":
-      return "Already done";
-    case "trash":
-      return "Let it go";
-  }
 }
 
 /**

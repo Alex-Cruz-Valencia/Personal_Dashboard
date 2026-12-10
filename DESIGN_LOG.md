@@ -18,6 +18,63 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-09 — Clarify leads with the suggestion: Accept or Change
+
+**Problem / trigger** — Alex found Clarify "pretty unfriendly": hard to make sense of and hard to move
+through. An audit found four problems, and Alex confirmed all four bothered them. (1) Too many
+choices at once: actions sat in three places (the AI's small "Do that", Task/Event/File tabs, and a
+row of six buttons at the bottom), so nothing said which to press. (2) The AI's proposal was a small
+grey line ("Looks like: An event"), and it wasn't clear what a click would actually change. (3) List
+rows were shorthand ("→ Event · Sun 3pm · Lab · clashes · +1 task") beside checkboxes that were
+greyed out with no reason. (4) The full form was always open and scrolled inside a fixed-height
+card, inside a page that also scrolls.
+
+**Decision** — suggestion first:
+- **One sentence, two buttons.** Each item opens to a "Suggested" card: a headline in plain words
+  ("Put it on the calendar", "Waiting on the landlord"), the new title, its facts as small chips
+  (date and time, calendar, project, deadline, estimate), any extra tasks or events it makes, the
+  clash warning and the AI's reason. Then **Accept**, labelled with what it does ("Add to calendar",
+  "Move to Someday", "Trash it…"), and **Change**. A line under the facts says what happens to the
+  original ("Takes the email off your to-do label", "Deletes the task in Todoist").
+- **Can't be accepted yet? Say why.** If a suggestion is missing something (a task without a
+  project, an event without a time), Accept becomes "Fill in the rest", with the reason ("Pick a
+  project first."). A question from the model still comes first, above its best guess.
+- **One "What is it?" choice.** Change (or no suggestion at all) opens one row of choices that
+  holds every outcome: Task, Event, Reply, File / Keep in Notion, Waiting on, Someday, Already done,
+  Trash. Each choice shows its own fields and one button. "Use the suggestion" goes back and resets
+  the form to what was suggested, so Accept never saves edits the card doesn't show. Rarely used task
+  fields (estimate, labels) fold under "Time estimate and labels". "Also make" now sits above the
+  button it goes with.
+- **Rows in words.** Title first; under it the source ("Todoist Inbox", "Work email", "Notion
+  note") and the status: "✓ Task in Home / Admin" when it's ready to accept as is, "● Needs your
+  answer" when the model asked something, otherwise the plain summary.
+- **Batch is one button.** The per-row checkboxes and "Tick all ready" are gone. "Accept all ready
+  (N)" asks once, inline ("Accept 7 suggestions as they are? One undo takes them all back."), and
+  accepts exactly the ✓ rows. Same readiness rules as before (`batchReady`).
+- **No scroll box inside the card.** The open item grows with its content and the page scrolls.
+  The queue stays in view beside it (sticky) on wide screens and sits above it on phones. A long
+  email or note shows its first lines and "Show the whole email".
+- **Navigation is separate from deciding.** The bottom row is only Later and Skip →, with a key hint
+  (A accept · C change · J / K to move). X (tick) is gone with the checkboxes.
+
+**Reasoning** — Clarify is a decision you make dozens of times in a row. With good suggestions, the
+fast path should be read one sentence and press one button, and that button should name its effect
+(recognition over recall; no surprise writes). Putting every outcome in one choice gives one way to
+decide instead of three. The form is still all there, one click away, which follows progressive
+disclosure without hiding power. Words beat shorthand in the list because the list is how you scan
+what's left.
+
+**Alternatives considered** — *Same layout, cleaned up* (bigger suggestion, grouped buttons): less
+change, but it keeps the form always open, which was the main source of length and noise. *Focus
+mode* (one item, no list): calmer, but it loses the overview of what's left and the "pick any order"
+that the list gives. For batch: *keep ticks but explain them*, which keeps a control few rows ever
+need; *drop batch*, which slows down the case where the AI already got most of them right.
+
+**Tradeoffs / open questions** — Accept for an email task or event still finishes the source (clears
+the label, sorts the note) in the same click, as before; the fate line is how that's made visible.
+Changing a suggestion is now two clicks (Change, then the field) instead of one. Keyboard: A and C
+are new; X is gone.
+
 ## 2026-12-09 — The AI learns how I write tasks
 
 **Problem / trigger** — AI task suggestions (Clarify, Ramble, Task Assist, email → task) used
