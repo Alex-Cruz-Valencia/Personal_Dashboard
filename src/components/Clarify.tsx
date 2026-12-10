@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { batchReady, clashWith, extrasNote, findHomes, nextAfter, planTaskEdit, planWaiting, suggestionLine, type BusySlot, type Homes } from "@/lib/clarify-batch";
+import { batchReady, clashWith, findHomes, nextAfter, planTaskEdit, planWaiting, type BusySlot, type Homes } from "@/lib/clarify-batch";
+import { acceptLabel, blocker, describeSuggestion, rowStatus, sourceFate, sourceName } from "@/lib/clarify-view";
 import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggestion, type NoteChoices, type WritableCalendar } from "@/lib/llm/clarify-parse";
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
 import type { SourceIssue } from "@/lib/source-issues";
@@ -21,6 +22,7 @@ import { TaskFieldsMenu, type TaskFields } from "./TaskMenu";
  */
 
 type Filter = "all" | ClarifyItem["kind"];
+type Outcome = ClarifySuggestion["outcome"];
 type Suggestion = ClarifySuggestion;
 
 /** Rows asked about per model call, so a full queue costs a few calls, not one each. */
@@ -98,10 +100,6 @@ const mailLink = (item: ClarifyItem) => item.url ?? gmailLink(item.id);
 /** The thread route, told which inbox when it isn't the personal one. */
 const threadUrl = (item: ClarifyItem) => `/api/clarify/thread/${item.id}`;
 const threadBody = (item: ClarifyItem, body: Record<string, unknown>) => (item.account ? { ...body, account: item.account } : body);
-const KIND_NAME = { work: "Work email", school: "School email" } as const;
-const kindName = (item: ClarifyItem) => (item.kind === "task" ? "Inbox task" : item.kind === "note" ? "Notion note" : item.account ? KIND_NAME[item.account] : "Email");
-/** The short source name on a row. */
-const rowKind = (item: ClarifyItem) => (item.kind === "task" ? "Inbox" : item.kind === "note" ? "Notion" : item.account ? KIND_NAME[item.account] : "Email");
 /** The note route: sorts, files, trashes and restores one in-tray note. */
 const noteUrl = (item: ClarifyItem) => `/api/clarify/note/${item.id}`;
 
@@ -189,7 +187,7 @@ async function withExtras(extras: ClarifyExtra[], note: string, main: () => Prom
 }
 
 /**
- * Apply a suggestion as it stands, the same writes the form makes, for a batch of ticked rows.
+ * Apply a suggestion as it stands, the same writes the form makes, for "Accept all ready".
  * Only suggestions `batchReady` accepts get here. Returns its undo: a real reverse write.
  */
 async function applySuggestion(item: ClarifyItem, s: Suggestion, ctx: ApplyContext): Promise<Taken> {
@@ -286,9 +284,9 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const [filter, setFilter] = useState<Filter>("all");
   /** The row open on the right; any row, in any order. */
   const [selected, setSelected] = useState<string | null>(null);
-  /** Rows ticked for "Apply". */
-  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [applying, setApplying] = useState(false);
+  /** "Accept all ready" asks once before it writes. */
+  const [confirmAll, setConfirmAll] = useState(false);
   const [batchNote, setBatchNote] = useState<string | null>(null);
   const [cleared, setCleared] = useState(0);
   /** What each cleared item became this session, for the summary at the end. */
@@ -364,7 +362,6 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const homes = findHomes(projects);
   const ready = (i: ClarifyItem) => batchReady(i, suggestions.get(i.id), homes);
   const readyShown = shown.filter(ready);
-  const ticked = shown.filter((i) => checked.has(i.id) && ready(i));
 
   /** Open a row; on a narrow screen the form is below the list, so it scrolls there. */
   const open = (id: string | null, reveal = false) => {
@@ -380,14 +377,6 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     const i = shownIds.indexOf(current.id);
     open(shownIds[(i + by + shownIds.length) % shownIds.length]);
   };
-
-  const toggle = (id: string) =>
-    setChecked((c) => {
-      const next = new Set(c);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   // Demo mode has canned suggestions, so it reads like AI is on (no reply drafts, though).
   const suggesting = ai || sample;
@@ -472,8 +461,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       } else if (key === "k" || e.key === "ArrowUp") {
         e.preventDefault();
         step(-1);
-      } else if (key === "x" && current && ready(current)) toggle(current.id);
-      else if (key === "l" && current) putOff(current);
+      } else if (key === "l" && current) putOff(current);
       else if (/^[1-4]$/.test(e.key) && current) {
         // 1–4 pick an answer to the question on screen, like tapping it.
         const choice = suggestions.get(current.id)?.ask?.choices[Number(e.key) - 1];
@@ -532,7 +520,6 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
 
   const forget = (ids: Set<string>) => {
     setItems((list) => list && list.filter((i) => !ids.has(i.id)));
-    setChecked((c) => new Set([...c].filter((id) => !ids.has(id))));
   };
 
   const remove = (item: ClarifyItem, taken?: Taken | void) => {
@@ -555,9 +542,10 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     });
   };
 
-  /** Apply every ticked suggestion as it stands. One undo takes the whole batch back. */
-  const applyTicked = async () => {
-    const batch = ticked;
+  /** Accept every ready suggestion in view as it stands. One undo takes the whole batch back. */
+  const acceptAllReady = async () => {
+    const batch = readyShown;
+    setConfirmAll(false);
     if (!batch.length || applying) return;
     setApplying(true);
     setBatchNote(null);
@@ -598,56 +586,59 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const putOffCount = (items ?? []).length - waiting.length;
   const count = (k: Filter) => waiting.filter((i) => k === "all" || i.kind === k).length;
   const pct = total + cleared > 0 ? Math.round((cleared / (total + cleared)) * 100) : 0;
-  const allReadyTicked = readyShown.length > 0 && readyShown.every((i) => checked.has(i.id));
-
-  const rowLine = (i: ClarifyItem): { text: string; tone: "" | "wait" | "ask" | "none" } => {
-    if (!suggesting) return { text: "", tone: "" };
-    if (!suggestions.has(i.id)) return { text: aiFailed ? "" : "Reading…", tone: "wait" };
-    const s = suggestions.get(i.id);
-    if (asking === i.id) return { text: "Thinking about your answer…", tone: "wait" };
-    if (!s) return { text: "No suggestion", tone: "none" };
-    if (s.ask) return { text: `Question: ${s.ask.question}`, tone: "ask" };
-    return { text: [suggestionLine(s, projects, todayIso, { sections, calendars }), extrasNote(s)].filter(Boolean).join(" · "), tone: "" };
-  };
+  const viewCtx = { projects, todayIso, sections, calendars, homes };
+  const rowLine = (i: ClarifyItem) =>
+    rowStatus({ suggesting, suggestion: suggestions.get(i.id), aiFailed, asking: asking === i.id, ready: ready(i), ctx: viewCtx });
 
   return (
     <div ref={root} className="clarify clarify--wide" tabIndex={-1} role="region" aria-label="Clarify">
-      <div className="card__head">
+      <div className="card__head clarify__head">
         <h2 className="card__title">Clarify</h2>
-        {items ? <div className="card__count">{total} left</div> : null}
-        <button type="button" className="tasks__add clarify__back" onClick={onExit}>
+        {items ? (
+          <div className="card__count">
+            {total} left{cleared ? `, ${cleared} done` : ""}
+          </div>
+        ) : null}
+        <button type="button" className="tasks__add clarify__back" onClick={onExit} title="Esc">
           Back to tasks
         </button>
       </div>
+      <div className="clarify__progress" aria-hidden="true">
+        <i style={{ width: `${pct}%` }} />
+      </div>
       <div className="clarify__bar">
-        <div className="clarify__tools">
-          <div className="clarify__tabs" role="tablist" aria-label="Show">
-            {(["all", "task", "email", ...(count("note") || filter === "note" ? (["note"] as const) : [])] as Filter[]).map((k) => (
-              <button key={k} type="button" role="tab" aria-selected={filter === k} className={`clarify__tab${filter === k ? " is-on" : ""}`} onClick={() => setFilter(k)}>
-                {{ all: "All", task: "Inbox", email: "Email", note: "Notion" }[k]} <span>{count(k)}</span>
+        <div className="clarify__tabs" role="tablist" aria-label="Show">
+          {(["all", "task", "email", ...(count("note") || filter === "note" ? (["note"] as const) : [])] as Filter[]).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={filter === k} className={`clarify__tab${filter === k ? " is-on" : ""}`} onClick={() => setFilter(k)}>
+              {{ all: "All", task: "Todoist", email: "Email", note: "Notion" }[k]} <span>{count(k)}</span>
+            </button>
+          ))}
+        </div>
+        {suggesting && readyShown.length ? (
+          confirmAll ? (
+            <div className="clarify__batch" role="group" aria-label="Accept all ready">
+              <span className="clarify__batch-q">
+                Accept {readyShown.length} {readyShown.length === 1 ? "suggestion" : "suggestions"} as they are? One undo takes them all back.
+              </span>
+              <button type="button" className="rq__btn rq__btn--primary" disabled={applying} onClick={acceptAllReady}>
+                Accept {readyShown.length}
               </button>
-            ))}
-          </div>
-          {suggesting && readyShown.length ? (
-            <div className="clarify__batch">
-              <button
-                type="button"
-                className="rq__btn"
-                disabled={applying}
-                onClick={() => setChecked(allReadyTicked ? new Set() : new Set(readyShown.map((i) => i.id)))}
-                title="Tick every row whose suggestion can be applied as it is"
-              >
-                {allReadyTicked ? "Clear ticks" : `Tick all ready (${readyShown.length})`}
-              </button>
-              <button type="button" className="rq__btn rq__btn--primary" disabled={applying || !ticked.length} onClick={applyTicked}>
-                {applying ? "Applying…" : ticked.length ? `Apply ${ticked.length}` : "Apply"}
+              <button type="button" className="rq__btn" disabled={applying} onClick={() => setConfirmAll(false)}>
+                Cancel
               </button>
             </div>
-          ) : null}
-        </div>
-        <div className="clarify__progress" aria-hidden="true">
-          <i style={{ width: `${pct}%` }} />
-        </div>
+          ) : (
+            <button
+              type="button"
+              className="rq__btn clarify__all"
+              disabled={applying}
+              onClick={() => setConfirmAll(true)}
+              title="Rows marked ✓ have a complete suggestion that needs nothing from you"
+            >
+              {applying ? "Accepting…" : `Accept all ready (${readyShown.length})`}
+            </button>
+          )
+        ) : null}
       </div>
 
       <div className="clarify__notes">
@@ -695,26 +686,23 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
           <ul className="clarify__list" aria-label="Waiting to be clarified">
             {shown.map((i) => {
               const line = rowLine(i);
-              const canTick = ready(i);
               const on = current?.id === i.id;
               return (
                 <li key={i.id} className={`clarify__row${on ? " is-on" : ""}`}>
-                  <label className="clarify__tick" title={canTick ? "Include in Apply (X)" : "Open it to decide: this suggestion needs something from you"}>
-                    <input
-                      type="checkbox"
-                      checked={canTick && checked.has(i.id)}
-                      disabled={!canTick || applying}
-                      aria-label={`Include "${plain(i.title)}" in Apply`}
-                      onChange={() => toggle(i.id)}
-                    />
-                  </label>
                   <button type="button" className="clarify__row-main" aria-current={on ? "true" : undefined} onClick={() => open(i.id, true)}>
                     <span className="clarify__row-top">
-                      <span className="clarify__row-kind">{rowKind(i)}</span>
                       <span className="clarify__row-title">{plain(i.title)}</span>
                       <span className="clarify__row-age">{age(i.addedAt)}</span>
                     </span>
-                    {line.text ? <span className={`clarify__row-ai${line.tone ? ` clarify__row-ai--${line.tone}` : ""}`}>{line.tone === "" ? `→ ${line.text}` : line.text}</span> : null}
+                    <span className="clarify__row-sub">
+                      <span className="clarify__row-kind">{sourceName(i)}</span>
+                      {line.text ? (
+                        <span className={`clarify__row-ai${line.tone ? ` clarify__row-ai--${line.tone}` : ""}`}>
+                          {line.tone === "ready" ? <span className="clarify__row-ok" title="Ready to accept as it is">✓</span> : null}
+                          {line.text}
+                        </span>
+                      ) : null}
+                    </span>
                   </button>
                 </li>
               );
@@ -736,6 +724,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                 onAnswer={(text) => answer(current, text)}
                 onDropAsk={() => dropAsk(current.id)}
                 projects={projects}
+                sections={sections}
                 labels={labels}
                 taskLabels={taskLabels}
                 calendars={calendars}
@@ -766,6 +755,7 @@ function ClarifyCard({
   suggestion: s,
   thinking,
   projects,
+  sections,
   labels,
   taskLabels,
   calendars,
@@ -799,6 +789,7 @@ function ClarifyCard({
   onAnswer: (text: string) => void;
   onDropAsk: () => void;
   projects: Project[];
+  sections: Section[];
   labels: LabelInfo[];
   /** Todoist labels a task can carry. */
   taskLabels: string[];
@@ -822,7 +813,11 @@ function ClarifyCard({
   const elsewhere = item.kind !== "task";
   const [noteType, setNoteType] = useState(item.noteType ?? "");
   const [noteProject, setNoteProject] = useState(item.noteProjects?.[0] ?? "");
-  const [outcome, setOutcome] = useState<"task" | "event" | "reply" | "file">("task");
+  const [outcome, setOutcome] = useState<Outcome>("task");
+  /** The form is open: by choice ("Change"), or because there's no suggestion to accept. */
+  const [editing, setEditing] = useState(false);
+  /** The whole email or note, not just its first lines. */
+  const [fullBody, setFullBody] = useState(false);
   const [title, setTitle] = useState(plain(item.title));
   const [fields, setFields] = useState<TaskFields>({ due: item.dueDate ?? "", priority: item.priority ?? 4, deadline: item.deadline ?? "", projectId: "", sectionId: "" });
   /** Labels to add (those already on the task stay). */
@@ -832,7 +827,6 @@ function ClarifyCard({
   /** What's booked on the event's date, for the clash warning; null while unknown. */
   const [slots, setSlots] = useState<BusySlot[] | null>(null);
   /** The "Waiting on" form: who, and when to check back. */
-  const [waitOpen, setWaitOpen] = useState(false);
   const [waitWho, setWaitWho] = useState("");
   const [waitFollow, setWaitFollow] = useState("");
   /** The extra tasks and events this item also becomes; each can be unticked or renamed. */
@@ -868,11 +862,10 @@ function ClarifyCard({
     };
   }, [bodyUrl, item.detail]);
 
-  // The suggestion fills the form once, unless you've already started on it.
-  useEffect(() => {
-    if (!s || touched.current) return;
-    /* eslint-disable react-hooks/set-state-in-effect */
-    if (s.outcome === "task" || s.outcome === "event" || (s.outcome === "reply" && ai) || s.outcome === "file") setOutcome(s.outcome);
+  const canReply = isEmail && !item.account && ai;
+  /** Put the suggestion into the form: when it arrives, and again on "Use the suggestion". */
+  const fillFrom = (s: Suggestion) => {
+    setOutcome(s.outcome === "reply" && !canReply ? "task" : s.outcome);
     if (s.title) setTitle(s.title);
     if (s.date) setDate(s.date);
     if (s.outcome === "event" && s.start) {
@@ -899,8 +892,13 @@ function ClarifyCard({
       setNoteType(s.notion.type);
       setNoteProject(s.notion.projectId ?? "");
     }
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, [s, ai, item.labels]);
+  };
+
+  // The suggestion fills the form once, unless you've already started on it.
+  useEffect(() => {
+    if (s && !touched.current) fillFrom(s);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s]);
 
   // What the event would overlap, re-read whenever its date changes.
   useEffect(() => {
@@ -1079,31 +1077,84 @@ function ClarifyCard({
   const somedayId = home("someday");
   const hasWaitingLabel = labels.some((l) => l.name === "Waiting On");
 
-  const applySuggestion = () => {
-    if (!s) return;
-    if (s.outcome === "waiting" && waitingId) moveToWaiting(waitingId);
-    else if (s.outcome === "someday" && somedayId) moveTo(somedayId);
-    else if (s.outcome === "file" && s.notion) keep(s.notion.type, s.notion.projectId);
-    else if (s.outcome === "file" && s.label) file(s.label);
-    else if (s.outcome === "done") run(finishSource);
-    else if (s.outcome === "trash") setConfirming(true);
-  };
-  const quick = s && !["task", "event", "reply"].includes(s.outcome) ? s : null;
-  const suggestName = (x: Suggestion) =>
-    x.outcome === "file" ? (x.notion ? `Keep in Notion as ${x.notion.type}` : `File to ${x.label}`) : { task: "A task", event: "An event", reply: "A reply", waiting: "Waiting on someone", someday: "Someday", done: "Already done", trash: "Let it go", file: "File" }[x.outcome];
+  const homes: Homes = { waitingId, somedayId };
+  const view = s ? describeSuggestion(item, s, { projects, todayIso, sections, calendars, homes }) : null;
+  const blocked = s ? blocker(item, s, homes, canReply) : null;
+  /** The suggestion leads; the form opens on "Change", or when there's nothing to accept. */
+  const formOpen = editing || !s || asking;
+  // A long email or note shows its first lines; the rest is a click away, not a scroll box.
+  const long = Boolean(body && (body.length > 600 || body.split("\n").length > 9));
 
-  const tabs: { key: typeof outcome; name: string }[] = [
+  /** Do what the suggestion says, with the form as the suggestion filled it. */
+  const accept = () => {
+    if (!s || blocked || busy) return;
+    switch (s.outcome) {
+      case "task":
+        return saveTask();
+      case "event":
+        return saveEvent();
+      case "reply":
+        setOutcome("reply");
+        setEditing(true);
+        return;
+      case "waiting":
+        return waitingId && moveToWaiting(waitingId);
+      case "someday":
+        return somedayId && moveTo(somedayId);
+      case "file":
+        return s.notion ? keep(s.notion.type, s.notion.projectId) : s.label ? file(s.label) : undefined;
+      case "done":
+        return run(finishSource);
+      case "trash":
+        return item.account ? trash() : setConfirming(true);
+    }
+  };
+  /** Back from the form to the suggestion, as it was suggested. */
+  const useSuggestion = () => {
+    if (!s) return;
+    touched.current = false;
+    setError(null);
+    setConfirming(false);
+    fillFrom(s);
+    setEditing(false);
+  };
+
+  // A accepts and C changes, like the buttons, from anywhere in Clarify but a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (!el.closest?.(".clarify") || el.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "a" && !formOpen && !confirming) {
+        e.preventDefault();
+        accept();
+      } else if (key === "c" && !formOpen) {
+        e.preventDefault();
+        setEditing(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const trashName = item.account ? "Archive" : elsewhere ? "Trash" : "Delete";
+  const choices: { key: Outcome; name: string }[] = [
     { key: "task", name: "Task" },
     { key: "event", name: "Event" },
-    ...(isEmail && !item.account ? ([...(ai ? ([{ key: "reply", name: "Reply" }] as const) : []), { key: "file", name: "File" }] as const) : []),
-    ...(isNote && noteChoices?.types.length ? ([{ key: "file", name: "Keep in Notion" }] as const) : []),
+    ...(canReply ? [{ key: "reply" as const, name: "Reply" }] : []),
+    ...(isEmail && !item.account ? [{ key: "file" as const, name: "File" }] : []),
+    ...(isNote && noteChoices?.types.length ? [{ key: "file" as const, name: "Keep in Notion" }] : []),
+    ...(item.kind === "task" && waitingId ? [{ key: "waiting" as const, name: "Waiting on" }] : []),
+    ...(item.kind === "task" && somedayId ? [{ key: "someday" as const, name: "Someday" }] : []),
+    { key: "done", name: "Already done" },
+    { key: "trash", name: trashName },
   ];
 
   return (
     <div className="clarify__grid">
       <article className="clarify__item">
         <div className="clarify__meta">
-          <span className="clarify__kind">{kindName(item)}</span>
+          <span className="clarify__kind">{sourceName(item)}</span>
           <span>{age(item.addedAt)}</span>
           {isEmail ? (
             <a href={mailLink(item)} target="_blank" rel="noreferrer">
@@ -1128,16 +1179,30 @@ function ClarifyCard({
         {body === null ? (
           <p className="clarify__note">{isNote ? "Loading the note…" : "Loading the email…"}</p>
         ) : body ? (
-          <div className="clarify__body">
-            <Linked text={body} />
-          </div>
+          <>
+            <div className={`clarify__body${long && !fullBody ? " clarify__body--clamped" : ""}`}>
+              <Linked text={body} />
+            </div>
+            {long ? (
+              <button type="button" className="clarify__more" aria-expanded={fullBody} onClick={() => setFullBody((f) => !f)}>
+                {fullBody ? "Show less" : isNote ? "Show the whole note" : isEmail ? "Show the whole email" : "Show all the notes"}
+              </button>
+            ) : null}
+          </>
         ) : null}
       </article>
 
       <section ref={decide} className="clarify__decide" aria-label="What this becomes" tabIndex={-1}>
-        {thinking ? <div className="rq__ai rq__ai--loading">Reading this one…</div> : null}
+        {thinking && !editing ? (
+          <div className="clarify__suggest clarify__suggest--wait" role="status">
+            <span>Reading this one…</span>
+            <button type="button" className="clarify__link" onClick={() => setEditing(true)}>
+              Sort it myself
+            </button>
+          </div>
+        ) : null}
         {asking ? (
-          <div className="rq__ai rq__ai--loading" role="status">
+          <div className="clarify__suggest clarify__suggest--wait" role="status">
             Thinking about your answer…
           </div>
         ) : s?.ask ? (
@@ -1145,343 +1210,383 @@ function ClarifyCard({
         ) : null}
         {askNote && !asking && !s?.ask ? <p className="clarify__note">{askNote}</p> : null}
         {aiError ? (
-          <div className="rq__ai rq__ai--failed" role="status">
-            <span className="rq__ai-text">
-              No suggestion: {aiError} You can still sort it by hand.
-            </span>
+          <div className="clarify__suggest clarify__suggest--failed" role="status">
+            <span>No suggestion: {aiError} You can still sort it yourself below.</span>
             <button type="button" className="rq__btn rq__btn--sm" onClick={onRetryAi}>
               Try again
             </button>
           </div>
         ) : null}
-        {s && !asking ? (
-          <div className={`rq__ai${s.outcome === "trash" ? " rq__ai--trash" : ""}`}>
-            <span className="rq__ai-text">
-              <span className="rq__ai-kicker">{s.ask ? "Best guess so far:" : "Looks like:"}</span> <strong>{suggestName(s)}</strong>
-              {s.reason ? <span className="rq__ai-why"> · {s.reason}</span> : null}
-            </span>
-            {quick && (quick.outcome !== "waiting" || waitingId) && (quick.outcome !== "someday" || somedayId) ? (
-              <button type="button" className="rq__btn rq__btn--sm" disabled={busy} onClick={applySuggestion}>
-                Do that
-              </button>
+
+        {s && view && !asking && !formOpen ? (
+          <div className={`clarify__suggest${s.outcome === "trash" ? " clarify__suggest--trash" : ""}`}>
+            <p className="clarify__suggest-kicker">{s.ask ? "Best guess so far" : "Suggested"}</p>
+            <p className="clarify__suggest-head">{view.headline}</p>
+            {view.title ? <p className="clarify__suggest-title">“{view.title}”</p> : null}
+            {view.details.length ? (
+              <ul className="clarify__facts">
+                {view.details.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
             ) : null}
+            {view.extras.length ? (
+              <ul className="clarify__facts clarify__facts--also" aria-label="Also makes">
+                {view.extras.map((x) => (
+                  <li key={x}>Also: {x}</li>
+                ))}
+              </ul>
+            ) : null}
+            {s.clash ? <p className="clarify__clash">Overlaps {s.clash}. You can still add it.</p> : null}
+            {s.reason ? <p className="clarify__why">Why: {s.reason}</p> : null}
+            <p className="clarify__fate">{blocked ?? view.fate}</p>
+            {error ? <p className="taskedit__error">{error}</p> : null}
+            {confirming ? (
+              <div className="clarify__actions" role="group" aria-label="Confirm">
+                <button type="button" className="rq__btn rq__btn--danger clarify__go" disabled={busy} onClick={trash}>
+                  {busy ? "Working…" : `Yes, ${trashName.toLowerCase()} it`}
+                </button>
+                <button type="button" className="rq__btn" disabled={busy} onClick={() => setConfirming(false)}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div className="clarify__actions">
+                {blocked ? (
+                  <button type="button" className="rq__btn rq__btn--primary clarify__go" disabled={busy} onClick={() => setEditing(true)}>
+                    Fill in the rest
+                  </button>
+                ) : (
+                  <button type="button" className="rq__btn rq__btn--primary clarify__go" disabled={busy} onClick={accept} title="Press A">
+                    {busy ? "Working…" : acceptLabel(item, s)}
+                  </button>
+                )}
+                {blocked ? null : (
+                  <button type="button" className="rq__btn" disabled={busy} onClick={() => setEditing(true)} title="Press C">
+                    Change
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : null}
 
-        <div className="clarify__seg" role="tablist" aria-label="Turn it into">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              role="tab"
-              aria-selected={outcome === t.key}
-              className={`clarify__seg-btn${outcome === t.key ? " is-on" : ""}`}
-              onClick={() => {
-                touch();
-                setOutcome(t.key);
-              }}
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
-
-        {outcome === "task" || outcome === "event" ? (
-          <input
-            className="taskedit__name"
-            value={title}
-            maxLength={140}
-            aria-label={outcome === "task" ? "Next action" : "Event name"}
-            placeholder={outcome === "task" ? "What's the next action?" : "Event name"}
-            disabled={busy}
-            onChange={(e) => {
-              touch();
-              setTitle(e.target.value);
-            }}
-          />
-        ) : null}
-
-        {outcome === "task" ? (
-          <>
-            <TaskFieldsMenu
-              value={fields}
-              needsProject
-              todayIso={todayIso}
-              disabled={busy}
-              onChange={(patch) => {
-                touch();
-                setFields((f) => ({ ...f, ...patch }));
-                // Typed words ("fri 3pm") aren't a date the event form can use.
-                if (patch.due) setDate(/^\d{4}-\d{2}-\d{2}/.exec(patch.due)?.[0] ?? "");
-              }}
-            />
-            <div className="taskedit__row2">
-              <label className="taskedit__field">
-                <span className="taskedit__label">Takes</span>
-                <select
-                  className="taskedit__text"
-                  value={duration ?? ""}
-                  disabled={busy}
-                  onChange={(e) => {
-                    touch();
-                    setDuration(e.target.value ? Number(e.target.value) : null);
-                  }}
-                >
-                  <option value="">No estimate</option>
-                  {[...new Set([5, 10, 15, 30, 45, 60, 90, 120, 180, 240, ...(duration ? [duration] : [])])].sort((a, b) => a - b).map((m) => (
-                    <option key={m} value={m}>
-                      {m < 60 ? `${m} min` : `${m / 60} h`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {taskLabels.length ? (
-              <div className="clarify__labels" role="group" aria-label="Labels">
-                {taskLabels.map((l) => {
-                  const had = (item.labels ?? []).includes(l);
-                  const on = had || addLabels.includes(l);
-                  return (
-                    <button
-                      key={l}
-                      type="button"
-                      className={`rq__chip${on ? " is-on" : ""}`}
-                      aria-pressed={on}
-                      disabled={busy || had}
-                      title={had ? "Already on this task" : undefined}
-                      onClick={() => {
-                        touch();
-                        setAddLabels((xs) => (xs.includes(l) ? xs.filter((x) => x !== l) : [...xs, l]));
-                      }}
-                    >
-                      @{l}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-            <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !fields.projectId} onClick={saveTask}>
-              {busy ? "Saving…" : isEmail ? "Add task, clear email" : isNote ? "Add task, sort note" : "Save task"}
-            </button>
-          </>
-        ) : null}
-
-        {outcome === "event" ? (
-          <>
-            <label className="taskedit__field">
-              <span className="taskedit__label">Date</span>
-              <input type="date" className="taskedit__text" value={date} min={todayIso} disabled={busy} onChange={(e) => { touch(); setDate(e.target.value); }} />
-            </label>
-            <div className="taskedit__row2">
-              <label className="taskedit__field">
-                <span className="taskedit__label">Start</span>
-                <input type="time" className="taskedit__text" value={start} disabled={busy} onChange={(e) => { touch(); setStart(e.target.value); setEnd(plusHour(e.target.value)); }} />
-              </label>
-              <label className="taskedit__field">
-                <span className="taskedit__label">End</span>
-                <input type="time" className="taskedit__text" value={end} disabled={busy} onChange={(e) => { touch(); setEnd(e.target.value); }} />
-              </label>
-            </div>
-            {calendars.length > 1 ? (
-              <label className="taskedit__field">
-                <span className="taskedit__label">Calendar</span>
-                <select className="taskedit__text" value={calendarId} disabled={busy} onChange={(e) => { touch(); setCalendarId(e.target.value); }}>
-                  {calendars.map((c, i) => (
-                    <option key={c.id} value={i === 0 ? "" : c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            {clash ? (
-              <p className="clarify__clash" role="status">
-                Overlaps {clash}. You can still add it.
+        {formOpen && !asking ? (
+          <div className="clarify__form">
+            <div className="clarify__form-head">
+              <p className="clarify__form-q" id={`what-${item.id}`}>
+                What is it?
               </p>
-            ) : null}
-            <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !date || !start || !end} onClick={saveEvent}>
-              {busy ? "Saving…" : isEmail ? "Add to calendar, clear email" : isNote ? "Add to calendar, sort note" : "Add to calendar, finish task"}
-            </button>
-          </>
-        ) : null}
-
-        {outcome === "reply" && item.messageId ? (
-          <DraftPanel id={item.messageId} fileAfter={hasWaitingLabel ? "Waiting On" : undefined} onFile={file} />
-        ) : null}
-
-        {outcome === "file" && isNote && noteChoices ? (
-          <form
-            className="clarify__keep"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (noteType) keep(noteType, noteProject || null);
-            }}
-          >
-            <div className="clarify__labels" role="group" aria-label="Type">
-              {noteChoices.types.map((t) => (
+              {s && editing ? (
+                <button type="button" className="clarify__link" disabled={busy} onClick={useSuggestion}>
+                  Use the suggestion
+                </button>
+              ) : null}
+            </div>
+            <div className="clarify__choices" role="radiogroup" aria-labelledby={`what-${item.id}`}>
+              {choices.map((c) => (
                 <button
-                  key={t}
+                  key={c.key}
                   type="button"
-                  className={`rq__chip${noteType === t ? " is-on" : ""}`}
-                  aria-pressed={noteType === t}
+                  role="radio"
+                  aria-checked={outcome === c.key}
+                  className={`clarify__pick${outcome === c.key ? " is-on" : ""}${c.key === "trash" ? " clarify__pick--trash" : ""}`}
                   disabled={busy}
                   onClick={() => {
                     touch();
-                    setNoteType(t);
+                    setConfirming(false);
+                    setOutcome(c.key);
                   }}
                 >
-                  {t}
+                  {c.name}
                 </button>
               ))}
             </div>
-            {noteChoices.projects.length ? (
-              <label className="taskedit__field">
-                <span className="taskedit__label">Project</span>
-                <select
-                  className="taskedit__text"
-                  value={noteProject}
-                  disabled={busy}
-                  onChange={(e) => {
-                    touch();
-                    setNoteProject(e.target.value);
-                  }}
-                >
-                  <option value="">No project</option>
-                  {noteChoices.projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <button type="submit" className="taskedit__done" disabled={busy || !noteType}>
-              {busy ? "Saving…" : "Keep in Notion"}
-            </button>
-          </form>
-        ) : null}
 
-        {outcome === "file" && !isNote ? (
-          <div className="rq__move">
-            {labels.map((l) => (
-              <button key={l.name} type="button" className="rq__chip" disabled={busy} onClick={() => file(l.name)}>
-                {l.name}
+            {outcome === "task" || outcome === "event" ? (
+              <input
+                className="taskedit__name"
+                value={title}
+                maxLength={140}
+                aria-label={outcome === "task" ? "Next action" : "Event name"}
+                placeholder={outcome === "task" ? "What's the next action?" : "Event name"}
+                disabled={busy}
+                onChange={(e) => {
+                  touch();
+                  setTitle(e.target.value);
+                }}
+              />
+            ) : null}
+
+            {outcome === "task" ? (
+              <>
+                <TaskFieldsMenu
+                  value={fields}
+                  needsProject
+                  todayIso={todayIso}
+                  disabled={busy}
+                  onChange={(patch) => {
+                    touch();
+                    setFields((f) => ({ ...f, ...patch }));
+                    // Typed words ("fri 3pm") aren't a date the event form can use.
+                    if (patch.due) setDate(/^\d{4}-\d{2}-\d{2}/.exec(patch.due)?.[0] ?? "");
+                  }}
+                />
+                <details className="clarify__details" open={Boolean(duration || addLabels.length) || undefined}>
+                  <summary>Time estimate and labels</summary>
+                  <div className="clarify__details-body">
+                    <label className="taskedit__field">
+                      <span className="taskedit__label">Takes</span>
+                      <select
+                        className="taskedit__text"
+                        value={duration ?? ""}
+                        disabled={busy}
+                        onChange={(e) => {
+                          touch();
+                          setDuration(e.target.value ? Number(e.target.value) : null);
+                        }}
+                      >
+                        <option value="">No estimate</option>
+                        {[...new Set([5, 10, 15, 30, 45, 60, 90, 120, 180, 240, ...(duration ? [duration] : [])])].sort((a, b) => a - b).map((m) => (
+                          <option key={m} value={m}>
+                            {m < 60 ? `${m} min` : `${m / 60} h`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {taskLabels.length ? (
+                      <div className="clarify__labels" role="group" aria-label="Labels">
+                        {taskLabels.map((l) => {
+                          const had = (item.labels ?? []).includes(l);
+                          const on = had || addLabels.includes(l);
+                          return (
+                            <button
+                              key={l}
+                              type="button"
+                              className={`rq__chip${on ? " is-on" : ""}`}
+                              aria-pressed={on}
+                              disabled={busy || had}
+                              title={had ? "Already on this task" : undefined}
+                              onClick={() => {
+                                touch();
+                                setAddLabels((xs) => (xs.includes(l) ? xs.filter((x) => x !== l) : [...xs, l]));
+                              }}
+                            >
+                              @{l}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                </details>
+              </>
+            ) : null}
+
+            {outcome === "event" ? (
+              <>
+                <div className="taskedit__row3">
+                  <label className="taskedit__field">
+                    <span className="taskedit__label">Date</span>
+                    <input type="date" className="taskedit__text" value={date} min={todayIso} disabled={busy} onChange={(e) => { touch(); setDate(e.target.value); }} />
+                  </label>
+                  <label className="taskedit__field">
+                    <span className="taskedit__label">Start</span>
+                    <input type="time" className="taskedit__text" value={start} disabled={busy} onChange={(e) => { touch(); setStart(e.target.value); setEnd(plusHour(e.target.value)); }} />
+                  </label>
+                  <label className="taskedit__field">
+                    <span className="taskedit__label">End</span>
+                    <input type="time" className="taskedit__text" value={end} disabled={busy} onChange={(e) => { touch(); setEnd(e.target.value); }} />
+                  </label>
+                </div>
+                {calendars.length > 1 ? (
+                  <label className="taskedit__field">
+                    <span className="taskedit__label">Calendar</span>
+                    <select className="taskedit__text" value={calendarId} disabled={busy} onChange={(e) => { touch(); setCalendarId(e.target.value); }}>
+                      {calendars.map((c, i) => (
+                        <option key={c.id} value={i === 0 ? "" : c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {clash ? (
+                  <p className="clarify__clash" role="status">
+                    Overlaps {clash}. You can still add it.
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+
+            {outcome === "reply" && item.messageId ? (
+              <DraftPanel id={item.messageId} fileAfter={hasWaitingLabel ? "Waiting On" : undefined} onFile={file} />
+            ) : null}
+
+            {outcome === "file" && isNote && noteChoices ? (
+              <>
+                <div className="clarify__labels" role="group" aria-label="Type">
+                  {noteChoices.types.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`rq__chip${noteType === t ? " is-on" : ""}`}
+                      aria-pressed={noteType === t}
+                      disabled={busy}
+                      onClick={() => {
+                        touch();
+                        setNoteType(t);
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                {noteChoices.projects.length ? (
+                  <label className="taskedit__field">
+                    <span className="taskedit__label">Project</span>
+                    <select
+                      className="taskedit__text"
+                      value={noteProject}
+                      disabled={busy}
+                      onChange={(e) => {
+                        touch();
+                        setNoteProject(e.target.value);
+                      }}
+                    >
+                      <option value="">No project</option>
+                      {noteChoices.projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+              </>
+            ) : null}
+
+            {outcome === "file" && !isNote ? (
+              <>
+                <p className="clarify__fate">Pick a label: the email goes there and leaves your to-do label.</p>
+                <div className="rq__move">
+                  {labels.map((l) => (
+                    <button key={l.name} type="button" className="rq__chip" disabled={busy} onClick={() => file(l.name)}>
+                      {l.name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+
+            {outcome === "waiting" && waitingId ? (
+              <div className="taskedit__row2">
+                <label className="taskedit__field">
+                  <span className="taskedit__label">Waiting on</span>
+                  <input className="taskedit__text" value={waitWho} maxLength={60} placeholder="Who has to act?" disabled={busy} onChange={(e) => { touch(); setWaitWho(e.target.value); }} />
+                </label>
+                <label className="taskedit__field">
+                  <span className="taskedit__label">Check back</span>
+                  <input type="date" className="taskedit__text" value={waitFollow} min={todayIso} disabled={busy} onChange={(e) => { touch(); setWaitFollow(e.target.value); }} />
+                </label>
+              </div>
+            ) : null}
+
+            {outcome === "someday" || outcome === "done" || outcome === "trash" ? (
+              <p className="clarify__fate">
+                {sourceFate(item, outcome)}
+                {outcome === "trash" && item.kind === "task" ? " This can't be undone." : ""}
+              </p>
+            ) : null}
+
+            {extras.length && outcome !== "trash" && outcome !== "reply" ? (
+              <fieldset className="clarify__also">
+                <legend className="taskedit__label">Also make</legend>
+                {extras.map((e, i) => (
+                  <div key={i} className="clarify__also-row">
+                    <input
+                      type="checkbox"
+                      checked={e.on}
+                      disabled={busy || extrasLocked}
+                      aria-label={`Also make: ${e.x.title}`}
+                      onChange={() => {
+                        touch();
+                        setExtras((xs) => xs.map((y, j) => (j === i ? { ...y, on: !y.on } : y)));
+                      }}
+                    />
+                    <span className="clarify__also-kind">{e.x.outcome === "task" ? "Task" : "Event"}</span>
+                    <input
+                      className="taskedit__text"
+                      value={e.x.title}
+                      maxLength={140}
+                      disabled={busy || !e.on || extrasLocked}
+                      aria-label="Title"
+                      onChange={(ev) => {
+                        touch();
+                        const title = ev.target.value;
+                        setExtras((xs) => xs.map((y, j) => (j === i ? { ...y, x: { ...y.x, title } } : y)));
+                      }}
+                    />
+                    <span className="clarify__also-when">
+                      {[
+                        e.x.outcome === "task" ? projects.find((p) => p.id === e.x.projectId)?.name ?? "Inbox" : "",
+                        e.x.date ? `${e.x.date}${e.x.start ? ` ${e.x.start}` : ""}` : "",
+                        e.x.clash ? `overlaps ${e.x.clash}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </div>
+                ))}
+              </fieldset>
+            ) : null}
+
+            {error ? <p className="taskedit__error">{error}</p> : null}
+
+            {outcome === "task" ? (
+              <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !fields.projectId} onClick={saveTask}>
+                {busy ? "Saving…" : isEmail ? "Add task, clear email" : isNote ? "Add task, sort note" : "Save task"}
               </button>
-            ))}
+            ) : outcome === "event" ? (
+              <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !date || !start || !end} onClick={saveEvent}>
+                {busy ? "Saving…" : isEmail ? "Add to calendar, clear email" : isNote ? "Add to calendar, sort note" : "Add to calendar, finish task"}
+              </button>
+            ) : outcome === "file" && isNote ? (
+              <button type="button" className="taskedit__done" disabled={busy || !noteType} onClick={() => noteType && keep(noteType, noteProject || null)}>
+                {busy ? "Saving…" : "Keep in Notion"}
+              </button>
+            ) : outcome === "waiting" && waitingId ? (
+              <button type="button" className="taskedit__done" disabled={busy} onClick={() => moveToWaiting(waitingId)}>
+                {busy ? "Saving…" : "Move to Waiting on"}
+              </button>
+            ) : outcome === "someday" && somedayId ? (
+              <button type="button" className="taskedit__done" disabled={busy} onClick={() => moveTo(somedayId)}>
+                {busy ? "Saving…" : "Move to Someday"}
+              </button>
+            ) : outcome === "done" ? (
+              <button type="button" className="taskedit__done" disabled={busy} onClick={() => run(finishSource)}>
+                {busy ? "Saving…" : "Mark done"}
+              </button>
+            ) : outcome === "trash" ? (
+              <button type="button" className="taskedit__done clarify__danger" disabled={busy} onClick={trash}>
+                {busy ? "Working…" : `${trashName} it`}
+              </button>
+            ) : null}
           </div>
         ) : null}
 
-        {extras.length ? (
-          <fieldset className="clarify__also">
-            <legend className="taskedit__label">Also make</legend>
-            {extras.map((e, i) => (
-              <div key={i} className="clarify__also-row">
-                <input
-                  type="checkbox"
-                  checked={e.on}
-                  disabled={busy || extrasLocked}
-                  aria-label={`Also make: ${e.x.title}`}
-                  onChange={() => {
-                    touch();
-                    setExtras((xs) => xs.map((y, j) => (j === i ? { ...y, on: !y.on } : y)));
-                  }}
-                />
-                <span className="clarify__also-kind">{e.x.outcome === "task" ? "Task" : "Event"}</span>
-                <input
-                  className="taskedit__text"
-                  value={e.x.title}
-                  maxLength={140}
-                  disabled={busy || !e.on || extrasLocked}
-                  aria-label="Title"
-                  onChange={(ev) => {
-                    touch();
-                    const title = ev.target.value;
-                    setExtras((xs) => xs.map((y, j) => (j === i ? { ...y, x: { ...y.x, title } } : y)));
-                  }}
-                />
-                <span className="clarify__also-when">
-                  {[
-                    e.x.outcome === "task" ? projects.find((p) => p.id === e.x.projectId)?.name ?? "Inbox" : "",
-                    e.x.date ? `${e.x.date}${e.x.start ? ` ${e.x.start}` : ""}` : "",
-                    e.x.clash ? `overlaps ${e.x.clash}` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </div>
-            ))}
-          </fieldset>
-        ) : null}
-
-        {error ? <p className="taskedit__error">{error}</p> : null}
-
-        {waitOpen && waitingId ? (
-          <form
-            className="clarify__wait"
-            onSubmit={(e) => {
-              e.preventDefault();
-              moveToWaiting(waitingId);
-            }}
-          >
-            <label className="taskedit__field">
-              <span className="taskedit__label">Waiting on</span>
-              <input className="taskedit__text" value={waitWho} maxLength={60} placeholder="Who has to act?" disabled={busy} onChange={(e) => setWaitWho(e.target.value)} autoFocus />
-            </label>
-            <label className="taskedit__field">
-              <span className="taskedit__label">Check back</span>
-              <input type="date" className="taskedit__text" value={waitFollow} min={todayIso} disabled={busy} onChange={(e) => setWaitFollow(e.target.value)} />
-            </label>
-            <button type="submit" className="taskedit__done" disabled={busy}>
-              {busy ? "Saving…" : "Move to Waiting on"}
-            </button>
-          </form>
-        ) : null}
-
-        <div className="clarify__others">
-          {item.kind === "task" && waitingId ? (
-            <button type="button" className={`rq__btn${waitOpen ? " is-on" : ""}`} aria-expanded={waitOpen} disabled={busy} onClick={() => setWaitOpen((o) => !o)}>
-              Waiting on…
-            </button>
-          ) : null}
-          {item.kind === "task" && somedayId ? (
-            <button type="button" className="rq__btn" disabled={busy} onClick={() => moveTo(somedayId)}>
-              Someday
-            </button>
-          ) : null}
-          <button type="button" className="rq__btn" disabled={busy} onClick={() => run(finishSource)} title={isEmail ? "Takes it off the to-do label" : isNote ? "Marks it Sorted in Notion" : "Completes the task"}>
-            Done
-          </button>
-          {item.account ? (
-            <button type="button" className="rq__btn" disabled={busy} onClick={trash} title="Takes it off the to-do label and out of the inbox">
-              Archive
-            </button>
-          ) : confirming ? (
-            <>
-              <button
-                type="button"
-                className="rq__btn rq__btn--danger"
-                disabled={busy}
-                onClick={trash}
-              >
-                {elsewhere ? "Trash it" : "Delete it"}
-              </button>
-              <button type="button" className="rq__btn" onClick={() => setConfirming(false)}>
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button type="button" className="rq__btn" disabled={busy} onClick={() => setConfirming(true)}>
-              {elsewhere ? "Trash" : "Delete"}
-            </button>
-          )}
+        <div className="clarify__nav">
           {onLater ? (
-            <button type="button" className="rq__btn" disabled={busy} onClick={onLater} title="Back tomorrow, on this browser (L)">
+            <button type="button" className="rq__btn" disabled={busy} onClick={onLater} title="Hide it until tomorrow, on this browser (L)">
               Later
             </button>
           ) : null}
+          <span className="clarify__keys" aria-hidden="true">
+            {formOpen ? "J / K to move" : "A accept · C change · J / K to move"}
+          </span>
           {onNext ? (
-            <button type="button" className="rq__btn clarify__skip" disabled={busy} onClick={onNext} title="Press S or J (K goes back)">
-              Next
+            <button type="button" className="rq__btn clarify__skip" disabled={busy} onClick={onNext} title="Skip for now (J; K goes back)">
+              Skip →
             </button>
           ) : null}
         </div>

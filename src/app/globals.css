@@ -2630,9 +2630,8 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .clarify .card__head { justify-content: flex-start; }
 .clarify__back { margin: 0 0 0 auto; padding: 0; }
 .clarify { flex: 1; min-height: 0; display: flex; flex-direction: column; outline: none; }
-.clarify__bar { display: grid; gap: 10px; padding: 0 24px 12px; }
 .clarify__tabs { display: flex; gap: 4px; }
-.clarify__tab { font: inherit; font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--ink-soft); cursor: pointer; }
+.clarify__tab { white-space: nowrap; font: inherit; font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--ink-soft); cursor: pointer; }
 .clarify__tab span { font-weight: 400; }
 .clarify__tab.is-on { color: var(--ink); border-color: var(--line); background: var(--surface-2); font-weight: 700; }
 .clarify__progress { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
@@ -2644,11 +2643,8 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .clarify__kind { font-weight: 700; color: var(--ink); }
 .clarify__raw { margin: 6px 0 2px; font-size: 16px; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
 .clarify__from { margin: 0; font-size: 13px; color: var(--ink-soft); }
-.clarify__body { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 170px; overflow-y: auto; }
+.clarify__body { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .clarify__decide { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); outline: none; }
-.clarify__seg { display: flex; gap: 4px; }
-.clarify__seg-btn { flex: 1; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: none; color: var(--ink-soft); cursor: pointer; }
-.clarify__seg-btn.is-on { color: var(--ink); border-color: var(--ink-faint); background: var(--surface-2); font-weight: 700; }
 .clarify__others { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 /* Clarify phase 2: labels, clash warning, the "Waiting on" form */
 .clarify__labels { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2656,17 +2652,15 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .clarify__labels .rq__chip.is-on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .clarify__labels .rq__chip:disabled { opacity: .7; cursor: default; }
 .clarify__clash { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--warning, var(--ink)); padding-left: 10px; border-left: 3px solid var(--mark-warning); }
-.clarify__wait { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
 .rq__btn.is-on { border-color: var(--accent); }
 /* Clarify phase 7: end-of-session summary */
 .clarify__summary { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--ink); }
 .clarify__summary-n { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink-soft); }
 /* Clarify phase 3: extra outcomes from one item */
 /* Keep a Notion note where it is: a type to tap, a project, then save. */
-.clarify__keep { display: grid; gap: 10px; }
 .clarify__also { display: grid; gap: 6px; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); }
 .clarify__also-row { display: grid; grid-template-columns: 24px auto 1fr; align-items: center; gap: 4px 8px; min-height: 44px; }
-.clarify__also-row input[type=checkbox] { width: 18px; height: 18px; }
+.clarify__also-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .clarify__also-kind { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
 .clarify__also-when { grid-column: 3; font-size: 12px; color: var(--ink-soft); }
 .clarify__skip { margin-left: auto; }
@@ -2688,38 +2682,107 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .clarify__end-big { margin: 0; font-size: 21px; font-weight: 700; }
 /* Stacked layouts scroll the page, not the card (as the task list does), so the card grows to fit. */
 @media (max-width: 900px) { .twocol > .column--tasks:has(.clarify) { max-height: none; } }
-/* Clarify, wide (2026-12-06): it takes the calendar and task area. A list to pick from on the
-   left, the open item's form on the right; both scroll on their own. Stacks under 900px. */
-.clarify-wide { display: flex; flex-direction: column; height: min(84vh, 880px); min-height: 480px; overflow: hidden; }
+/* Clarify, wide (2026-12-06; suggestion-first 2026-12-09): it takes the calendar and task area. The queue
+   on the left stays in view while the open item on the right grows with its content, so the page scrolls
+   and nothing scrolls inside a box. Each item leads with the suggestion in plain words, Accept / Change;
+   the form opens only on Change. Stacks under 900px. */
+.clarify-wide { display: flex; flex-direction: column; min-height: 480px; }
 .clarify-wide .clarify { min-height: 0; }
-.clarify__tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.clarify__batch { display: flex; gap: 6px; flex-wrap: wrap; }
+.clarify__head { padding-bottom: 8px; }
+.clarify .clarify__progress { margin: 0 24px; }
+.clarify__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding: 12px 24px; }
+.clarify__all { min-height: 36px; }
+.clarify__batch { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
+.clarify__batch-q { font-size: 13px; color: var(--ink); max-width: 46ch; }
 .clarify__batch .rq__btn { min-height: 36px; }
 .clarify__notes { padding: 0 24px; }
 .clarify__notes:empty { display: none; }
-.clarify__split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); margin-top: 10px; border-top: 1px solid var(--line); }
-.clarify__list { list-style: none; margin: 0; padding: 0; overflow-y: auto; border-right: 1px solid var(--line); overscroll-behavior: contain; }
-.clarify__row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.clarify__split { flex: 1; display: grid; grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr); align-items: start; border-top: 1px solid var(--line); }
+.clarify__list {
+  list-style: none; margin: 0; padding: 0; position: sticky; top: 0; max-height: min(80vh, 820px); overflow-y: auto;
+  border-right: 1px solid var(--line); overscroll-behavior: contain;
+}
+.clarify__row { border-bottom: 1px solid var(--line); }
 .clarify__row:hover { background: var(--row-hover, var(--surface-2)); }
 .clarify__row.is-on { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
-.clarify__tick { flex: none; width: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.clarify__tick input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--accent); }
-.clarify__tick input:disabled { cursor: default; opacity: 0.35; }
-.clarify__row-main { flex: 1; min-width: 0; min-height: 44px; display: grid; gap: 3px; align-content: center; padding: 10px 16px 10px 0; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.clarify__row-main { width: 100%; min-height: 44px; display: grid; gap: 3px; padding: 10px 16px 10px 20px; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; }
 .clarify__row-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.clarify__row-kind { flex: none; font-size: 11.5px; font-weight: 700; color: var(--ink-soft); }
 .clarify__row-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clarify__row-age { flex: none; font-size: 12px; color: var(--ink-faint); }
-.clarify__row-ai { font-size: 12.5px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clarify__row-sub { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12.5px; }
+.clarify__row-kind { flex: none; color: var(--ink-soft); }
+.clarify__row-kind::after { content: "·"; margin-left: 6px; color: var(--ink-faint); }
+.clarify__row-sub .clarify__row-kind:last-child::after { content: none; }
+.clarify__row-ai { min-width: 0; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clarify__row-ai--ready { color: var(--ink); }
+.clarify__row-ok { color: var(--accent); font-weight: 700; margin-right: 3px; }
 .clarify__row-ai--ask { color: var(--ink); font-weight: 600; }
+.clarify__row-ai--ask::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--mark-warning); }
 .clarify__row-ai--wait, .clarify__row-ai--none { color: var(--ink-faint); }
-.clarify__detail { min-width: 0; overflow-y: auto; padding: 16px 24px 20px; overscroll-behavior: contain; }
-.clarify__detail .clarify__body { max-height: 260px; }
+.clarify__detail { min-width: 0; padding: 18px 24px 22px; scroll-margin-top: 12px; }
+
+/* The open item: what it is, then the suggestion, then (on Change) the form. */
+.clarify__body--clamped { max-height: 9.5em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.clarify__detail .clarify__body { max-height: none; overflow: visible; }
+.clarify__detail .clarify__body--clamped { max-height: 9.5em; overflow: hidden; }
+.clarify__more, .clarify__link {
+  justify-self: start; font: inherit; font-size: 12.5px; font-weight: 600; min-height: 32px; padding: 0; border: 0; background: none;
+  color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.clarify__more:hover, .clarify__link:hover:not(:disabled) { color: var(--ink); }
+.clarify__suggest {
+  display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm); background: var(--surface-2);
+}
+.clarify__suggest--trash { border-left-color: var(--mark-negative); }
+.clarify__suggest--wait, .clarify__suggest--failed { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--ink-soft); border-left-color: var(--line); }
+.clarify__suggest--failed { border-left-color: var(--mark-warning); }
+.clarify__suggest p { margin: 0; }
+.clarify__suggest-kicker { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.clarify__suggest-head { font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.clarify__suggest-title { font-size: 15px; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.clarify__facts { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.clarify__facts li { font-size: 12.5px; line-height: 1.3; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.clarify__facts--also { display: grid; gap: 4px; }
+.clarify__facts--also li { justify-self: start; border-radius: var(--radius-sm); }
+.clarify__why { font-size: 12.5px; color: var(--ink-soft); }
+.clarify__fate { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+.clarify__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.clarify__actions .rq__btn { min-height: 40px; padding: 0 16px; font-size: 13.5px; }
+.clarify__go { font-weight: 700; }
+.clarify__form { display: grid; gap: 12px; }
+.clarify__form-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.clarify__form-q { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+.clarify__choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.clarify__pick {
+  font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: none; color: var(--ink-soft); cursor: pointer;
+}
+.clarify__pick:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-faint); }
+.clarify__pick.is-on { color: var(--ink); border-color: var(--accent); background: var(--surface-2); font-weight: 700; box-shadow: inset 0 0 0 1px var(--accent); }
+.clarify__pick--trash.is-on { border-color: var(--negative); box-shadow: inset 0 0 0 1px var(--negative); }
+.clarify__details { border-top: 1px solid var(--line); padding-top: 8px; }
+.clarify__details summary { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.clarify__details summary:hover { color: var(--ink); }
+.clarify__details-body { display: grid; gap: 10px; padding-top: 6px; }
+.clarify__form .taskedit__done { justify-self: start; min-height: 40px; padding: 0 18px; font-size: 13.5px; }
+.clarify__danger { background: var(--negative); }
+.taskedit__row3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+.clarify__nav { display: flex; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.clarify__keys { flex: 1; text-align: center; font-size: 11.5px; color: var(--ink-faint); }
+@media (hover: none) { .clarify__keys { visibility: hidden; } }
 @media (max-width: 900px) {
-  .clarify-wide { height: auto; min-height: 0; overflow: visible; }
   .clarify__split { grid-template-columns: minmax(0, 1fr); }
-  .clarify__list { max-height: 42vh; border-right: 0; border-bottom: 1px solid var(--line); }
-  .clarify__detail { overflow: visible; padding: 16px 20px 20px; scroll-margin-top: 12px; }
+  .clarify__list { position: static; max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  .clarify__detail { padding: 16px 20px 20px; }
+}
+@media (max-width: 520px) {
+  .taskedit__row3 { grid-template-columns: 1fr 1fr; }
+  .taskedit__row3 > :first-child { grid-column: 1 / -1; }
+  .clarify__bar, .clarify__notes { padding-left: 16px; padding-right: 16px; }
+  .clarify .clarify__progress { margin: 0 16px; }
+  .clarify__detail { padding: 14px 16px 18px; }
+  .clarify__row-main { padding-left: 16px; }
 }
 
 /* A task's block dragged past the calendar: it lifts off and follows the pointer. */
