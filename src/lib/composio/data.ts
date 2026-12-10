@@ -13,7 +13,8 @@ import type { Message } from "@/lib/messages";
 import { dayBoundsUtc } from "@/lib/time";
 import { runTool } from "./client";
 import type { ClarifyItem } from "@/lib/types";
-import { accountTodoItems, findLabelId, gmailMessages, labelQuery, mailWaiting, slackMatches, slackWaiting } from "./parse";
+import { accountTodoItems, findLabelId, gmailMessages, labelNames, labelQuery, mailWaiting, slackMatches, slackWaiting } from "./parse";
+import { MissingLabelError, similarLabel } from "@/lib/todo-label";
 
 const MESSAGES_TTL_MS = 60_000;
 /** Results per Slack search; much more and Composio sends only a preview. */
@@ -106,17 +107,29 @@ const LABEL_TTL_MS = 60 * 60_000;
 export const todoLabelName = (channel: "work" | "school") =>
   (channel === "work" ? config.composio.workTodoLabel : config.composio.schoolTodoLabel) ?? config.google.todoLabel;
 
-/** Its id, which writes need; null when the inbox has no such label. */
-function todoLabelId(channel: "work" | "school", account: string): Promise<string | null> {
-  return cached(`todolabel:${account}`, LABEL_TTL_MS, () =>
-    runTool<unknown>("GMAIL_LIST_LABELS", account, {}).then((d) => findLabelId(d, todoLabelName(channel))),
-  );
+/** The inbox's labels as `GMAIL_LIST_LABELS` returns them, kept for an hour. */
+const labelsOf = (account: string) => cached(`labels:${account}`, LABEL_TTL_MS, () => runTool<unknown>("GMAIL_LIST_LABELS", account, {}));
+
+/**
+ * Throws `MissingLabelError` when the inbox has no to-do label, since searching for one that
+ * doesn't exist finds nothing and would pass for an empty inbox. The label list is read again
+ * on the next try, so creating the label shows up at once.
+ */
+async function requireTodoLabel(channel: "work" | "school", account: string): Promise<string> {
+  const data = await labelsOf(account);
+  const name = todoLabelName(channel);
+  const id = findLabelId(data, name);
+  if (id) return id;
+  cache.delete(`labels:${account}`);
+  const setting = channel === "work" ? "COMPOSIO_WORK_TODO_LABEL" : "COMPOSIO_SCHOOL_TODO_LABEL";
+  throw new MissingLabelError(name, `${channel} mail`, setting, similarLabel(labelNames(data), name));
 }
 
 /** Conversations under the to-do label in one Composio inbox; [] when that inbox isn't set up. */
 export async function getAccountTodo(channel: "work" | "school"): Promise<ClarifyItem[]> {
   const account = accountFor(channel);
   if (!account) return [];
+  await requireTodoLabel(channel, account);
   return cached(`msgs:todo:${channel}`, MESSAGES_TTL_MS, async () => {
     const [data, email] = await Promise.all([
       runTool<unknown>("GMAIL_FETCH_EMAILS", account, { query: labelQuery(todoLabelName(channel)), max_results: 20, verbose: false, include_payload: false }),
@@ -133,8 +146,7 @@ export async function getAccountTodo(channel: "work" | "school"): Promise<Clarif
 export async function setAccountTodo(channel: "work" | "school", threadId: string, action: "clear" | "archive" | "restore", inbox = false): Promise<void> {
   const account = accountFor(channel);
   if (!account) throw new Error(`Composio ${channel} mail isn't set up`);
-  const label = await todoLabelId(channel, account);
-  if (!label) throw new Error(`No label named ${todoLabelName(channel)} in ${channel} mail`);
+  const label = await requireTodoLabel(channel, account);
   const args =
     action === "restore"
       ? { thread_id: threadId, add_label_ids: inbox ? [label, "INBOX"] : [label] }

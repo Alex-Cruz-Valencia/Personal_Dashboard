@@ -19,6 +19,7 @@ import type { ClarifyItem, Reply, Urgency, Waiting } from "@/lib/types";
 import { pickWaiting, WAIT_MAX_DAYS, WAIT_MIN_DAYS, type ThreadLite } from "@/lib/waiting";
 import { cleanSnippet, encodeAddresses, mimeHeader, partsToText, replyRecipient } from "./mail-text";
 import { googleFetch } from "./tokens";
+import { MissingLabelError, similarLabel } from "@/lib/todo-label";
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -441,7 +442,11 @@ async function todoLabelId(): Promise<string | null> {
  */
 export async function getTodoThreads(): Promise<ClarifyItem[]> {
   const label = await todoLabelId();
-  if (!label) return [];
+  if (!label) {
+    // Not an empty list: a misnamed label would pass for "nothing waiting".
+    const names = (await fetchAllLabels()).map((l) => l.name);
+    throw new MissingLabelError(config.google.todoLabel, "your Gmail", "GMAIL_TODO_LABEL", similarLabel(names, config.google.todoLabel));
+  }
   const listUrl = new URL(`${BASE}/threads`);
   listUrl.searchParams.set("labelIds", label);
   listUrl.searchParams.set("maxResults", "50");

@@ -211,6 +211,12 @@ export function findLabelId(data: unknown, name: string): string | null {
   return hit ? (hit.id as string) : null;
 }
 
+/** Every label name in a `GMAIL_LIST_LABELS` answer. */
+export function labelNames(data: unknown): string[] {
+  const d = data as { labels?: { name?: unknown }[] } | null;
+  return (d?.labels ?? []).flatMap((l) => (typeof l?.name === "string" ? [l.name] : []));
+}
+
 /** Gmail's search for a label by name: quoted, so spaces and @ survive. */
 export const labelQuery = (name: string) => `label:"${name.replace(/"/g, "")}"`;
 
