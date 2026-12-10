@@ -9,11 +9,23 @@ import type { Nudge, TriageAction, TriageSuggestion } from "@/lib/types";
 /** An email is looked at again after this long, in case the model or my profile changed. */
 export const KEEP_MS = 3 * 86_400_000;
 
-export type StoredTriage =
-  | { kind: "reply"; at: number; suggestion: TriageSuggestion | null }
-  | { kind: "waiting"; at: number; nudge: Nudge }
-  /** A Clarify item's entry from the model's answer, kept raw and checked again (`parseClarify`) each time it's read. */
-  | { kind: "clarify"; at: number; raw: Record<string, unknown> };
+/**
+ * Who made a suggestion. Claude (through the MCP) is the main AI; the dashboard's own model
+ * (Dartmouth) fills gaps at once so nothing waits, and Claude replaces those on its next run.
+ * Unset means the dashboard's own model.
+ */
+export type TriageSource = { by?: "claude" };
+
+export type StoredTriage = TriageSource &
+  (
+    | { kind: "reply"; at: number; suggestion: TriageSuggestion | null }
+    | { kind: "waiting"; at: number; nudge: Nudge }
+    /** A Clarify item's entry from the model's answer, kept raw and checked again (`parseClarify`) each time it's read. */
+    | { kind: "clarify"; at: number; raw: Record<string, unknown> }
+  );
+
+/** Made by Claude, so the dashboard's own model never writes over it and Claude needn't redo it. */
+export const byClaude = (v: StoredTriage | undefined): boolean => v?.by === "claude";
 
 export const replyKey = (messageId: string) => `r:${messageId}`;
 export const waitingKey = (lastId: string) => `w:${lastId}`;
@@ -28,6 +40,11 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice
 
 /** A stored value back into shape, or null when it's malformed or too old. */
 export function cleanStored(raw: unknown, now: number): StoredTriage | null {
+  const v = cleanBody(raw, now);
+  return v && (raw as Record<string, unknown>).by === "claude" ? { ...v, by: "claude" } : v;
+}
+
+function cleanBody(raw: unknown, now: number): StoredTriage | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const at = typeof r.at === "number" ? r.at : NaN;

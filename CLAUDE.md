@@ -234,6 +234,9 @@
   only for items waiting now, then writes the triage store (Clarify as raw `c:<id>` entries, re-checked by
   `parseStoredClarify` when served). `/api/clarify/suggest` serves kept suggestions first, keeps its own, and
   returns kept ones with an issue when the model fails. `storedTriage` reads without `features.llm`.
+  **Claude first, Dartmouth as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
+  gaps at once but saves only through `writeFallback` (`triage-store.ts`), which never overwrites a Claude entry;
+  `get_ai_work` treats an unmarked entry as still pending, so Claude replaces it on its next run.
 - **Task style** ("how I make tasks"): `lib/llm/task-style.ts` (pure: profile, corrections, `taskStyleBlock`, capped
   at `MAX_STYLE_CHARS`) + `task-profile.ts` (Redis `dashboard:task-profile` / `dashboard:task-corrections`, or
   `.data/`). Every prompt that writes a task appends it (Clarify, MCP `get_ai_work`, Ramble, Task Assist except tips,

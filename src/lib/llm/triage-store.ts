@@ -3,7 +3,7 @@ import { Redis } from "@upstash/redis";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Nudge, TriageSuggestion } from "@/lib/types";
-import { cleanStored, KEEP_MS, type StoredTriage } from "./triage-keys";
+import { byClaude, cleanStored, KEEP_MS, type StoredTriage } from "./triage-keys";
 
 /**
  * Triage done ahead of time, so the reply queue and Waiting on open already filled in. In the same
@@ -65,6 +65,16 @@ export async function writeTriage(entries: Map<string, StoredTriage>): Promise<v
   await mkdir(join(process.cwd(), ".data"), { recursive: true });
   // Write-then-rename isn't needed for a cache: a torn file reads as empty and is simply redone.
   await writeFile(FILE, JSON.stringify(next));
+}
+
+/**
+ * The dashboard's own model (Dartmouth) saving its results: anything Claude has already answered
+ * is left as it is, so a gap-filling answer never replaces Claude's.
+ */
+export async function writeFallback(entries: Map<string, StoredTriage>): Promise<void> {
+  if (!entries.size) return;
+  const stored = await readTriage([...entries.keys()]);
+  await writeTriage(new Map([...entries].filter(([k]) => !byClaude(stored.get(k)))));
 }
 
 export type { Nudge, TriageSuggestion };

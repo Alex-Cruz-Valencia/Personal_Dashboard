@@ -9,7 +9,7 @@ import { buildClarifyPrompt, clarifyEntries, parseClarify, type ClarifyInput } f
 import { readEmailProfile } from "@/lib/llm/email-profile";
 import { buildNudgePrompt } from "@/lib/llm/nudge";
 import { buildTriagePrompt, parseTriage, type TriageEmail } from "@/lib/llm/triage";
-import { clarifyKey, parseNudge, replyKey, waitingKey, type StoredTriage } from "@/lib/llm/triage-keys";
+import { byClaude, clarifyKey, parseNudge, replyKey, waitingKey, type StoredTriage } from "@/lib/llm/triage-keys";
 import { readTriage, writeTriage } from "@/lib/llm/triage-store";
 import { readTaskStyle } from "@/lib/llm/task-profile";
 import { resolveLocation } from "@/lib/location";
@@ -48,8 +48,13 @@ async function today(): Promise<{ timezone: string; todayIso: string }> {
   return { timezone, todayIso: isoDateInZone(new Date(), timezone) };
 }
 
+/**
+ * Keys Claude has already answered. One the dashboard's own model (Dartmouth) filled is still
+ * handed out, so Claude's answer replaces it: Claude is the main AI, Dartmouth the stopgap.
+ */
 async function keptKeys(keys: string[]): Promise<Set<string>> {
-  return new Set((await readTriage(keys)).keys());
+  const stored = await readTriage(keys);
+  return new Set([...stored].filter(([, v]) => byClaude(v)).map(([k]) => k));
 }
 
 /* ---------- Clarify ---------- */
@@ -188,7 +193,7 @@ export async function saveAnswer(args: { job: unknown; ids: unknown; answer: unk
     const suggestions = parseClarify(answer, items, projects, labels, todayIso, choices);
     if (!suggestions.length) throw new ToolInputError("Nothing in that answer passed the checks: follow the reply format in `instructions`.");
     const entries = clarifyEntries(answer, items, suggestions);
-    await writeTriage(new Map<string, StoredTriage>([...entries].map(([id, raw]) => [clarifyKey(id), { kind: "clarify", at, raw }])));
+    await writeTriage(new Map<string, StoredTriage>([...entries].map(([id, raw]) => [clarifyKey(id), { kind: "clarify", at, raw, by: "claude" }])));
     return { saved: entries.size, withoutSuggestion: ids.length - entries.size };
   }
 
@@ -206,7 +211,7 @@ export async function saveAnswer(args: { job: unknown; ids: unknown; answer: unk
     const suggestions = parseTriage(answer, emails, personal ? await gmailLabels() : []);
     if (!suggestions.length) throw new ToolInputError("Nothing in that answer passed the checks: follow the reply format in `instructions`.");
     // Like the dashboard's own pass: an email looked at with nothing to suggest is kept as such.
-    await writeTriage(new Map<string, StoredTriage>(ids.map((id) => [replyKey(id), { kind: "reply", at, suggestion: suggestions.find((s) => s.id === id) ?? null }])));
+    await writeTriage(new Map<string, StoredTriage>(ids.map((id) => [replyKey(id), { kind: "reply", at, suggestion: suggestions.find((s) => s.id === id) ?? null, by: "claude" }])));
     return { saved: suggestions.length, withoutSuggestion: ids.length - suggestions.length };
   }
 
@@ -215,6 +220,6 @@ export async function saveAnswer(args: { job: unknown; ids: unknown; answer: unk
   const w = mail.waiting.get((args.ids as string[])[0]) as { lastId: string };
   const nudge = parseNudge(answer);
   if (!nudge) throw new ToolInputError('Expected {"action": "nudge" or "let_go", "reason": ..., "draft": ...}.');
-  await writeTriage(new Map<string, StoredTriage>([[waitingKey(w.lastId), { kind: "waiting", at, nudge }]]));
+  await writeTriage(new Map<string, StoredTriage>([[waitingKey(w.lastId), { kind: "waiting", at, nudge, by: "claude" }]]));
   return { saved: 1, withoutSuggestion: 0 };
 }

@@ -376,7 +376,7 @@ Routes: `POST /api/replies/[id]/draft`, `POST /api/replies/[id]/draft/save`,
 | `GET /api/auth/google` | start Google OAuth |
 | `GET /api/auth/google/callback` | OAuth redirect target |
 | `GET /api/auth/google/logout` | clear stored Google tokens (works typed into the address bar, not from a link on another site) |
-| `POST /api/mcp` | the dashboard's MCP server for Claude (read-only; needs `DASHBOARD_MCP_TOKEN`, see below) |
+| `POST /api/mcp` | the dashboard's MCP server for Claude (reads, AI suggestions, opt-in task writes; needs `DASHBOARD_MCP_TOKEN`, see below) |
 
 Every route that writes (`POST`/`PATCH`/`DELETE`, and the logout link) refuses
 requests coming from another website with a 403 (`rejectCrossSite`,
@@ -388,7 +388,8 @@ before they reach Todoist, Google or Gmail.
 
 The dashboard is also an MCP server, so Claude can read it: today (events, conflicts,
 free time, tasks, weather), messages with their AI summaries, the week ahead, tomorrow,
-Hevy training, and a "what next" breakdown. Read-only unless you turn on task writes.
+Hevy training, and a "what next" breakdown. It can also make the dashboard's AI suggestions
+(below). It changes nothing in Todoist unless you turn on task writes.
 
 It's off until you give it a token, and it stays on your computer: on Vercel it also needs
 `DASHBOARD_MCP_REMOTE=true`, which phase one doesn't use.
@@ -410,6 +411,15 @@ It's off until you give it a token, and it stays on your computer: on Vercel it 
 Tools: `get_today`, `get_focus` (what to do next: ranked tasks with reasons, the next free
 stretch and what fits, a recommended action per calendar conflict, messages to answer),
 `get_messages` (`channel?`, `limit?`), `get_week`, `get_tomorrow`, `get_health`.
+
+**AI suggestions.** With the local token, Claude also gets `get_ai_work` and
+`save_ai_suggestions`: the first hands out Clarify items, reply-queue mail and Waiting on threads
+with the dashboard's own prompts, the second runs Claude's answer through the same checks and
+keeps it where the page reads suggestions. Claude is the main AI: a suggestion it made is never
+replaced. The dashboard's own model (`LLM_*`, e.g. Dartmouth) fills anything new at once so
+nothing waits, and Claude redoes those on its next run. A scheduled Claude Code task calls these
+a few times a day; the dev server must be running for it to reach them. They only store
+suggestions; applying one is still a click on the page.
 
 **Task writes (opt-in).** With `DASHBOARD_MCP_WRITES=true` in `.env.local` (restart the
 dev server), Claude can also `create_task` (with `fromMessage` to turn a message into a
