@@ -1,6 +1,15 @@
 /** Reading and writing email text. Pure, so it can be tested without Gmail. */
 
-const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const ENTITIES: Record<string, string> = {
+  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", zwnj: "\u200c", zwj: "\u200d", shy: "\u00ad",
+  reg: "\u00ae", copy: "\u00a9", trade: "\u2122", hellip: "\u2026", mdash: "\u2014", ndash: "\u2013",
+  lsquo: "\u2018", rsquo: "\u2019", ldquo: "\u201c", rdquo: "\u201d", bull: "\u2022", middot: "\u00b7",
+};
+
+/** Zero-width and soft characters senders pad previews with; they read as nothing. */
+const INVISIBLE = /[\u034f\u00ad\u200b-\u200f\u2060\ufeff]/g;
+
+export const stripInvisible = (s: string) => s.replace(INVISIBLE, "");
 
 export function decodeEntities(s: string): string {
   return s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => {
@@ -20,11 +29,33 @@ export function htmlToText(html: string): string {
     })
     .replace(/<\s*br\s*\/?\s*>|<\s*\/\s*(p|div|li|tr|h[1-6])\s*>/gi, "\n")
     .replace(/<[^>]+>/g, " ");
-  return decodeEntities(text)
+  return stripInvisible(decodeEntities(text))
     .replace(/[ \t\f\r ]+/g, " ")
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** Gmail's snippet as plain words: entities decoded, padding gone, one line. */
+export const cleanSnippet = (s: string) => stripInvisible(decodeEntities(s)).replace(/\s+/g, " ").trim();
+
+/** A "plain text" part that is really HTML (some senders put their markup in both). */
+export function looksLikeHtml(s: string): boolean {
+  if (/<!doctype html|<(html|body|table|center)[\s>]/i.test(s)) return true;
+  return (s.match(/<\/?[a-z][a-z0-9]*\b[^>]*>/gi)?.length ?? 0) >= 5;
+}
+
+/** An email's text from its plain and HTML parts: the plain one unless it's really HTML. */
+export function partsToText(plain: string | null, html: string | null): string {
+  if (plain && !looksLikeHtml(plain)) {
+    return stripInvisible(plain)
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/ ?\n ?/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+  const source = html ?? plain;
+  return source ? htmlToText(source) : "";
 }
 
 /** RFC 2047 for headers with non-ASCII characters. */

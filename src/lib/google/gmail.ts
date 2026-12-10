@@ -17,8 +17,9 @@ import { gmailConversation, type FullMessage, type GmailApiMessage } from "@/lib
 import { relativeAge } from "@/lib/time";
 import type { ClarifyItem, Reply, Urgency, Waiting } from "@/lib/types";
 import { pickWaiting, WAIT_MAX_DAYS, WAIT_MIN_DAYS, type ThreadLite } from "@/lib/waiting";
-import { decodeEntities, encodeAddresses, htmlToText, mimeHeader, replyRecipient } from "./mail-text";
+import { cleanSnippet, encodeAddresses, mimeHeader, partsToText, replyRecipient } from "./mail-text";
 import { googleFetch } from "./tokens";
+import { MissingLabelError, similarLabel } from "@/lib/todo-label";
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -166,7 +167,7 @@ export async function getReplies(): Promise<Reply[]> {
         subject,
         age: relativeAge(new Date(Number(msg.internalDate)), now),
         note,
-        snippet: msg.snippet ? decodeEntities(msg.snippet).replace(/[͏­​-‏⁠﻿]/g, "").replace(/\s+/g, " ").trim() : undefined,
+        snippet: msg.snippet ? cleanSnippet(msg.snippet) : undefined,
         urgency,
         unread: msg.labelIds?.includes("UNREAD") ?? false,
       };
@@ -332,10 +333,7 @@ function bodyText(part: GmailPart | undefined): string {
     }
     return null;
   };
-  const plain = find(part, "text/plain");
-  if (plain) return plain.trim();
-  const html = find(part, "text/html");
-  return html ? htmlToText(html) : "";
+  return partsToText(find(part, "text/plain"), find(part, "text/html"));
 }
 
 const headerOf = (part: GmailPart | undefined, name: string) =>
@@ -444,7 +442,11 @@ async function todoLabelId(): Promise<string | null> {
  */
 export async function getTodoThreads(): Promise<ClarifyItem[]> {
   const label = await todoLabelId();
-  if (!label) return [];
+  if (!label) {
+    // Not an empty list: a misnamed label would pass for "nothing waiting".
+    const names = (await fetchAllLabels()).map((l) => l.name);
+    throw new MissingLabelError(config.google.todoLabel, "your Gmail", "GMAIL_TODO_LABEL", similarLabel(names, config.google.todoLabel));
+  }
   const listUrl = new URL(`${BASE}/threads`);
   listUrl.searchParams.set("labelIds", label);
   listUrl.searchParams.set("maxResults", "50");
@@ -473,7 +475,7 @@ export async function getTodoThreads(): Promise<ClarifyItem[]> {
         messageId: msg.id,
         title: header(msg, "Subject") || "(no subject)",
         from: displayName(header(msg, "From")),
-        detail: msg.snippet,
+        detail: msg.snippet ? cleanSnippet(msg.snippet) : undefined,
         addedAt: Number(msg.internalDate),
       },
     ];

@@ -4,6 +4,8 @@
  * Pure (no server imports), so the page and tests can share it.
  */
 
+import { missingLabelText, type MissingLabelError } from "@/lib/todo-label";
+
 export type IssueService = "todoist" | "google" | "composio" | "notion" | "weather" | "ai" | "store";
 
 export type IssueKind =
@@ -76,6 +78,10 @@ export function classifyError(service: IssueService, what: string, err: unknown)
   const e = err as { name?: string; message?: string } | null;
   const message = typeof e?.message === "string" ? e.message : String(err);
 
+  if (e?.name === "MissingLabelError") {
+    const t = missingLabelText(err as MissingLabelError);
+    return { service, kind: "error", what, reason: t.reason, fix: { text: t.fix } };
+  }
   if (e?.name === "GoogleAuthError") {
     return { service, kind: "auth", what, reason: "Google's sign-in expired or was revoked", fix: authFix("google") };
   }

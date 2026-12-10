@@ -4,6 +4,7 @@
  */
 
 import { threadFromPermalink } from "@/lib/full-message";
+import { stripInvisible } from "@/lib/google/mail-text";
 import type { Channel, Message } from "@/lib/messages";
 import type { ClarifyItem, Urgency } from "@/lib/types";
 
@@ -210,6 +211,12 @@ export function findLabelId(data: unknown, name: string): string | null {
   return hit ? (hit.id as string) : null;
 }
 
+/** Every label name in a `GMAIL_LIST_LABELS` answer. */
+export function labelNames(data: unknown): string[] {
+  const d = data as { labels?: { name?: unknown }[] } | null;
+  return (d?.labels ?? []).flatMap((l) => (typeof l?.name === "string" ? [l.name] : []));
+}
+
 /** Gmail's search for a label by name: quoted, so spaces and @ survive. */
 export const labelQuery = (name: string) => `label:"${name.replace(/"/g, "")}"`;
 
@@ -232,7 +239,7 @@ export function accountTodoItems(fetched: GmailFetched[], channel: "work" | "sch
       id: thread,
       messageId: m.messageId,
       title: clip(decode(m.subject || m.preview?.subject || "(no subject)"), 140),
-      detail: clip(decode(m.preview?.body || m.messageText || ""), 1_500),
+      detail: clip(stripInvisible(decode(m.preview?.body || m.messageText || "")), 1_500),
       from: senderName(m.sender),
       addedAt: Number.isFinite(when) ? when : now.getTime(),
       url: gmailUrl(thread, account),
