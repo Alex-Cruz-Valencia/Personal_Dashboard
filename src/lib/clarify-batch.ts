@@ -205,19 +205,32 @@ export function planTaskEdit(
  * can see how long it's been), and the follow-up date becomes its date so it comes back to you.
  */
 export function planWaiting(
-  item: Pick<ClarifyItem, "detail" | "dueDate">,
+  item: Pick<ClarifyItem, "detail" | "dueDate"> & { title?: string },
   waitingId: string,
   waiting: { who: string; followUp: string | null } | null,
   todayIso: string,
   inboxId: string,
+  /** The task's new name, e.g. "I'm waiting on Joyce to grant me access"; kept as is when empty or unchanged. */
+  title?: string,
 ): { patch: TaskPatch; undo: TaskPatch } {
   const who = waiting?.who.trim();
   const notes = item.detail ?? "";
   const line = who ? `Waiting on ${who} since ${todayIso}` : "";
   const followUp = waiting?.followUp && waiting.followUp !== item.dueDate ? waiting.followUp : null;
+  const rename = title?.trim() && item.title !== undefined && title.trim() !== item.title ? title.trim() : null;
   return {
-    patch: { projectId: waitingId, ...(line ? { description: notes ? `${line}\n${notes}` : line } : {}), ...(followUp ? { due: followUp } : {}) },
-    undo: { ...(inboxId ? { projectId: inboxId } : {}), ...(line ? { description: notes } : {}), ...(followUp ? { due: item.dueDate ?? null } : {}) },
+    patch: {
+      projectId: waitingId,
+      ...(rename ? { content: rename } : {}),
+      ...(line ? { description: notes ? `${line}\n${notes}` : line } : {}),
+      ...(followUp ? { due: followUp } : {}),
+    },
+    undo: {
+      ...(inboxId ? { projectId: inboxId } : {}),
+      ...(rename ? { content: item.title } : {}),
+      ...(line ? { description: notes } : {}),
+      ...(followUp ? { due: item.dueDate ?? null } : {}),
+    },
   };
 }
 

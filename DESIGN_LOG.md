@@ -18,6 +18,41 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-09 — The AI learns how I write tasks
+
+**Problem / trigger** — AI task suggestions (Clarify, Ramble, Task Assist, email → task) used
+generic rules, so they didn't sound like me or land in the right project. I fixed the same
+things by hand again and again.
+
+**Decision**
+- I scanned my own Todoist: 799 tasks, 86 open and 713 completed since March. The habits it
+  showed became a "how I make tasks" profile of rules, a priority habit and real examples. I
+  confirmed the open calls myself:
+  - action-first titles in my own words;
+  - mostly P4, with P1 only for real deadlines;
+  - waits worded as "I'm waiting on <who> to <what>" in Waiting On.
+- Every AI prompt that writes a task adds the profile. Prompts that don't use P1–P4 get it
+  without the priority part.
+- Learning from my edits: when I save a Clarify task with a different title, project or
+  priority than suggested, the change is kept as a correction (newest 30). Prompts show
+  corrections before examples, so recent fixes win.
+- A Clarify "waiting" now also renames the task in that style, and undo restores the old name.
+- The profile is plain text I can edit (`npm run task:profile pull`, edit, `push`). A scheduled
+  Claude run rebuilds it from a fresh scan (`npm run task:profile mine`).
+- Stored privately (Redis or `.data/`), never in the repo or on the public demo.
+
+**Reasoning** — Few-shot rules from my real tasks are cheap and transparent. Corrections teach
+exactly where the AI went wrong. Fine-tuning a model would be opaque and isn't possible with the
+hosted models anyway.
+
+**Alternatives considered** — Learning from every task I create (too noisy, since most never went
+through a suggestion). Sending raw task history in every prompt (too long for the input cap,
+and it leaks more than needed).
+
+**Tradeoffs / open questions** — The block takes about a quarter of the 12k input cap, so email
+bodies in a Clarify batch get a bit less room. Rules stay as good as the last rebuild, and
+corrections only come from Clarify for now.
+
 ## 2026-12-09 — Claude makes the AI suggestions, through the dashboard's MCP
 
 **Problem / trigger** — Every AI suggestion (Clarify, email triage, Waiting on nudges) came from

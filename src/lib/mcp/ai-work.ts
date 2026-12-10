@@ -11,6 +11,7 @@ import { buildNudgePrompt } from "@/lib/llm/nudge";
 import { buildTriagePrompt, parseTriage, type TriageEmail } from "@/lib/llm/triage";
 import { clarifyKey, parseNudge, replyKey, waitingKey, type StoredTriage } from "@/lib/llm/triage-keys";
 import { readTriage, writeTriage } from "@/lib/llm/triage-store";
+import { readTaskStyle } from "@/lib/llm/task-profile";
 import { resolveLocation } from "@/lib/location";
 import { classifyError, type SourceIssue } from "@/lib/source-issues";
 import { isoDateInZone } from "@/lib/time";
@@ -102,6 +103,8 @@ export async function aiWork(maxJobs = DEFAULT_JOBS): Promise<{ jobs: AiWorkJob[
   const jobs: AiWorkJob[] = [];
   const issues: SourceIssue[] = [];
   const { timezone, todayIso } = await today();
+  // Read once per call: the same "how I write tasks" block for every Clarify job.
+  const style = readTaskStyle();
 
   // Clarify first: it's what the page opens on.
   const queue = await clarifyQueue(timezone, todayIso).catch((err: unknown) => {
@@ -115,7 +118,7 @@ export async function aiWork(maxJobs = DEFAULT_JOBS): Promise<{ jobs: AiWorkJob[
     const items = read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     if (!items.length) continue;
     const ctx = await clarifyContext(items, issues);
-    const { system, user } = buildClarifyPrompt({ items, ...ctx, todayIso, me: me() });
+    const { system, user } = buildClarifyPrompt({ items, ...ctx, todayIso, me: me(), style: await style });
     jobs.push({ job: "clarify", ids: items.map((i) => i.id), instructions: system, input: user });
   }
 

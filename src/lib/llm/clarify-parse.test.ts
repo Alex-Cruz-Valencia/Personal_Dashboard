@@ -292,3 +292,11 @@ describe("clarifyEntries / parseStoredClarify", () => {
     expect(clarifyEntries("nope", [task], []).size).toBe(0);
   });
 });
+
+describe("buildClarifyPrompt style", () => {
+  it("adds the learned task style after the general rules", () => {
+    const { system } = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex", style: "How I write and file tasks:\n- Start with a verb." });
+    expect(system.endsWith("How I write and file tasks:\n- Start with a verb.")).toBe(true);
+    expect(buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex" }).system).not.toContain("How I write");
+  });
+});
