@@ -1,5 +1,6 @@
 import { cleanOff, type ConnectionKey } from "./connections";
 import { DAY_PARTS, type DayPart } from "./day-part";
+import { DEFAULT_SPLIT, parseSplit } from "./split";
 
 /** The weathers ⚙ Sky weather offers: sky themes never draw cloud cover or fog. */
 const SKY_PICKS = ["clear", "drizzle", "rain", "storm", "snow"] as const;
@@ -108,6 +109,8 @@ export interface DashboardSettings {
   windDown: number;
   /** Connections turned off in this browser: the page doesn't read them (⚙ → Connections window). */
   off: ConnectionKey[];
+  /** The calendar's share of the calendar + tasks row on wide screens, in percent (`lib/split.ts`). */
+  split: number;
 }
 
 /**
@@ -140,6 +143,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   weatherStart: 6,
   windDown: 21,
   off: [],
+  split: DEFAULT_SPLIT,
 };
 
 /** Settings as rendered: the theme already resolved (see `shownTheme`). */
@@ -226,6 +230,7 @@ export function parseSettings(
     windDown: pickHour(searchParams.windDown, base.windDown),
     // Only ever from the cookie: a shared link shouldn't switch sources off.
     off: cleanOff(base.off),
+    split: parseSplit(searchParams.split, parseSplit(base.split, DEFAULT_SPLIT)),
   };
 }
 
@@ -309,6 +314,7 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
     out.windDown = obj.windDown;
   }
   if (Array.isArray(obj.off)) out.off = cleanOff(obj.off);
+  if (typeof obj.split === "number") out.split = parseSplit(obj.split, DEFAULT_SPLIT);
   return out;
 }
 
