@@ -233,7 +233,7 @@ async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, tod
       return { text: "", undo: async () => { if (id) await write(`/api/events/${encodeURIComponent(id)}`, "DELETE"); await unfinish(); } };
     }
     case "waiting": {
-      const plan = planWaiting(item, homes.waitingId ?? "", s.waiting, todayIso, inboxId);
+      const plan = planWaiting(item, homes.waitingId ?? "", s.waiting, todayIso, inboxId, item.kind === "task" ? s.title : undefined);
       await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
       return { text: "", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
     }
@@ -990,6 +990,24 @@ function ClarifyCard({
 
   const source = elsewhere ? sourceNote(item) : "";
 
+  /**
+   * When a suggested task is saved with a different title, project or priority, that fix teaches the
+   * AI how tasks are written here (`/api/clarify/learn`). Fire and forget: saving never waits on it.
+   */
+  const learn = (final: { title: string; projectId: string | null; priority: number }) => {
+    if (!s || s.outcome !== "task") return;
+    const name = (id: string | null) => (id ? projects.find((p) => p.id === id)?.name : undefined);
+    void fetch("/api/clarify/learn", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        raw: plain(item.title),
+        suggested: { title: s.title, project: name(s.projectId), priority: s.priority },
+        final: { title: final.title.trim(), project: name(final.projectId), priority: final.priority },
+      }),
+    }).catch(() => {});
+  };
+
   const saveTask = () =>
     run(async () => {
       const { due, deadline, priority, projectId, sectionId } = fields;
@@ -1002,6 +1020,7 @@ function ClarifyCard({
           );
           return task?.id ? () => write(`/api/tasks/${task.id}`, "DELETE") : undefined;
         });
+        learn({ title, projectId, priority });
         return finishMade(isNote ? "Task added, note sorted" : "Task added, email cleared");
       }
       // An untouched date stays as it is, along with any time it already has.
@@ -1011,6 +1030,7 @@ function ClarifyCard({
         inboxId,
       );
       await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
+      learn({ title, projectId, priority });
       return { text: "Task saved", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
     });
 
@@ -1042,7 +1062,9 @@ function ClarifyCard({
   /** Into "Waiting on", noting who and since when, dated to come back on the follow-up day. */
   const moveToWaiting = (waitingId: string) =>
     run(async () => {
-      const plan = planWaiting(item, waitingId, waitWho.trim() ? { who: waitWho, followUp: waitFollow || null } : null, todayIso, inboxId);
+      // The title field renames it only when it was changed (by a suggestion or by hand), so links in the original stay.
+      const renamed = title.trim() && title.trim() !== plain(item.title) ? title : undefined;
+      const plan = planWaiting(item, waitingId, waitWho.trim() ? { who: waitWho, followUp: waitFollow || null } : null, todayIso, inboxId, renamed);
       await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
       return { text: "Moved to Waiting on", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
     });

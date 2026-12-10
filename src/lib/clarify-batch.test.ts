@@ -124,6 +124,13 @@ describe("planWaiting", () => {
   it("just moves it when nothing more is known", () => {
     expect(planWaiting({}, "wo", null, TODAY, "inbox")).toEqual({ patch: { projectId: "wo" }, undo: { projectId: "inbox" } });
   });
+
+  it("renames to the waiting title, and undo restores the old name", () => {
+    const { patch, undo } = planWaiting({ title: "joyce access", detail: "" }, "wo", null, TODAY, "inbox", "I'm waiting on Joyce to grant me access");
+    expect(patch).toEqual({ projectId: "wo", content: "I'm waiting on Joyce to grant me access" });
+    expect(undo).toEqual({ projectId: "inbox", content: "joyce access" });
+    expect(planWaiting({ title: "same" }, "wo", null, TODAY, "inbox", " same ").patch).toEqual({ projectId: "wo" });
+  });
 });
 
 describe("clashes", () => {
