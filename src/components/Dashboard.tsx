@@ -7,6 +7,7 @@ import { AttentionStrip } from "./AttentionStrip";
 import { CalendarAlerts, MessagesStrip, OverdueChip } from "./MessagesStrip";
 import { attachTriage, fromReplies, previewMessages } from "@/lib/messages";
 import { SkyTint } from "./SkyTint";
+import { SplitColumns } from "./SplitColumns";
 import { ClarifySwap } from "./ClarifySwap";
 import { ClockCard } from "./ClockCard";
 import { DayCalendar } from "./DayCalendar";
@@ -166,7 +167,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           )}
 
           <ClarifySwap ai={data.ai}>
-          <div className="twocol">
+          <SplitColumns split={settings.split}>
             {/* A failed source shows why, never sample rows that look like yours. */}
             <DayCalendar
               headExtra={comms && data.sources.calendar === "live" ? <CalendarAlerts agenda={data.agenda} okShared={data.okConflicts} nowHour={data.today.nowHour} todayIso={data.today.iso} theme={settings.theme} use24={use24} /> : null}
@@ -185,7 +186,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
               forecast={data.weather.tomorrow}
             />
             <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai} clarifyCount={data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live"} />
-          </div>
+          </SplitColumns>
           </ClarifySwap>
 
           {data.week ? <WeekStrip days={data.week} use24={use24} gcal={settings.calLook === "google"} /> : null}

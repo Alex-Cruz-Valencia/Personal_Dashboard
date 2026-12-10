@@ -4300,3 +4300,38 @@ was); clock time only (loses the urgency).
 
 **Tradeoffs.** On Solid the top card loses its weather animation (Glass still has it). The readout
 takes one extra line of height in the calendar card.
+
+## 2026-12-10 — The calendar / tasks split is adjustable, from a hidden handle
+
+**Problem.** The calendar and task cards were fixed at 1.5fr / 1fr. The task list often felt
+cramped (long titles and "Project / Section" truncating), while the calendar rarely needed its
+extra width. The owner asked for a control that's "a little more on the hidden side, so it
+doesn't get in the way, only there if you want it."
+
+**Decision.** A drag handle in the gap between the two cards (`SplitColumns`). It draws nothing
+until you hover it (after a short delay, so passing the mouse across doesn't flash it) or focus it
+by keyboard; then it's a thin accent line and a col-resize cursor. Drag to resize, arrow keys move
+2% (Shift or Page keys 10%, Home/End to the limits), and double-click or Enter resets. It's a
+`role="separator"` with `aria-valuenow`, labeled for screen readers. The calendar keeps 35–70% of
+the row, so neither card gets too narrow. The choice is a setting (`split`, the calendar's share
+in percent) in the `dashboard_prefs` cookie, so the server renders the saved width with no jump
+after load; `?split=` overrides it like the other settings. When the cards stack on narrow
+screens, there's no handle. The default moves from 1.5 / 1 (60%) to 1.3 / 1 (56%), a little more
+room for tasks.
+
+**Reasoning.** Direct manipulation in the place it affects beats a ⚙ setting nobody finds, and
+hiding it until hover keeps the page as quiet as before. The hit strip is the gap plus 4px into
+each card, at least 24px wide, and the full height of the row. The 44px strip first planned would
+have covered the calendar's own scrollbar and come within 1px of the task card's first button.
+A full-height strip of 24–30px meets the 24px minimum target size (WCAG 2.2 AA) without taking
+clicks or scrolls from the cards. Percent, not pixels, so the split holds when the window resizes.
+Saving to the cookie rather than localStorage is what lets the server draw the right width first.
+
+**Alternatives.** A ⚙ setting with presets (findable only by people who already know it's there,
+and indirect); a visible grabber icon in the gap (permanent chrome for a rare action); pixel widths
+(break when the window changes size); localStorage (the page would draw the default, then jump).
+
+**Tradeoffs.** A hidden control can't be discovered by looking. The tooltip and cursor help once
+you're near it, and the default now leans toward tasks, so most people won't need it. The split is
+per browser, like the other cookie settings. Leaving it at 56% changes the layout slightly for
+anyone who never touches it.
