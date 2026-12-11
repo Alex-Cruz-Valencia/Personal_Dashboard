@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { envTemplate, GROUPS, rowsIn, type RowState, type SetupKind, type SourceRow } from "@/lib/connection-rows";
 import type { ConnectionKey } from "@/lib/connections";
@@ -8,6 +8,7 @@ import { writePrefs } from "@/lib/prefs-cookie";
 import type { ConnectionsSettings, KeysView } from "@/lib/settings-connections";
 import { isKeyVar, type KeyVar } from "@/lib/keys/fields";
 import { KeyForm } from "./KeyForm";
+import { ConfirmDialog } from "../ConfirmDialog";
 
 const STATE_TEXT: Record<RowState, string> = {
   working: "Working",
@@ -192,15 +193,6 @@ function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const wasConfirming = useRef(false);
-
-  useEffect(() => {
-    if (confirming) cancelRef.current?.focus();
-    else if (wasConfirming.current) triggerRef.current?.focus();
-    wasConfirming.current = confirming;
-  }, [confirming]);
 
   if (state === "unavailable") return null;
   const connectHref = "/api/auth/google?return=settings";
@@ -221,34 +213,6 @@ function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google
     setBusy(false);
   };
 
-  if (confirming) {
-    return (
-      <div
-        className="setp__confirm"
-        role="group"
-        aria-labelledby="google-confirm"
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setConfirming(false);
-        }}
-      >
-        <p id="google-confirm">Disconnect Google? Calendar and Gmail stop loading, and only signing in again brings them back.</p>
-        <div className="setp__inline">
-          <button type="button" className="rq__btn rq__btn--primary setp__danger" onClick={disconnect} disabled={busy}>
-            {busy ? "Disconnecting…" : "Disconnect"}
-          </button>
-          <button ref={cancelRef} type="button" className="rq__btn" onClick={() => setConfirming(false)} disabled={busy}>
-            Cancel
-          </button>
-        </div>
-        {error ? (
-          <p className="setp__hint" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
-
   return (
     <div className="setp__inline setp__account">
       {state === "connect" ? (
@@ -260,11 +224,24 @@ function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google
           <a className={`rq__btn${state === "reconnect" ? " rq__btn--primary" : ""}`} href={connectHref}>
             Reconnect
           </a>
-          <button ref={triggerRef} type="button" className="rq__btn rq__btn--danger" onClick={() => setConfirming(true)}>
+          <button type="button" className="rq__btn rq__btn--danger" onClick={() => { setError(null); setConfirming(true); }}>
             Disconnect
           </button>
         </>
       )}
+      {confirming ? (
+        <ConfirmDialog
+          title="Disconnect Google?"
+          confirmLabel="Disconnect"
+          busyLabel="Disconnecting…"
+          busy={busy}
+          error={error}
+          onConfirm={disconnect}
+          onCancel={() => setConfirming(false)}
+        >
+          <p>Calendar and Gmail stop loading on every device. Only signing in to Google again brings them back.</p>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

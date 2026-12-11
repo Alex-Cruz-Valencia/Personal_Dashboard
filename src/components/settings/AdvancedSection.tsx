@@ -3,23 +3,31 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { AdvancedSettings } from "@/lib/settings-connections";
+import { ConfirmDialog } from "../ConfirmDialog";
 
 /** Settings → About & advanced: the running version, where the dashboard keeps its state, and Claude's MCP access. */
 export function AdvancedSection({ data }: { data: AdvancedSettings }) {
   const router = useRouter();
   const [chatNote, setChatNote] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { version, mcp, storage } = data;
 
   /** Signs Claude chat out: its tokens stop working at once. Connecting again needs another Allow. */
   const disconnect = async () => {
-    setChatNote("Disconnecting…");
+    setBusy(true);
+    setError(null);
     try {
       const res = await fetch("/api/mcp/oauth/revoke", { method: "POST" });
-      setChatNote(res.ok ? "Disconnected. Claude chat needs a new Allow to connect again." : "Couldn't disconnect; try again.");
-      if (res.ok) router.refresh();
+      if (!res.ok) throw new Error();
+      setConfirming(false);
+      setChatNote("Disconnected. Claude chat needs a new Allow to connect again.");
+      router.refresh();
     } catch {
-      setChatNote("Couldn't disconnect; try again.");
+      setError("Couldn't disconnect; try again.");
     }
+    setBusy(false);
   };
 
   return (
@@ -53,9 +61,22 @@ export function AdvancedSection({ data }: { data: AdvancedSettings }) {
           {mcp.chat.state === "connected" && !chatNote ? (
             <>
               {" "}
-              <button type="button" className="rq__btn rq__btn--danger" onClick={disconnect}>
+              <button type="button" className="rq__btn rq__btn--danger" onClick={() => { setError(null); setConfirming(true); }}>
                 Disconnect
               </button>
+              {confirming ? (
+                <ConfirmDialog
+                  title="Disconnect Claude chat?"
+                  confirmLabel="Disconnect"
+                  busyLabel="Disconnecting…"
+                  busy={busy}
+                  error={error}
+                  onConfirm={disconnect}
+                  onCancel={() => setConfirming(false)}
+                >
+                  <p>Claude chat loses access to the dashboard at once. Connecting it again needs a new Allow from this deployment.</p>
+                </ConfirmDialog>
+              ) : null}
             </>
           ) : null}
         </Line>
