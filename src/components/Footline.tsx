@@ -1,37 +1,39 @@
-import { footLeft, footRight } from "@/lib/format";
-import type { DashboardSettings, Theme } from "@/lib/settings";
-import { use24Hour } from "@/lib/settings";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import type { AgendaEvent, TodayInfo } from "@/lib/types";
+import type { DashboardSettings, Theme } from "@/lib/settings";
 import type { ConnectionsView } from "@/lib/connections";
+import type { PageId } from "@/lib/settings-registry";
 import { ConnectionsLink } from "./ConnectionsLink";
 import { SettingsPanel } from "./SettingsPanel";
 
 interface FootlineProps {
-  agenda: AgendaEvent[];
-  today: TodayInfo;
+  /** The page's own line on the left: My day's "clear before…", the date elsewhere. */
+  left: ReactNode;
+  /** The page the ⚙ quick menu and the Connections link return to. */
+  page: PageId;
   settings: DashboardSettings;
   /** The theme actually rendered (settings.theme may be "timed"). */
   shownTheme: Theme;
-  connections: ConnectionsView;
+  /** This load's connection summary; pages that don't load every source leave it out (no dot). */
+  health?: ConnectionsView["health"];
+  /** "Refreshed 9:41am", on pages that refresh themselves. */
+  stamp?: string;
 }
 
-export function Footline({ agenda, today, settings, shownTheme, connections }: FootlineProps) {
+/** The one footer of My day, Health and Settings. */
+export function Footline({ left, page, settings, shownTheme, health, stamp }: FootlineProps) {
   return (
     <footer className="footline">
-      <div>{footLeft(agenda, today.nowHour)}</div>
+      <div>{left}</div>
       <div className="footline__right">
         <nav className="footline__links" aria-label="Legal">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </nav>
-        <ConnectionsLink health={connections.health} />
+        <ConnectionsLink health={health} from={page} />
         {/* keyed on the text, so each refresh remounts it and replays the pulse */}
-        <span key={footRight(today.nowHour, use24Hour(settings))} className="footline__stamp">
-          <i aria-hidden />
-          {footRight(today.nowHour, use24Hour(settings))}
-        </span>
-        <SettingsPanel settings={settings} shownTheme={shownTheme} page="day" />
+        {stamp ? <span key={stamp} className="footline__stamp"><i aria-hidden />{stamp}</span> : null}
+        <SettingsPanel settings={settings} shownTheme={shownTheme} page={page} />
       </div>
     </footer>
   );

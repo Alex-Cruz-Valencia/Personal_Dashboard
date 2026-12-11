@@ -54,7 +54,7 @@ function authFix(service: IssueService): SourceIssue["fix"] {
         href: "https://app.todoist.com/app/settings/integrations/developer",
       };
     case "google":
-      return { text: "Reconnect Google.", href: "/api/auth/google" };
+      return { text: "Reconnect Google.", href: "/api/auth/google?return=settings" };
     case "ai":
       return { text: "Check LLM_API_KEY." };
     case "composio":

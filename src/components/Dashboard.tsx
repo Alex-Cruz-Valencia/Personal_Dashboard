@@ -1,4 +1,5 @@
 import { shownTheme, use24Hour, type DashboardSettings, type ShownSettings } from "@/lib/settings";
+import { footLeft, footRight } from "@/lib/format";
 import { sceneSky, skyHour } from "@/lib/day-part";
 import type { DashboardData } from "@/lib/types";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
@@ -197,11 +198,12 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           {data.week ? <WeekStrip days={data.week} use24={use24} gcal={settings.calLook === "google"} /> : null}
 
           <Footline
-            agenda={data.agenda}
-            today={data.today}
+            left={footLeft(data.agenda, data.today.nowHour)}
+            page="day"
             settings={chosen}
             shownTheme={settings.theme}
-            connections={data.connections}
+            health={data.connections.health}
+            stamp={footRight(data.today.nowHour, use24)}
           />
           <UndoToast />
           <PrivacyControl on={privacy} />

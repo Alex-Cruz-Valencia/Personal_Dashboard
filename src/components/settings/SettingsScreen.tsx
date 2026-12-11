@@ -21,7 +21,7 @@ import { decimalHourInZone, isoDateInZone } from "@/lib/time";
 import { getWeather } from "@/lib/weather/open-meteo";
 import { DashboardNav } from "../DashboardNav";
 import { PrivacyControl } from "../Privacy";
-import { SettingsPanel } from "../SettingsPanel";
+import { Footline } from "../Footline";
 import { WeatherScene } from "../WeatherScene";
 import "../health/health.css";
 import { UndoToast } from "../UndoToast";
@@ -84,7 +84,7 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
     >
       {pageScene ? <WeatherScene variant="page" sky={look.weather.sky} {...sceneSky(look.hour, look.weather, settings)} /> : null}
       <div className="dashboard-shell">
-        <DashboardNav />
+        <DashboardNav active="settings" />
         <div className={`dashboard-content setp ${section ? "setp--detail" : "setp--index"}`}>
           <header className="health-titlebar setp__head">
             <div>
@@ -120,16 +120,7 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
               <div className="card__body">{body}</div>
             </main>
           </div>
-          <footer className="footline">
-            <span>{healthDate(look.today, { weekday: "long", month: "long", day: "numeric" })}</span>
-            <div className="footline__right">
-              <nav className="footline__links" aria-label="Legal">
-                <Link href="/privacy">Privacy</Link>
-                <Link href="/terms">Terms</Link>
-              </nav>
-              <SettingsPanel settings={settings} shownTheme={look.theme} page={from} />
-            </div>
-          </footer>
+          <Footline left={healthDate(look.today, { weekday: "long", month: "long", day: "numeric" })} page={from} settings={settings} shownTheme={look.theme} />
           <UndoToast />
           <PrivacyControl on={settings.privacy === "on"} />
         </div>

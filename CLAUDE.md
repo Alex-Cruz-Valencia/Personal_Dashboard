@@ -40,11 +40,13 @@
   Keep empty/unavailable states distinct from demo. Sleep comes from manual
   check-ins in the connected view, not the sample curve. Nutrition and
   sleep/activity integrations are deferred. `DashboardNav` is a subtle,
-  icon rail on both pages (calendar / heart), inside `.dashboard-shell`
+  icon rail on every page (calendar / heart / gear for Settings), inside `.dashboard-shell`
   beside `.dashboard-content`. Labels appear on hover/focus without moving
   content; Escape dismisses them. Links retain accessible names and 44px
   targets. It stays on the left on phones too. It preserves
-  explicit presentation/location query overrides only.
+  the same presentation/location params Settings carries (`CARRIED_PARAMS`); its Settings link
+  passes `?from=health` from Health. One footer everywhere: `Footline` (`left`, `page`, optional `health`
+  dot and `stamp`); only My day has the Connections dot and "Refreshed", since only it loads every source.
 
 - **FatSecret** (`lib/fatsecret/client.ts`): server-only OAuth 2.0 app-token
   support with basic scope; credentials live in ignored `.env.local`. Never
@@ -273,7 +275,7 @@
 - **Settings page** (2026-12-11, `/settings` and `/settings/<section>`, `components/settings/`): a section list
   (General, Appearance, Scenery, Calendar, Privacy, Connections, About & advanced) beside the open section; on
   phones `/settings` is the list and a section its own screen. It renders in the same shell as My day and Health
-  (`.morning` + data attributes, page scene, `DashboardNav` with no active item, `.card`s, `rq__btn` buttons,
+  (`.morning` + data attributes, page scene, `DashboardNav` with the gear active, `.card`s, `rq__btn` buttons,
   footer); its CSS block only lays them out, so never give it styles of its own. Every setting is defined once in
   `lib/settings-registry.ts` (section, label, one-line description, options, URL params, `pages`, `quick`,
   `when`/`hiddenNote` for options that only show when another is set); a new setting goes there, and its test

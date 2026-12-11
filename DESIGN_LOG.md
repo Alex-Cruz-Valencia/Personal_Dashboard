@@ -4586,3 +4586,24 @@ smaller gap for the vertical stack only (two tokens to keep in step for little g
 
 **Tradeoffs.** Slightly denser; the split handle between the calendar and tasks has a narrower gap
 to sit in (its hit area keeps a 24px minimum).
+
+## 2026-12-11 — Settings joins the page rail; one footer on every page (Settings phase 3)
+
+**Problem.** Settings was reachable only from the footer's ⚙ menu, and it had no place in the rail, so it
+felt like a side room. Health and Settings each wrote their own copy of the footer, which had already drifted
+(no Connections link outside My day).
+
+**Decision.** A gear joins My day and Health in the icon rail, active on Settings. Coming from Health, it
+carries `?from=health` so Settings' back link returns there. The footer is one component on all three pages:
+the page's own line on the left, then Privacy, Terms, Connections and ⚙. Only My day shows the Connections
+health dot and "Refreshed …"; Health and Settings link to Connections without a dot. Google's "Reconnect"
+fix now returns to Settings → Connections, where the result shows.
+
+**Reasoning.** A settings page you can't navigate to directly isn't a page. Showing the dot only where the
+page actually loaded every source keeps it honest: an "ok" dot on Health would claim reads that didn't happen.
+
+**Alternatives.** Keep Settings off the rail (the ⚙ menu is enough; hides a whole page); a dot on every page
+from the last recorded load (could be stale by hours); return to My day after reconnecting (no confirmation
+that Google came back).
+
+**Tradeoffs.** The rail has three targets now; the footer's ⚙ quick menu and the rail's gear both reach Settings.
