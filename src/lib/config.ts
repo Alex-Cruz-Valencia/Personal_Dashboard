@@ -101,12 +101,13 @@ export const config = {
         .map(([k, v]) => [k.toLowerCase(), v.toLowerCase()]),
     ) as Record<string, string>,
     /**
-     * Gmail search for the personal inbox in Messages: what lands in the inbox itself, read or
-     * unread, leaving out what Gmail sorts into the Promotions and Social tabs (2026-12-10). Nothing
-     * else is filtered; `gmail.ts` shows the newest conversations and only flags bulk mail so
+     * Gmail search for the personal inbox in Messages: what landed in the inbox itself in the last
+     * 14 days, read or unread, leaving out what Gmail sorts into the Promotions and Social tabs
+     * (2026-12-10; the 14-day window 2026-12-11, since un-archived mail from months ago filled the
+     * list). Nothing else is filtered; `gmail.ts` shows the newest conversations and only flags bulk mail so
      * background AI triage can skip it. Work and school mail (Composio) take the whole inbox.
      */
-    gmailQuery: str("GMAIL_QUERY") ?? "in:inbox -category:promotions -category:social",
+    gmailQuery: str("GMAIL_QUERY") ?? "in:inbox -category:promotions -category:social newer_than:14d",
     /** Gmail label for mail that needs an action but hasn't been clarified (Clarify mode reads it). */
     todoLabel: str("GMAIL_TODO_LABEL") ?? "@@TO-DO",
   },
