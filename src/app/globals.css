@@ -1372,7 +1372,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
   --cal-meeting:  #76587A; /* plum in light — no blue in the light palette */
   --cal-focus:    var(--accent);
   --cal-personal: #6E6C66;
-  --gap: 20px;
+  --gap: 14px;
 }
 :root:has(.morning[data-theme="dark"]) .morning:not(.morning--glass),
 .morning[data-theme="dark"]:not(.morning--glass) { --cal-meeting: #8FAAC6; --cal-personal: #A39D90; }
@@ -2156,7 +2156,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
    buttons instead of pills, and flat cards (hairline, no shadow). Colors stay
    whichever palette is chosen. Cards (the default) is untouched.
    ========================================================================== */
-.morning--clean { --gap: 22px; }
+.morning--clean { --gap: 14px; }
 
 /* cards: flat sheets with a hairline */
 .morning--clean:not(.morning--glass) :is(.card, .attn) { box-shadow: none; border-color: var(--line); border-radius: 10px; }
