@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { config, features } from "@/lib/config";
-import { skyHour } from "@/lib/day-part";
+import { sceneSky, skyHour } from "@/lib/day-part";
+import { healthDate } from "@/lib/health";
 import { parseLocationOverride, resolveLocation } from "@/lib/location";
 import { MOCK_WEATHER } from "@/lib/mock-data";
-import { parseSettings, PREFS_COOKIE, readStoredSettings, shownTheme, type DashboardSettings } from "@/lib/settings";
+import { parseSettings, PREFS_COOKIE, readStoredSettings, shownTheme, type DashboardSettings, type Theme } from "@/lib/settings";
 import { loadAdvancedSettings, loadConnectionsSettings } from "@/lib/settings-connections";
 import {
   backHref,
@@ -16,9 +17,13 @@ import {
   withoutParam,
   type SectionDef,
 } from "@/lib/settings-registry";
-import { decimalHourInZone } from "@/lib/time";
+import { decimalHourInZone, isoDateInZone } from "@/lib/time";
 import { getWeather } from "@/lib/weather/open-meteo";
+import { DashboardNav } from "../DashboardNav";
 import { PrivacyControl } from "../Privacy";
+import { SettingsPanel } from "../SettingsPanel";
+import { WeatherScene } from "../WeatherScene";
+import "../health/health.css";
 import { UndoToast } from "../UndoToast";
 import { AdvancedSection } from "./AdvancedSection";
 import { ConnectionsSection } from "./ConnectionsSection";
@@ -40,7 +45,7 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
   const from = settingsFrom(query.from);
   // The index shows General beside the list on wide screens.
   const open = section ?? SECTIONS[0];
-  const theme = await themeFor(settings, query);
+  const look = await lookFor(settings, query);
 
   const pins: Pins = {};
   for (const [key, param] of pinnedByUrl(query)) pins[key] = { param, href: withoutParam(`/settings/${open.id}`, query, param) };
@@ -66,54 +71,86 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
       />
     );
 
+  const pageScene = settings.motion === "on" && settings.background === "scene";
   return (
     <div
-      className={`morning setp-page${settings.look === "clean" ? " morning--clean" : ""}`}
-      data-theme={theme === "system" ? undefined : theme}
+      className={`morning morning--settings${settings.look === "clean" ? " morning--clean" : ""}${settings.surface === "glass" ? " morning--glass" : ""}${settings.motion === "off" ? " morning--still" : ""}${pageScene ? " morning--scene" : ""}`}
+      data-theme={look.theme === "system" ? undefined : look.theme}
       data-palette={settings.lightPalette}
       data-lightsky={settings.lightSky}
+      data-logos={settings.sourceLogos}
+      data-cards={settings.cardOpacity}
+      data-glass={settings.glassOpacity}
     >
-      <div className={`setp ${section ? "setp--detail" : "setp--index"}`}>
-        <header className="setp__head">
-          <Link className="setp__back" href={backHref(query, from)}>
-            <span aria-hidden="true">←</span> {from === "health" ? "Health" : "My day"}
-          </Link>
-          <h1>Settings</h1>
-        </header>
-        <nav className="setp__nav" aria-label="Settings sections">
-          <ul>
-            {SECTIONS.map((s) => (
-              <li key={s.id}>
-                <Link href={settingsHref(s.id, query, from)} aria-current={s.id === open.id ? "page" : undefined}>
-                  <span className="setp__nav-title">{s.title}</span>
-                  <span className="setp__nav-blurb">{s.blurb}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <main className="setp__main" aria-labelledby={`setp-${open.id}`}>
-          <Link className="setp__up" href={settingsHref(null, query, from)}>
-            <span aria-hidden="true">←</span> All settings
-          </Link>
-          <SectionHeading id={open.id}>{open.title}</SectionHeading>
-          <p className="setp__blurb">{open.blurb}</p>
-          {body}
-        </main>
+      {pageScene ? <WeatherScene variant="page" sky={look.weather.sky} {...sceneSky(look.hour, look.weather, settings)} /> : null}
+      <div className="dashboard-shell">
+        <DashboardNav />
+        <div className={`dashboard-content setp ${section ? "setp--detail" : "setp--index"}`}>
+          <header className="health-titlebar setp__head">
+            <div>
+              <Link className="setp__back" href={backHref(query, from)}>
+                <span aria-hidden="true">←</span> {from === "health" ? "Health" : "My day"}
+              </Link>
+              <h1>Settings</h1>
+            </div>
+          </header>
+          <div className="setp__cols">
+            <nav className="card setp__nav" aria-label="Settings sections">
+              <ul>
+                {SECTIONS.map((s) => (
+                  <li key={s.id}>
+                    <Link href={settingsHref(s.id, query, from)} aria-current={s.id === open.id ? "page" : undefined}>
+                      <span className="setp__nav-title">{s.title}</span>
+                      <span className="setp__nav-blurb">{s.blurb}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <main className="card setp__main" aria-labelledby={`setp-${open.id}`}>
+              <div className="card__head setp__main-head">
+                <div>
+                  <Link className="setp__up" href={settingsHref(null, query, from)}>
+                    <span aria-hidden="true">←</span> All settings
+                  </Link>
+                  <SectionHeading id={open.id}>{open.title}</SectionHeading>
+                  <p className="setp__blurb">{open.blurb}</p>
+                </div>
+              </div>
+              <div className="card__body">{body}</div>
+            </main>
+          </div>
+          <footer className="footline">
+            <span>{healthDate(look.today, { weekday: "long", month: "long", day: "numeric" })}</span>
+            <div className="footline__right">
+              <nav className="footline__links" aria-label="Legal">
+                <Link href="/privacy">Privacy</Link>
+                <Link href="/terms">Terms</Link>
+              </nav>
+              <SettingsPanel settings={settings} shownTheme={look.theme} page={from} />
+            </div>
+          </footer>
+          <UndoToast />
+          <PrivacyControl on={settings.privacy === "on"} />
+        </div>
       </div>
-      <UndoToast />
-      <PrivacyControl on={settings.privacy === "on"} />
     </div>
   );
 }
 
-/** The theme the pages would show right now, resolved the way Health does (Daylight needs today's sun). */
-async function themeFor(settings: DashboardSettings, query: Query) {
-  if (settings.skyTheme === "time" && settings.skyPart === "night") return "dark";
-  if (settings.theme !== "timed") return settings.theme;
+/**
+ * The page's sky and theme, resolved exactly as Health does: today's weather (for the scene and for
+ * Daylight's sunrise and sunset) at the viewer's location.
+ */
+async function lookFor(settings: DashboardSettings, query: Query) {
   const location = await resolveLocation(parseLocationOverride(query));
-  const weather = features.weather
+  const now = new Date();
+  const hour = decimalHourInZone(now, location.timezone);
+  const today = isoDateInZone(now, location.timezone);
+  const needWeather = settings.theme === "timed" || (settings.motion === "on" && settings.background === "scene");
+  const weather = needWeather && features.weather
     ? await getWeather(location, { from: settings.weatherStart, to: settings.dayEnd }).catch(() => MOCK_WEATHER)
     : MOCK_WEATHER;
-  return shownTheme(settings.theme, skyHour(decimalHourInZone(new Date(), location.timezone), weather, settings), weather);
+  const theme: Theme = settings.skyTheme === "time" && settings.skyPart === "night" ? "dark" : shownTheme(settings.theme, skyHour(hour, weather, settings), weather);
+  return { weather, hour, today, theme };
 }

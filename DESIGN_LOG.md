@@ -18,6 +18,23 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-11 — Follow-up: Settings looks like the rest of the dashboard
+
+**Problem / trigger** — Reviewing the first Settings page, it read as a different product: a flat canvas with
+no sky, no icon rail, no cards, its own buttons and no footer.
+
+**Decision** — Settings now renders inside the same shell as My day and Health: the `.morning` wrapper with
+the same classes and `data-theme`/palette/look/cards/glass/logos attributes, the page scene (resolved like
+Health's), the `DashboardNav` rail (no item marked, until Settings joins it in phase 3), the section list and
+the open section as `.card`s with a `.card__title` heading, the existing `rq__btn` buttons and ⚙ segmented
+controls, Health's compact title bar, and the footer (date, legal links, ⚙). Its own CSS is only layout.
+
+**Reasoning** — One visual language: Clean/Cards, Solid/Glass, card opacity and every palette apply to
+Settings for free, and a later change to cards or buttons lands everywhere at once. No parallel style system.
+
+**Tradeoffs** — Settings fetches today's weather (as Health does) to draw the sky; with Plain or Still it
+skips the fetch unless the theme is Daylight.
+
 ## 2026-12-11 — A real Settings page, with Connections as a section (phase 1 of "industry standard")
 
 **Problem / trigger** — The ⚙ footer popover had grown to about 24 segmented controls and four hour fields in

@@ -272,7 +272,9 @@
   add dynamic registration, a non-Claude redirect, or remote writes without a design entry.
 - **Settings page** (2026-12-11, `/settings` and `/settings/<section>`, `components/settings/`): a section list
   (General, Appearance, Scenery, Calendar, Privacy, Connections, About & advanced) beside the open section; on
-  phones `/settings` is the list and a section its own screen. Every setting is defined once in
+  phones `/settings` is the list and a section its own screen. It renders in the same shell as My day and Health
+  (`.morning` + data attributes, page scene, `DashboardNav` with no active item, `.card`s, `rq__btn` buttons,
+  footer); its CSS block only lays them out, so never give it styles of its own. Every setting is defined once in
   `lib/settings-registry.ts` (section, label, one-line description, options, URL params, `pages`, `quick`,
   `when`/`hiddenNote` for options that only show when another is set); a new setting goes there, and its test
   checks each option against `parseSettings`. Rows show "Set by this page's link" when a query param pins them

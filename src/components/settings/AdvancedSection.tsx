@@ -53,7 +53,7 @@ export function AdvancedSection({ data }: { data: AdvancedSettings }) {
           {mcp.chat.state === "connected" && !chatNote ? (
             <>
               {" "}
-              <button type="button" className="setp__btn setp__btn--quiet setp__btn--warn" onClick={disconnect}>
+              <button type="button" className="rq__btn rq__btn--danger" onClick={disconnect}>
                 Disconnect
               </button>
             </>

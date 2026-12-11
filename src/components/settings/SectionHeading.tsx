@@ -13,7 +13,7 @@ export function SectionHeading({ id, children }: { id: string; children: string 
     if (!active || active === document.body || active.closest(".setp__nav")) ref.current?.focus({ preventScroll: true });
   }, [id]);
   return (
-    <h2 ref={ref} id={`setp-${id}`} className="setp__title" tabIndex={-1}>
+    <h2 ref={ref} id={`setp-${id}`} className="card__title setp__title" tabIndex={-1}>
       {children}
     </h2>
   );

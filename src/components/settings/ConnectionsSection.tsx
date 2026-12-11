@@ -165,7 +165,7 @@ function EnvSetup({ vars, then }: { vars: readonly string[]; then: string | null
       <span className="setp__env-title">Set up with environment variables{then ? `, ${then}` : ""}:</span>
       <code className="setp__env-vars">{vars.join("  ")}</code>
       <div className="setp__inline">
-        <button type="button" className="setp__btn setp__btn--quiet" onClick={copy}>
+        <button type="button" className="rq__btn" onClick={copy}>
           Copy names
         </button>
         <span className="setp__hint" role="status">
@@ -223,10 +223,10 @@ function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google
       >
         <p id="google-confirm">Disconnect Google? Calendar and Gmail stop loading, and only signing in again brings them back.</p>
         <div className="setp__inline">
-          <button type="button" className="setp__btn setp__btn--danger" onClick={disconnect} disabled={busy}>
+          <button type="button" className="rq__btn rq__btn--primary setp__danger" onClick={disconnect} disabled={busy}>
             {busy ? "Disconnecting…" : "Disconnect"}
           </button>
-          <button ref={cancelRef} type="button" className="setp__btn setp__btn--quiet" onClick={() => setConfirming(false)} disabled={busy}>
+          <button ref={cancelRef} type="button" className="rq__btn" onClick={() => setConfirming(false)} disabled={busy}>
             Cancel
           </button>
         </div>
@@ -242,15 +242,15 @@ function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google
   return (
     <div className="setp__inline setp__account">
       {state === "connect" ? (
-        <a className="setp__btn" href={connectHref}>
+        <a className="rq__btn rq__btn--primary" href={connectHref}>
           Connect Google
         </a>
       ) : (
         <>
-          <a className={`setp__btn${state === "reconnect" ? "" : " setp__btn--quiet"}`} href={connectHref}>
+          <a className={`rq__btn${state === "reconnect" ? " rq__btn--primary" : ""}`} href={connectHref}>
             Reconnect
           </a>
-          <button ref={triggerRef} type="button" className="setp__btn setp__btn--quiet setp__btn--warn" onClick={() => setConfirming(true)}>
+          <button ref={triggerRef} type="button" className="rq__btn rq__btn--danger" onClick={() => setConfirming(true)}>
             Disconnect
           </button>
         </>

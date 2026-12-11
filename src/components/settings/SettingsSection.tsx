@@ -67,7 +67,7 @@ export function SettingsSection({
       </div>
       {resettable ? (
         <div className="setp__reset">
-          <button type="button" className="setp__btn setp__btn--quiet" onClick={reset} disabled={!hasSaved}>
+          <button type="button" className="rq__btn" onClick={reset} disabled={!hasSaved}>
             Reset {title.toLowerCase()} to defaults
           </button>
           <span className="setp__hint">
@@ -159,7 +159,7 @@ function Control({
   return (
     <div className="setp__inline">
       <span className="setp__value">{settings.split}%</span>
-      <button type="button" className="setp__btn setp__btn--quiet" disabled={atDefault} onClick={() => update({ split: DEFAULT_SETTINGS.split })}>
+      <button type="button" className="rq__btn" disabled={atDefault} onClick={() => update({ split: DEFAULT_SETTINGS.split })}>
         {atDefault ? "Default width" : `Reset to ${DEFAULT_SETTINGS.split}%`}
       </button>
     </div>
