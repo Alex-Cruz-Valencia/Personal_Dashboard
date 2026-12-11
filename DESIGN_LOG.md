@@ -150,6 +150,7 @@ works, since it needs only the id. The Dashboard MCP isn't affected: it's for Cl
   - Each outcome has one hue everywhere: the suggestion card's edge and wash, a dot on list rows, the "Or" chips, the form, and Messages' suggested action.
   - The progress bar is fuller, and the done count pops each time it grows.
   - "All clear" gets a short burst of the outcome colors and the week's AI score.
+  - Styled in the page's clean language: a thin colored bar is the only marker (as on the Messages chips and calendar), choices are text buttons that highlight on hover, and the suggestion card is flat with a hairline. A first pass with tinted washes and outlined pills read louder than the rest of the page.
 
 **Reasoning**
 - Corrections are the cheapest training data there is, and they're given anyway.
