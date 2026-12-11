@@ -4670,3 +4670,24 @@ error or a busy state); a confirm built on `Popover` (anchored, not modal: easy 
 
 **Tradeoffs.** One more click-path to keep consistent; future irreversible actions should reuse it rather than grow
 their own.
+
+## 2026-12-11 — ⌘K: jump to any page or setting, or set a choice in place (Settings phase 5)
+
+**Problem.** Settings now has seven sections and ~30 settings. Finding "where is wind down?" means guessing a section;
+flipping the theme for a minute means opening ⚙ or Settings and clicking through.
+
+**Decision.** ⌘K / Ctrl+K on My day, Health and Settings (and "Search settings… ⌘K" in the ⚙ menu) opens one search
+box. With nothing typed it lists the pages and sections; typing matches pages, sections, settings (by name, section
+and description) and each choice's values. Enter on a setting opens its section, scrolls to the row, focuses it and
+highlights it for two seconds. Enter on a value ("dark" → Theme: Dark) sets it at once with Undo. The list is built
+from `settings-registry.ts`, so a new setting appears without touching the menu (`lib/command-menu.ts`, tested).
+
+**Reasoning.** Function first: the fastest path to any setting is typing its name. Setting values in place covers
+the common "just switch it" case, and Undo keeps it safe. Building from the registry means one source of truth.
+
+**Alternatives.** A search box on the Settings page only (doesn't help from My day); settings only, no values (one
+more click for the most common use); actions on tasks and events too (a bigger product question; this stays a settings
+and navigation menu).
+
+**Tradeoffs.** ⌘K takes over the browser's own shortcut on these pages (Ctrl+K focuses the address bar's search in
+some browsers). Hour settings and the custom ones (alerts, split) only navigate; they need their own controls.

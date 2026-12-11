@@ -8,6 +8,7 @@ import { quickSettings, settingsHref, type ChoiceDef, type PageId } from "@/lib/
 import { writePrefs } from "@/lib/prefs-cookie";
 import { Popover } from "./Popover";
 import { Segmented } from "./settings/controls";
+import { openCommandMenu } from "./CommandMenu";
 
 /**
  * The footer's ⚙: a quick menu with the few settings people change often (privacy, theme,
@@ -67,6 +68,16 @@ export function SettingsPanel({ settings, shownTheme, page }: { settings: Dashbo
           <Link className="settings__all" href={settingsHref(null, query, page)}>
             All settings…
           </Link>
+          <button
+            type="button"
+            className="settings__all"
+            onClick={() => {
+              setAnchor(null);
+              openCommandMenu();
+            }}
+          >
+            Search settings… <kbd>⌘K</kbd>
+          </button>
         </Popover>
       ) : null}
     </>

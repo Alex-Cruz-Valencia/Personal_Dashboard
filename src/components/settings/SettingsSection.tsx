@@ -96,7 +96,7 @@ function Row({
   const id = `set-${def.kind === "custom" ? def.id : def.key}`;
   const pin = def.kind === "custom" ? (def.keys[0] ? pins[def.keys[0]] : undefined) : pins[def.key];
   return (
-    <div className="setp__row" role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-desc`}>
+    <div id={id} tabIndex={-1} className="setp__row" role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-desc`}>
       <div className="setp__text">
         <div className="setp__label" id={`${id}-label`}>
           {def.label}

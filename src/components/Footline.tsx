@@ -5,6 +5,7 @@ import type { ConnectionsView } from "@/lib/connections";
 import type { PageId } from "@/lib/settings-registry";
 import { ConnectionsLink } from "./ConnectionsLink";
 import { SettingsPanel } from "./SettingsPanel";
+import { CommandMenu } from "./CommandMenu";
 
 interface FootlineProps {
   /** The page's own line on the left: My day's "clear before…", the date elsewhere. */
@@ -35,6 +36,7 @@ export function Footline({ left, page, settings, shownTheme, health, stamp }: Fo
         {stamp ? <span key={stamp} className="footline__stamp"><i aria-hidden />{stamp}</span> : null}
         <SettingsPanel settings={settings} shownTheme={shownTheme} page={page} />
       </div>
+      <CommandMenu settings={settings} page={page} />
     </footer>
   );
 }
