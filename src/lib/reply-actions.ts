@@ -28,11 +28,17 @@ async function optimistic(id: string, run: () => Promise<Response>): Promise<boo
   }
 }
 
-export async function trashReply(id: string): Promise<boolean> {
-  const ok = await optimistic(id, () => fetch(`/api/replies/${id}/trash`, { method: "POST" }));
+/** Archive: out of the inbox, kept in All Mail. Email is never trashed from the dashboard. */
+export async function archiveReply(id: string, threadId?: string): Promise<boolean> {
+  const body = (action: "archive" | "unarchive") =>
+    JSON.stringify({ channel: "personal", action, sourceId: id, ...(threadId ? { threadId } : {}) });
+  const ok = await optimistic(id, () =>
+    fetch("/api/messages/action", { method: "POST", headers: { "content-type": "application/json" }, body: body("archive") }),
+  );
   if (ok) {
-    offerUndo("Email moved to Trash", async () => {
-      await write(`/api/replies/${id}/restore`, "POST");
+    offerUndo("Email archived", async () => {
+      const res = await fetch("/api/messages/action", { method: "POST", headers: { "content-type": "application/json" }, body: body("unarchive") });
+      if (!res.ok) throw new Error();
       showReply(id);
     });
   }

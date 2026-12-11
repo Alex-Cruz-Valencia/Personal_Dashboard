@@ -213,7 +213,7 @@ labels, deadline, planned duration, notes, and delete. A **+ Add task** row
 creates new tasks. Every change auto-saves. The personal token already has
 full account access — no extra scope needed.
 
-### Phase 4 — Google Calendar (read + edit events) + Gmail (read + label/trash)
+### Phase 4 — Google Calendar (read + edit events) + Gmail (read + label/archive)
 1. Google Cloud console → create an **OAuth client ID** (Web application).
 2. Enable the **Google Calendar API** and **Gmail API**.
 3. Add redirect URI `http://localhost:3000/api/auth/google/callback`.
@@ -267,13 +267,13 @@ unread, important, and genuine threads (a shared doc, a recruiter, an
 later) and drops promotions, social and bulk newsletters. Override the search
 with `GMAIL_QUERY`.
 
-**Clearing a message from the card.** Each reply has **Trash** (moves it to
-Gmail's Trash — recoverable there for 30 days, same as clicking the trash
-icon in Gmail) and **Move…** (apply a label and pull it out of the inbox —
+**Clearing a message from the card.** Each reply has **Archive** (out of the
+inbox, kept in All Mail, like Gmail's own Archive; email is never trashed or
+deleted from the dashboard, see `src/lib/google/no-send.ts`) and **Move…** (apply a label and pull it out of the inbox —
 picks from your existing labels, shown in Gmail's own colors, or type a new
 one to create it). This needs the broader `gmail.modify` scope rather than
-`gmail.readonly` — it can read, label, and trash, but never a permanent,
-bypass-the-trash delete (that needs the much wider `mail.google.com` scope,
+`gmail.readonly` — it can read and label, and the code refuses Gmail's trash
+and delete calls; it could never make a permanent, bypass-the-trash delete (that needs the much wider `mail.google.com` scope,
 which this app deliberately doesn't request). If you connected Google before
 this scope changed, disconnect and reconnect (`/api/auth/google/logout` →
 `/api/auth/google`) to re-consent. Both actions clear the row from the card
@@ -371,7 +371,8 @@ Routes: `POST /api/replies/[id]/draft`, `POST /api/replies/[id]/draft/save`,
 | `PATCH /api/events/[id]` | edit `{ name?, location?, description? }`, or reschedule with `{ date, startTime, endTime }` together (`HH:MM`, 24-hour) |
 | `DELETE /api/events/[id]` | delete one occurrence |
 | `GET /api/replies/meta` | Gmail labels for "Move…" |
-| `POST /api/replies/[id]/trash` · `.../move` | trash, or `{ label }` move out of the inbox |
+| `POST /api/replies/[id]/move` · `.../restore` | `{ label }` move out of the inbox, or put it back (undo of archive or move) |
+| `GET/POST/DELETE /api/ai/feedback` | the AI's learning loop: this week's score and lessons; record kept or changed; forget a lesson |
 | `POST /api/messages/action` | `{ channel, action: "archive" \| "unarchive" \| "read", sourceId }` from Messages |
 | `GET /api/auth/google` | start Google OAuth |
 | `GET /api/auth/google/callback` | OAuth redirect target |

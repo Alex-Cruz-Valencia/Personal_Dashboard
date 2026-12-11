@@ -26,11 +26,13 @@ import {
   channelLabel,
   CHANNELS,
   sortMessages,
+  triageVerdict,
   type Channel,
   type Message,
   type MessageAction,
 } from "@/lib/messages";
 import { gmailLink } from "@/lib/reply-actions";
+import { reportChange, reportKept } from "@/lib/ai-feedback-client";
 import { hideReply, showReply, snoozeReply, unsnoozeReply, useHiddenReplyIds } from "@/lib/reply-state";
 import { setReviewOpen } from "@/lib/review-state";
 import type { Theme } from "@/lib/settings";
@@ -50,6 +52,17 @@ const DONE_WORD: Record<MessageAction, string> = {
 const OPEN_KEY = "dashboard_messages_open";
 /** Marked read or made into a task: off the list until something newer arrives there. */
 const DONE_HOURS = 24 * 30;
+
+/** The suggested action's color family, the same hues Clarify uses (`.oc--*`). */
+const MSG_OC: Record<MessageAction, string> = { reply: "reply", task: "task", archive: "archive", read: "done", later: "someday" };
+
+/** The learning loop: was the row's AI suggestion taken, or something else done instead? */
+function judge(m: Message, did: MessageAction): void {
+  const v = triageVerdict(m, did);
+  if (!v) return;
+  if ("kept" in v) reportKept();
+  else reportChange({ source: "triage", ...v });
+}
 
 /** The hide/snooze id: the personal inbox shares the reply queue's ids, others use their key. */
 const hideId = (m: Message) => (m.channel === "personal" ? m.sourceId : m.key);
@@ -184,6 +197,7 @@ export function MessagesStrip({
       setError(m.key, failed);
       return;
     }
+    judge(m, action);
     if (action === "archive") {
       offerUndo(`Archived: ${m.from}`, async () => {
         await write("/api/messages/action", "POST", {
@@ -302,6 +316,7 @@ export function MessagesStrip({
           errors={errors}
           todayIso={todayIso}
           onTaskDone={(m) => {
+            judge(m, "task");
             setTasking(null);
             snoozeReply(hideId(m), DONE_HOURS);
             offerUndo(`Task added; ${m.from} is off the list`, async () => unsnoozeReply(hideId(m)));
@@ -374,7 +389,7 @@ function MessageList({
       .filter((a) => a !== "task" || canTask || m.preview)
       .map((a) =>
         a === "reply" && !m.preview ? (
-          <a key={a} className={`rq__btn ${replyClass(m.channel)}`} href={m.url ?? gmailLink(m.sourceId)} target="_blank" rel="noreferrer">
+          <a key={a} className={`rq__btn ${replyClass(m.channel)}`} href={m.url ?? gmailLink(m.sourceId)} target="_blank" rel="noreferrer" onClick={() => judge(m, "reply")}>
             <ServiceMark channel={m.channel} />
             {actionLabel(m.channel, a)}
           </a>
@@ -437,7 +452,10 @@ function MessageList({
                     <>
                       {m.suggestion.summary ? <span aria-hidden="true"> · </span> : null}
                       <span>
-                        Suggested <strong>{actionLabel(m.channel, m.suggestion.action).replace(/ in (Gmail|Slack)$/, "")}</strong>
+                        Suggested{" "}
+                        <strong className={`msgs__sug-act oc oc--${MSG_OC[m.suggestion.action]}`}>
+                          {actionLabel(m.channel, m.suggestion.action).replace(/ in (Gmail|Slack)$/, "")}
+                        </strong>
                         {m.suggestion.reason ? `: ${m.suggestion.reason}` : null}
                       </span>
                     </>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findHomes } from "@/lib/clarify-batch";
 import { blankSuggestion, type ClarifySuggestion } from "@/lib/llm/clarify-parse";
 import type { ClarifyItem } from "@/lib/types";
-import { acceptLabel, blocker, describeSuggestion, rowStatus, rowSummary, sourceFate, sourceName } from "./clarify-view";
+import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, rowStatus, rowSummary, sourceFate, sourceName } from "./clarify-view";
 
 const TODAY = "2026-12-05";
 const projects = [
@@ -34,7 +34,7 @@ describe("sourceFate", () => {
     expect(sourceFate(task, "event")).toMatch(/Completes/);
     expect(sourceFate(email, "task")).toMatch(/to-do label/);
     expect(sourceFate(note, "file")).toMatch(/Sorted/);
-    expect(sourceFate(email, "trash")).toMatch(/Trash/);
+    expect(sourceFate(email, "trash")).toMatch(/Archives.*never deleted/);
     expect(sourceFate(work, "trash")).toMatch(/Archives/);
     expect(sourceFate(task, "trash")).toMatch(/Deletes/);
     expect(sourceFate(email, "reply")).toMatch(/nothing is sent/);
@@ -84,6 +84,7 @@ describe("acceptLabel", () => {
     expect(acceptLabel(email, { outcome: "event", notion: null })).toBe("Add to calendar");
     expect(acceptLabel(task, { outcome: "trash", notion: null })).toBe("Delete it…");
     expect(acceptLabel(work, { outcome: "trash", notion: null })).toBe("Archive it");
+    expect(acceptLabel(email, { outcome: "trash", notion: null })).toBe("Archive it");
     expect(acceptLabel(note, { outcome: "file", notion: { type: "Idea", projectId: null, projectName: null } })).toBe("Keep in Notion");
   });
 });
@@ -132,5 +133,28 @@ describe("rowSummary", () => {
     expect(rowSummary(s({ outcome: "file", notion: { type: "Idea", projectId: null, projectName: null } }), ctx)).toBe("Notion: Idea");
     expect(rowSummary(s({ outcome: "file", label: "Receipts" }), ctx)).toBe("File under Receipts");
     expect(rowSummary(s({ outcome: "trash" }), ctx)).toBe("Let it go");
+    expect(rowSummary(s({ outcome: "trash" }), ctx, "email")).toBe("Archive");
+  });
+});
+
+describe("choiceSummary", () => {
+  it("reads like the suggestion when it was kept, and differently when changed", () => {
+    const sug = s({ outcome: "file", label: "Jobs" });
+    expect(choiceSummary(sug, { outcome: "file", label: "Jobs" }, ctx, "email")).toBe(rowSummary(sug, ctx, "email"));
+    expect(choiceSummary(sug, { outcome: "file", label: "Receipts" }, ctx, "email")).toBe("File under Receipts");
+    expect(choiceSummary(sug, { outcome: "trash" }, ctx, "email")).toBe("Archive");
+    expect(choiceSummary(sug, { outcome: "done" }, ctx, "email")).toBe("Already done");
+  });
+  it("names the project a task went to", () => {
+    const sug = s({ outcome: "task", projectId: projects[0].id });
+    expect(choiceSummary(sug, { outcome: "task", projectId: projects[0].id }, ctx)).toBe(rowSummary(sug, ctx));
+    expect(choiceSummary(sug, { outcome: "task", projectId: null }, ctx)).toBe("Task, needs a project");
+  });
+});
+
+describe("feedbackItem", () => {
+  it("names the source and what it was, briefly", () => {
+    expect(feedbackItem({ kind: "email", title: "Background   check", from: "HireRight" })).toBe("Email from HireRight: Background check");
+    expect(feedbackItem({ kind: "task", title: "x".repeat(300) })).toHaveLength("Todoist Inbox: ".length + 100);
   });
 });

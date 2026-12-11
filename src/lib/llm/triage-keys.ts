@@ -1,5 +1,9 @@
 import type { Nudge, TriageAction, TriageSuggestion } from "@/lib/types";
 
+export const TRIAGE_ACTIONS: readonly TriageAction[] = ["archive", "task", "reply", "file", "leave"];
+/** An action by name; "trash" (the old name, in stored profiles and model answers) is now archive. */
+export const triageAction = (v: unknown): TriageAction | undefined => (v === "trash" ? "archive" : TRIAGE_ACTIONS.find((a) => a === v));
+
 /**
  * Pure helpers for the background triage store, so they're tested without Redis.
  * Keys: `r:<messageId>` for an email in the reply queue, `w:<messageId>` for a Waiting on thread,
@@ -35,7 +39,6 @@ export const clarifyKey = (itemId: string) => `c:${itemId}`;
 /** Bigger than any real entry (titles, notes and up to two extras), so a junk value can't fill the store. */
 export const MAX_CLARIFY_CHARS = 6_000;
 
-const ACTIONS: readonly TriageAction[] = ["trash", "task", "reply", "file", "leave"];
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /** A stored value back into shape, or null when it's malformed or too old. */
@@ -52,7 +55,7 @@ function cleanBody(raw: unknown, now: number): StoredTriage | null {
   if (r.kind === "reply") {
     if (r.suggestion === null) return { kind: "reply", at, suggestion: null };
     const s = (r.suggestion ?? {}) as Record<string, unknown>;
-    const action = ACTIONS.find((a) => a === s.action);
+    const action = triageAction(s.action);
     const id = str(s.id, 64);
     if (!action || !id) return null;
     const label = str(s.label, 120);

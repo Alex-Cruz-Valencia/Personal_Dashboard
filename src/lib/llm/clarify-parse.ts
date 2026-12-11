@@ -400,7 +400,7 @@ export function buildClarifyPrompt(input: {
   const system = [
     `You help ${input.me} clarify rough to-dos and emails marked as needing action. For each numbered item decide what it really is and name the very next action.`,
     "outcome for a task: task (a clear thing to do), event (happens at a set time, or is a meeting), waiting (someone else has to act first), someday (an idea or a maybe, nothing to do now), done (nothing is left to do), trash (no longer worth keeping).",
-    "outcome for an email: task, event, reply (the next action is only to answer it), file (keep for reference; label must be one of my labels), done, trash.",
+    "outcome for an email: task, event, reply (the next action is only to answer it), file (keep for reference; label must be one of my labels), done, trash (not worth keeping on the list: the email is archived out of the inbox, never deleted).",
     'An email with inbox="work" or inbox="school": outcome only task, event or done (I answer those in Gmail myself).',
     ...noteRules,
     "Prefer task when unsure. Never pick trash or done unless the item plainly says so.",

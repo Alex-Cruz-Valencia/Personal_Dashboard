@@ -251,7 +251,8 @@ export interface Waiting {
 }
 
 /** What AI triage would do with an email. Only ever a proposal; a click applies it. */
-export type TriageAction = "trash" | "task" | "reply" | "file" | "leave";
+/** "archive" lets an email go: out of the inbox, never deleted. */
+export type TriageAction = "archive" | "task" | "reply" | "file" | "leave";
 
 export interface TriageSuggestion {
   /** Gmail message id. */

@@ -123,6 +123,54 @@ still reads as a conflict. Turning it on reloads from the server, so the page is
 The city in the weather line and my first name in the greeting stay. Completing a task with its checkbox still
 works, since it needs only the id. The Dashboard MCP isn't affected: it's for Claude, not a screen.
 
+## 2026-12-11 — The AI learns from every change; email is archived, never deleted; other choices one click away
+
+**Problem** — Four frictions after a week of real use:
+- **No learning from corrections.** A wrong suggestion I corrected taught the AI nothing, apart from task wording.
+- **Hard to do something else.** Doing something other than the suggestion meant opening Change first.
+- **Email could be deleted.** "Let it go" on personal mail moved it to Gmail's Trash.
+- **Bland and unrewarding.** Every outcome looked the same, and finishing a session felt like nothing.
+
+**Decision**
+- **A learning loop.** Acting on any suggestion (Clarify or Messages) records whether it was kept or changed.
+  - A change is kept as a correction in my own words: "suggested File under Jobs → chose Task in Life Admin".
+  - The newest corrections of each kind go into every following prompt, Claude's and Dartmouth's.
+  - The weekly re-learn folds the lasting ones into the task and email rules.
+  - A pill shows "AI right N of M this week". It opens the list of lessons, and any lesson can be forgotten.
+- **An "Or" row on the suggestion card.** Every other choice is one click away, with a letter key for each.
+  - Done, Archive and Someday act at once, with undo.
+  - File shows the labels right there.
+  - Task, Event, Reply and Waiting on open the form already set to that choice.
+- **Archive, never delete, for email.** Clarify's let-go and the AI's triage action are now "archive": out of the inbox, kept in All Mail.
+  - The reply queue's Trash button became Archive.
+  - Old "trash" answers and profile examples read as archive.
+  - It's enforced like never-send: `googleFetch` refuses Gmail's trash, untrash, delete and bulk-delete calls, and the build check refuses code that names them.
+  - Archive needs no confirm, and emails can now be batch-accepted.
+- **Outcome colors and small rewards.**
+  - Each outcome has one hue everywhere: the suggestion card's edge and wash, a dot on list rows, the "Or" chips, the form, and Messages' suggested action.
+  - The progress bar is fuller, and the done count pops each time it grows.
+  - "All clear" gets a short burst of the outcome colors and the week's AI score.
+  - Styled in the page's clean language: a thin colored bar is the only marker (as on the Messages chips and calendar), choices are text buttons that highlight on hover, and the suggestion card is flat with a hairline. A first pass with tinted washes and outlined pills read louder than the rest of the page.
+
+**Reasoning**
+- Corrections are the cheapest training data there is, and they're given anyway.
+- Feeding them straight into prompts makes the next suggestion better the same day. The weekly fold keeps the prompt small and the rules durable.
+- One click for the other choices fixes the real friction without hiding the suggestion.
+- Archive is reversible and matches how I actually clear mail; a delete has no place in a one-click flow.
+- Color carries meaning (what will happen) rather than decoration, so it makes the page easier to read, not busier.
+
+**Alternatives considered**
+- **Fine-tuning a model on corrections:** too heavy for one person's data, and it doesn't work with Claude through the MCP.
+- **A thumbs-up/down button:** asks for extra work, when what I actually did is already the answer.
+- **Keeping Trash behind a confirm:** still a delete path, and the confirm is friction on every unimportant email.
+- **Restyling the whole page at once:** riskier, and the friction was in Clarify and Messages first.
+
+**Tradeoffs / open questions**
+- Kept and changed are judged by the row summary (outcome, project, label, time). A different title or priority is taught separately, by the task-style corrections.
+- Item names (sender and subject, cut short) are stored with corrections, in the private store only. They expire after 60 days.
+- The reply queue (shown only without Composio) doesn't report verdicts yet.
+- Showing the suggested task in Todoist's own task layout is next, once I've shared Todoist's flow.
+
 ## 2026-12-10 — Claude is the main AI, Dartmouth the backup
 
 **Problem** — Claude fills suggestions through the MCP a few times a day, but the page filled any gap with

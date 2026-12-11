@@ -263,20 +263,6 @@ async function findOrCreateLabelId(name: string): Promise<string> {
   return created.id;
 }
 
-/** Move to Trash — recoverable in Gmail for 30 days, same as clicking the trash icon there. */
-export async function trashMessage(id: string): Promise<void> {
-  const res = await googleFetch(`${BASE}/messages/${id}/trash`, {
-    method: "POST",
-  });
-  if (!res.ok) throw new Error(`Gmail trash responded ${res.status}`);
-}
-
-/** Undo of `trashMessage`. */
-export async function untrashMessage(id: string): Promise<void> {
-  const res = await googleFetch(`${BASE}/messages/${id}/untrash`, { method: "POST" });
-  if (!res.ok) throw new Error(`Gmail untrash responded ${res.status}`);
-}
-
 /** Archive: out of the inbox, nothing else changes. `undo` puts it back. */
 export async function archiveMessage(id: string, undo = false): Promise<void> {
   const change = undo ? { addLabelIds: ["INBOX"] } : { removeLabelIds: ["INBOX"] };
@@ -549,16 +535,18 @@ export async function restoreTodoThread(id: string, labelName?: string, inbox = 
   });
 }
 
-/** Undo of `trashThread`. */
-export async function untrashThread(id: string): Promise<void> {
-  const res = await googleFetch(`${BASE}/threads/${id}/untrash`, { method: "POST" });
-  if (!res.ok) throw new Error(`Gmail untrash responded ${res.status}`);
-}
-
-/** The whole conversation goes to Trash, recoverable in Gmail for 30 days. */
-export async function trashThread(id: string): Promise<void> {
-  const res = await googleFetch(`${BASE}/threads/${id}/trash`, { method: "POST" });
-  if (!res.ok) throw new Error(`Gmail trash responded ${res.status}`);
+/**
+ * Let go of a to-do email: off the to-do label and out of the inbox, kept in All Mail. Email is
+ * never trashed here (`no-send.ts`). Resolves to whether it was in the inbox, for the undo.
+ */
+export async function archiveTodoThread(id: string): Promise<boolean> {
+  const todo = await todoLabelId();
+  const before = await googleFetch(`${BASE}/threads/${id}?format=minimal`);
+  if (!before.ok) throw new Error(`Gmail thread responded ${before.status}`);
+  const { messages = [] } = (await before.json()) as { messages?: { labelIds?: string[] }[] };
+  const wasInbox = messages.some((m) => m.labelIds?.includes("INBOX"));
+  await modifyThread(id, { removeLabelIds: [...(todo ? [todo] : []), "INBOX"] });
+  return wasInbox;
 }
 
 /**

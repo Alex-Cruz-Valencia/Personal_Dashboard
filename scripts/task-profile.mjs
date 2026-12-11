@@ -3,7 +3,8 @@
 //                               -> .data/task-history.json: counts and samples to (re)write the rules from
 //   npm run task:profile push   .data/task-profile.json -> the Redis/KV store, when one is configured
 //   npm run task:profile pull   the stored profile -> .data/task-profile.json, to edit it by hand
-//   npm run task:profile show   print the stored profile and the corrections Clarify has collected
+//   npm run task:profile show   print the stored profile, the task-wording corrections Clarify has collected,
+//                               and the Clarify suggestions changed by hand (the learning loop, src/lib/llm/ai-feedback.ts)
 // Mining only GETs from Todoist. Every file lives in the gitignored .data/ folder; never committed.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -47,7 +48,8 @@ if (mode === "push") {
     console.log(`wrote ${PROFILE}`);
   }
 } else if (mode === "show") {
-  console.log(JSON.stringify({ profile: await stored(KEY, PROFILE), corrections: await stored(CORRECTIONS, ".data/task-corrections.json") }, null, 2));
+  const changed = ((await stored("dashboard:ai-corrections", ".data/ai-corrections.json")) ?? []).filter((c) => c.source === "clarify");
+  console.log(JSON.stringify({ profile: await stored(KEY, PROFILE), corrections: await stored(CORRECTIONS, ".data/task-corrections.json"), clarifyChanges: changed }, null, 2));
 } else if (mode === "mine") {
   await mine();
 } else {

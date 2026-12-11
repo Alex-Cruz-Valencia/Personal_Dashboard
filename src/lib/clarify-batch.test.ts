@@ -31,10 +31,11 @@ describe("batchReady", () => {
     expect(batchReady(email, s({ id: "e1", outcome: "event", date: TODAY, start: "15:00", end: "14:00" }), homes)).toBe(false);
   });
 
-  it("never applies an open question, a reply, a delete, or a suggestion for another item", () => {
+  it("never applies an open question, a reply, a delete (an email is only archived), or a suggestion for another item", () => {
     expect(batchReady(task, s({ projectId: "ev", ask: { question: "Which?", choices: ["A", "B"] } }), homes)).toBe(false);
     expect(batchReady(email, s({ id: "e1", outcome: "reply" }), homes)).toBe(false);
     expect(batchReady(task, s({ outcome: "trash" }), homes)).toBe(false);
+    expect(batchReady(email, s({ id: "e1", outcome: "trash" }), homes)).toBe(true);
     expect(batchReady(task, s({ id: "other", projectId: "ev" }), homes)).toBe(false);
     expect(batchReady(task, null, homes)).toBe(false);
   });

@@ -1,11 +1,11 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { features } from "@/lib/config";
-import { GMAIL_TAG, unmoveMessage, untrashMessage } from "@/lib/google/gmail";
+import { archiveMessage, GMAIL_TAG, unmoveMessage } from "@/lib/google/gmail";
 import { validMessageId } from "@/lib/llm/guard";
 import { badId, rejectCrossSite } from "@/lib/request-guard";
 
-/** Undo a trash, or with { label } undo a move to that label. */
+/** Back in the inbox: undo of an archive, or with { label } of a move to that label. */
 export async function POST(request: Request, ctx: RouteContext<"/api/replies/[id]/restore">) {
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
@@ -16,7 +16,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/replies/[id
   const { label } = (await request.json().catch(() => ({}))) as { label?: unknown };
   try {
     if (typeof label === "string" && label.trim()) await unmoveMessage(id, label.trim());
-    else await untrashMessage(id);
+    else await archiveMessage(id, true);
     revalidateTag(GMAIL_TAG, { expire: 0 });
     return NextResponse.json({ ok: true });
   } catch (err) {

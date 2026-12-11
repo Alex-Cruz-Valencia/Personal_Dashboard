@@ -2,7 +2,9 @@
 //   npm run email:profile mine   read-only look through past Gmail -> .data/email-history.json
 //                                (what was replied to, trashed, filed, archived, left, made a task)
 //   npm run email:profile push   .data/email-profile.json -> the Redis/KV store, when one is configured
-//   npm run email:profile show   print what's stored
+//   npm run email:profile pull   the stored profile -> .data/email-profile.json, to edit it
+//   npm run email:profile show   print what's stored, and the triage suggestions changed by hand
+//                                (the learning loop, src/lib/llm/ai-feedback.ts)
 // Mining only GETs from Gmail. Both files live in the gitignored .data/ folder; the profile is
 // written from the history together with the person, never committed, never on the public demo.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -24,12 +26,21 @@ if (mode === "push") {
   JSON.parse(profile);
   if (!kvUrl || !kvTok) console.log(`No Redis/KV configured; the app reads ${PROFILE} directly.`);
   else console.log("stored:", await kv("SET", KEY, profile));
+} else if (mode === "pull") {
+  const profile = kvUrl && kvTok ? await kv("GET", KEY) : null;
+  if (!profile) console.log(kvUrl && kvTok ? "Nothing stored yet." : `No Redis/KV configured; edit ${PROFILE} directly.`);
+  else {
+    writeFileSync(PROFILE, JSON.stringify(JSON.parse(profile), null, 2));
+    console.log(`wrote ${PROFILE}`);
+  }
 } else if (mode === "show") {
-  console.log(kvUrl && kvTok ? await kv("GET", KEY) : readFileSync(PROFILE, "utf8"));
+  const read = (key, file) => (kvUrl && kvTok ? kv("GET", key) : Promise.resolve(readFileSync(file, "utf8")).catch(() => null));
+  const changes = JSON.parse((await read("dashboard:ai-corrections", ".data/ai-corrections.json").catch(() => null)) ?? "[]");
+  console.log(JSON.stringify({ profile: JSON.parse((await read(KEY, PROFILE)) ?? "null"), triageChanges: changes.filter((c) => c.source === "triage") }, null, 2));
 } else if (mode === "mine") {
   await mine();
 } else {
-  console.error("usage: npm run email:profile -- mine | push | show");
+  console.error("usage: npm run email:profile -- mine | push | pull | show");
   process.exit(1);
 }
 

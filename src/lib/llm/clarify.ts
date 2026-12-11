@@ -2,6 +2,7 @@ import "server-only";
 import { config } from "@/lib/config";
 import type { Project } from "@/lib/types";
 import { chat } from "./client";
+import { readCorrectionsBlock } from "./ai-feedback-store";
 import { readTaskStyle } from "./task-profile";
 import { buildClarifyPrompt, clarifyEntries, parseClarify, type ClarifyChoices, type ClarifyInput, type ClarifySuggestion } from "./clarify-parse";
 
@@ -22,7 +23,8 @@ export async function clarifyItems(input: {
   choices?: ClarifyChoices;
 }): Promise<{ suggestions: ClarifySuggestion[]; entries: Map<string, Record<string, unknown>> }> {
   if (input.items.length === 0) return { suggestions: [], entries: new Map() };
-  const style = await readTaskStyle();
+  // How tasks are written here, then the latest corrections to Clarify suggestions.
+  const style = (await Promise.all([readTaskStyle(), readCorrectionsBlock("clarify")])).filter(Boolean).join("\n\n");
   const { system, user } = buildClarifyPrompt({ ...input, me: config.userName ?? "me", style });
   // The token budget includes the model's hidden reasoning, so keep it roomy.
   const text = await chat({ system, user, maxTokens: 2500 });

@@ -8,7 +8,7 @@ import {
   cachedTriage,
   loadTriage,
   moveReply,
-  trashReply,
+  archiveReply,
   waitReply,
   type LabelInfo,
   type TriageSuggestion,
@@ -24,7 +24,7 @@ import { Popover } from "./Popover";
 /**
  * The emails behind an attention item, with an action on each: reply (opens
  * Gmail), wait (hide for a day, this browser only), file to "Reference files" in
- * one click (when that label exists), move, trash. With AI on,
+ * one click (when that label exists), move, archive (never trash). With AI on,
  * each email also shows one suggested action; it runs only when clicked.
  */
 export function ReplyQueue({
@@ -50,7 +50,6 @@ export function ReplyQueue({
   const router = useRouter();
   const [labels, setLabels] = useState<LabelInfo[] | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
-  const [trashing, setTrashing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [drafting, setDrafting] = useState<string | null>(null);
@@ -92,16 +91,15 @@ export function ReplyQueue({
   const done = async (id: string, run: (id: string) => Promise<boolean>) => {
     setError(null);
     setMoving(null);
-    setTrashing(null);
     const ok = await run(id);
     if (ok) router.refresh();
     else setError("Couldn't do that. Try again.");
   };
 
+  const threadOf = (id: string) => replies.find((r) => r.id === id)?.threadId;
   const apply = (id: string, s: TriageSuggestion) => {
     setMoving(null);
-    setTrashing(null);
-    if (s.action === "trash") done(id, trashReply);
+    if (s.action === "archive") done(id, (i) => archiveReply(i, threadOf(i)));
     else if (s.action === "file" && s.label) done(id, (i) => moveReply(i, s.label as string));
     else if (s.action === "task") { setTasking(id); setDrafting(null); }
     else if (s.action === "reply") { setDrafting(id); setTasking(null); }
@@ -170,20 +168,9 @@ export function ReplyQueue({
                 <button type="button" className="rq__btn" onClick={() => setMoving(moving === id ? null : id)} aria-expanded={moving === id}>
                   Move…
                 </button>
-                {trashing === id ? (
-                  <>
-                    <button type="button" className="rq__btn rq__btn--danger" onClick={() => done(id, trashReply)}>
-                      Trash it
-                    </button>
-                    <button type="button" className="rq__btn" onClick={() => setTrashing(null)}>
-                      Cancel
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" className="rq__btn" onClick={() => { setTrashing(id); setMoving(null); }}>
-                    Trash
-                  </button>
-                )}
+                <button type="button" className="rq__btn" title="Out of the inbox, kept in All Mail" onClick={() => done(id, (i) => archiveReply(i, r.threadId))}>
+                  Archive
+                </button>
               </div>
               {drafting === id ? (
                 <DraftPanel
@@ -240,7 +227,7 @@ export function ReplyQueue({
 }
 
 const ACTION_NAME: Record<TriageSuggestion["action"], string> = {
-  trash: "Trash",
+  archive: "Archive",
   task: "Make a task",
   reply: "Reply",
   file: "File",
@@ -276,7 +263,7 @@ function Suggestion({
       {runnable ? (
         <button
           type="button"
-          className={`rq__btn rq__btn--sm${s.action === "trash" ? " rq__btn--danger" : ""}`}
+          className="rq__btn rq__btn--sm"
           onClick={() => onApply(s)}
         >
           {applyLabel(s)}

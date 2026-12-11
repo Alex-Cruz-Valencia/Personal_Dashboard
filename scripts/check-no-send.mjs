@@ -1,4 +1,4 @@
-// Fails the build if code that could SEND email is added. This app only drafts;
+// Fails the build if code that could SEND or DELETE email is added. This app only drafts and archives;
 // see src/lib/google/no-send.ts. Run automatically before `next build` and by `npm run lint`.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -13,6 +13,10 @@ const FORBIDDEN = [
   // Composio can send on the user's behalf; the dashboard only reads and files (lib/composio/allowlist.ts).
   [/\b(GMAIL|OUTLOOK)_(SEND|REPLY|FORWARD|CREATE_EMAIL_DRAFT)\w*/, "a Composio email send tool"],
   [/\bSLACK_(SEND|POST|SCHEDULE|CHAT_POST|REPLY|UPDATE_A_MESSAGE)\w*/, "a Composio Slack posting tool"],
+  // Email is archived, never trashed or deleted (no-send.ts refuses these calls too).
+  [/\/(messages|threads)\/\$\{[^}]+\}\/(un)?trash\b/, "a Gmail trash endpoint"],
+  [/\/(messages|threads)\/batch(Delete|Trash)\b/, "a Gmail bulk delete"],
+  [/\bGMAIL_(MOVE_TO_TRASH|DELETE|BATCH_DELETE)\w*/, "a Composio email delete tool"],
 ];
 
 function* files(dir) {
@@ -26,7 +30,8 @@ function* files(dir) {
 const hits = [];
 for (const file of files(ROOT)) {
   const rel = relative(join(ROOT, ".."), file);
-  if (SKIP.has(rel)) continue;
+  // Tests name the forbidden calls on purpose, to prove they're refused.
+  if (SKIP.has(rel) || /\.test\.(ts|tsx)$/.test(rel)) continue;
   const text = readFileSync(file, "utf8");
   for (const [re, what] of FORBIDDEN) if (re.test(text)) hits.push(`${rel}: ${what}`);
 }

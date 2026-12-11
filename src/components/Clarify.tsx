@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { batchReady, clashWith, findHomes, nextAfter, planTaskEdit, planWaiting, type BusySlot, type Homes } from "@/lib/clarify-batch";
-import { acceptLabel, blocker, describeSuggestion, rowStatus, sourceFate, sourceName } from "@/lib/clarify-view";
+import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, rowStatus, rowSummary, sourceFate, sourceName, type Choice } from "@/lib/clarify-view";
+import { reportChange, reportKept } from "@/lib/ai-feedback-client";
+import { AiLearnedList, AiScorePill, useAiLearned } from "./AiLearned";
 import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggestion, type NoteChoices, type WritableCalendar } from "@/lib/llm/clarify-parse";
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
 import type { SourceIssue } from "@/lib/source-issues";
@@ -83,6 +85,42 @@ interface ApplyContext {
   todayIso: string;
 }
 
+/** An outcome's color family (`.oc--*` in globals.css). Letting go of an email archives it, so it reads as archive. */
+type Oc = Outcome | "archive";
+const ocKey = (o: Outcome, kind: ClarifyItem["kind"]): Oc => (o === "trash" && kind === "email" ? "archive" : o);
+const OC_NAME: Record<Oc, string> = {
+  task: "Task",
+  event: "Event",
+  reply: "Reply",
+  waiting: "Waiting",
+  someday: "Someday",
+  file: "File",
+  done: "Done",
+  trash: "Let go",
+  archive: "Archive",
+};
+
+/** One-key shortcuts for the suggestion card's "Or" row. */
+const QUICK_KEYS: Record<string, Outcome> = { t: "task", e: "event", r: "reply", f: "file", w: "waiting", s: "someday", d: "done", x: "trash" };
+const keyFor = (o: Outcome) => `press ${Object.entries(QUICK_KEYS).find(([, v]) => v === o)?.[0].toUpperCase()}`;
+/** What an "Or" choice does when clicked, for its tooltip. */
+function quickHint(o: Outcome, isEmail: boolean): string {
+  switch (o) {
+    case "done":
+      return "Mark it done now";
+    case "trash":
+      return isEmail ? "Archive it now: out of the inbox, never deleted" : "Let it go (asks first)";
+    case "someday":
+      return "Move it to Someday now";
+    case "waiting":
+      return "Move it to Waiting on";
+    case "file":
+      return isEmail ? "Pick a label to file it under" : "Keep it in Notion";
+    default:
+      return `Make it ${o === "event" ? "an event" : o === "reply" ? "a reply" : "a task"}, with the form filled in`;
+  }
+}
+
 /** How a bulk-applied item reads in the end-of-session summary. */
 const BATCH_RESULT: Record<ClarifySuggestion["outcome"], string> = {
   task: "Became a task",
@@ -92,7 +130,7 @@ const BATCH_RESULT: Record<ClarifySuggestion["outcome"], string> = {
   someday: "Moved to Someday",
   file: "Filed",
   done: "Already done",
-  trash: "Let go",
+  trash: "Archived or let go",
 };
 
 /** Where the email opens: its own account's link for work and school mail. */
@@ -248,6 +286,12 @@ async function applyMain(item: ClarifyItem, s: Suggestion, { inboxId, homes, tod
     }
     case "done":
       return { text: "", undo: await finish() };
+    case "trash": {
+      // Only an email gets here (`batchReady`), and it's archived, never deleted.
+      if (item.kind !== "email") throw new Error("That suggestion needs opening first.");
+      const { inbox } = await send(threadUrl(item), "POST", threadBody(item, { action: "archive" }));
+      return { text: "", undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", inbox: inbox !== false })) };
+    }
     default:
       throw new Error("That suggestion needs opening first.");
   }
@@ -291,6 +335,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const [cleared, setCleared] = useState(0);
   /** What each cleared item became this session, for the summary at the end. */
   const [results, setResults] = useState<string[]>([]);
+  const learned = useAiLearned();
+  const [showLearned, setShowLearned] = useState(false);
   /** Items put off until another day, in this browser only. */
   const [later, setLater] = useState<LaterMap>({});
   const [suggestions, setSuggestions] = useState<ReadonlyMap<string, Suggestion | null>>(new Map());
@@ -571,6 +617,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     if (current && gone.has(current.id)) open(shownIds.find((id) => !gone.has(id)) ?? null);
     forget(gone);
     setCleared((n) => n + done.length);
+    reportKept(done.length);
     setResults((r) => [...r, ...done.map((d) => BATCH_RESULT[suggestions.get(d.item.id)?.outcome ?? "task"])]);
     router.refresh();
     offerUndo(`${done.length} ${done.length === 1 ? "item" : "items"} clarified`, async () => {
@@ -588,17 +635,23 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const pct = total + cleared > 0 ? Math.round((cleared / (total + cleared)) * 100) : 0;
   const viewCtx = { projects, todayIso, sections, calendars, homes };
   const rowLine = (i: ClarifyItem) =>
-    rowStatus({ suggesting, suggestion: suggestions.get(i.id), aiFailed, asking: asking === i.id, ready: ready(i), ctx: viewCtx });
+    rowStatus({ suggesting, suggestion: suggestions.get(i.id), aiFailed, asking: asking === i.id, ready: ready(i), ctx: viewCtx, kind: i.kind });
 
   return (
     <div ref={root} className="clarify clarify--wide" tabIndex={-1} role="region" aria-label="Clarify">
       <div className="card__head clarify__head">
         <h2 className="card__title">Clarify</h2>
         {items ? (
-          <div className="card__count">
-            {total} left{cleared ? `, ${cleared} done` : ""}
+          <div className="card__count clarify__count">
+            {total} left
+            {cleared ? (
+              <span key={cleared} className="clarify__done-n">
+                {cleared} done
+              </span>
+            ) : null}
           </div>
         ) : null}
+        {suggesting ? <AiScorePill state={learned.state} noted={learned.noted} open={showLearned} onToggle={() => setShowLearned((o) => !o)} /> : null}
         <button type="button" className="tasks__add clarify__back" onClick={onExit} title="Esc">
           Back to tasks
         </button>
@@ -641,6 +694,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
         ) : null}
       </div>
 
+      {showLearned ? <AiLearnedList state={learned.state} onChanged={learned.reload} /> : null}
       <div className="clarify__notes">
         {failed ? <p className="clarify__note">Couldn&apos;t load what&apos;s waiting. Close this and try again.</p> : null}
         {sample ? <p className="clarify__note">Sample items. Nothing here is saved.</p> : null}
@@ -661,8 +715,21 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       </div>
 
       {items && !failed && shown.length === 0 ? (
-        <div className="clarify__end">
+        <div className={`clarify__end${results.length && !total ? " clarify__end--win" : ""}`}>
+          {results.length && !total ? (
+            <div className="clarify__burst" aria-hidden="true">
+              {Array.from({ length: 14 }, (_, i) => (
+                <i key={i} style={{ ["--i" as string]: i }} />
+              ))}
+            </div>
+          ) : null}
           <p className="clarify__end-big">{results.length ? `${results.length} clarified. All clear.` : "All clear."}</p>
+          {results.length && learned.state?.week.total ? (
+            <p className="clarify__end-score">
+              The AI got {learned.state.week.kept} of {learned.state.week.total} right this week
+              {learned.state.corrections.length ? `, and learned ${learned.state.corrections.length} things from you` : ""}.
+            </p>
+          ) : null}
           {results.length ? (
             <ul className="clarify__summary" aria-label="This session">
               {sessionSummary(results).map((r) => (
@@ -687,6 +754,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
             {shown.map((i) => {
               const line = rowLine(i);
               const on = current?.id === i.id;
+              const sug = suggestions.get(i.id);
+              const oc = sug && !sug.ask && (line.tone === "ready" || line.tone === "look") ? ocKey(sug.outcome, i.kind) : null;
               return (
                 <li key={i.id} className={`clarify__row${on ? " is-on" : ""}`}>
                   <button type="button" className="clarify__row-main" aria-current={on ? "true" : undefined} onClick={() => open(i.id, true)}>
@@ -697,7 +766,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                     <span className="clarify__row-sub">
                       <span className="clarify__row-kind">{sourceName(i)}</span>
                       {line.text ? (
-                        <span className={`clarify__row-ai${line.tone ? ` clarify__row-ai--${line.tone}` : ""}`}>
+                        <span className={`clarify__row-ai${line.tone ? ` clarify__row-ai--${line.tone}` : ""}${oc ? ` oc oc--${oc}` : ""}`}>
                           {line.tone === "ready" ? <span className="clarify__row-ok" title="Ready to accept as it is">✓</span> : null}
                           {line.text}
                         </span>
@@ -841,6 +910,8 @@ function ClarifyCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** The suggestion card's "Or → File" label picker is open. */
+  const [quickFile, setQuickFile] = useState(false);
   const touched = useRef(false);
   // A two-step finish (add the task, then clear the email) must not repeat its first step on a retry.
   const firstStepDone = useRef(false);
@@ -932,7 +1003,21 @@ function ClarifyCard({
     onAnswer(text);
   };
 
-  const run = async (work: () => Promise<Taken | void>) => {
+  /**
+   * The learning loop: once an item is done, was the suggestion kept as it was, or changed? A change
+   * is a correction the next suggestions follow (`/api/ai/feedback`). Task wording, project and
+   * priority are also taught separately (`learn`).
+   */
+  const judge = (choice: Choice | undefined) => {
+    if (!s || !choice) return;
+    const ctx = { projects, todayIso, sections, calendars, homes: { waitingId: home("waiting on"), somedayId: home("someday") } };
+    const suggested = rowSummary(s, ctx, item.kind);
+    const chosen = choiceSummary(s, choice, ctx, item.kind);
+    if (suggested === chosen) reportKept();
+    else reportChange({ source: "clarify", item: feedbackItem(item), suggested, chosen });
+  };
+
+  const run = async (work: () => Promise<Taken | void>, choice?: Choice) => {
     setBusy(true);
     setError(null);
     try {
@@ -943,6 +1028,7 @@ function ClarifyCard({
         setExtrasLocked(true);
       }
       const taken = await work();
+      judge(choice);
       const undoExtras = extrasMade.current;
       if (!undoExtras) return onCleared(taken);
       onCleared({
@@ -1032,7 +1118,7 @@ function ClarifyCard({
       await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
       learn({ title, projectId, priority });
       return { text: "Task saved", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
-    });
+    }, { outcome: "task", projectId: fields.projectId || null, sectionId: fields.sectionId || null });
 
   const saveEvent = () => {
     if (end <= start) return setError("End time must be after start time.");
@@ -1049,7 +1135,7 @@ function ClarifyCard({
         return id ? () => write(`/api/events/${encodeURIComponent(id)}`, "DELETE") : undefined;
       });
       return finishMade(isEmail ? "Event added, email cleared" : isNote ? "Event added, note sorted" : "Event added, task finished");
-    });
+    }, { outcome: "event", date, start });
   };
 
   const home = (name: string) => projects.find((p) => p.name.toLowerCase() === name)?.id;
@@ -1058,7 +1144,7 @@ function ClarifyCard({
       await send(`/api/tasks/${item.id}`, "PATCH", { projectId: id });
       if (!inboxId) return;
       return { text: "Task moved", undo: () => write(`/api/tasks/${item.id}`, "PATCH", { projectId: inboxId }) };
-    });
+    }, { outcome: "someday" });
   /** Into "Waiting on", noting who and since when, dated to come back on the follow-up day. */
   const moveToWaiting = (waitingId: string) =>
     run(async () => {
@@ -1067,15 +1153,19 @@ function ClarifyCard({
       const plan = planWaiting(item, waitingId, waitWho.trim() ? { who: waitWho, followUp: waitFollow || null } : null, todayIso, inboxId, renamed);
       await send(`/api/tasks/${item.id}`, "PATCH", plan.patch);
       return { text: "Moved to Waiting on", undo: () => write(`/api/tasks/${item.id}`, "PATCH", plan.undo) };
-    });
-  const file = (label: string) =>
+    }, { outcome: "waiting", waitingWho: waitWho.trim() || undefined });
+  /** File the email under `label`; after a reply that's its last step, so it counts as the reply. */
+  const file = (label: string, as: Choice = { outcome: "file", label }) =>
     run(async () => {
       const { inbox } = await send(threadUrl(item), "POST", threadBody(item, { action: "file", label }));
       return { text: `Filed to ${label}`, undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", label, inbox })) };
-    });
+    }, as);
   /** Keep the note in Notion, under the type and project chosen. */
   const keep = (type: string, projectId: string | null) =>
-    run(async () => ({ text: `Kept in Notion as ${type}`, undo: await keepNote(item, type, projectId) }));
+    run(async () => ({ text: `Kept in Notion as ${type}`, undo: await keepNote(item, type, projectId) }), {
+      outcome: "file",
+      notion: { type, projectId, projectName: null },
+    });
   const trash = () =>
     run(async () => {
       if (isNote) {
@@ -1087,14 +1177,10 @@ function ClarifyCard({
         await send(`/api/tasks/${item.id}`, "DELETE");
         return;
       }
-      if (item.account) {
-        // Nothing is trashed in work or school mail: archive takes it off the label and out of the inbox.
-        await send(threadUrl(item), "POST", threadBody(item, { action: "archive" }));
-        return { text: "Email archived", undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", inbox: true })) };
-      }
-      await send(threadUrl(item), "POST", threadBody(item, { action: "trash" }));
-      return { text: "Email moved to Trash", undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "untrash" })) };
-    });
+      // Email is never trashed: archive takes it off the to-do label and out of the inbox, kept in All Mail.
+      const { inbox } = await send(threadUrl(item), "POST", threadBody(item, { action: "archive" }));
+      return { text: "Email archived", undo: () => write(threadUrl(item), "POST", threadBody(item, { action: "restore", inbox: inbox !== false })) };
+    }, { outcome: "trash" });
   const waitingId = home("waiting on");
   const somedayId = home("someday");
   const hasWaitingLabel = labels.some((l) => l.name === "Waiting On");
@@ -1126,9 +1212,9 @@ function ClarifyCard({
       case "file":
         return s.notion ? keep(s.notion.type, s.notion.projectId) : s.label ? file(s.label) : undefined;
       case "done":
-        return run(finishSource);
+        return run(finishSource, { outcome: "done" });
       case "trash":
-        return item.account ? trash() : setConfirming(true);
+        return isEmail ? trash() : setConfirming(true);
     }
   };
   /** Back from the form to the suggestion, as it was suggested. */
@@ -1141,25 +1227,26 @@ function ClarifyCard({
     setEditing(false);
   };
 
-  // A accepts and C changes, like the buttons, from anywhere in Clarify but a field.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (!el.closest?.(".clarify") || el.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
-      const key = e.key.toLowerCase();
-      if (key === "a" && !formOpen && !confirming) {
-        e.preventDefault();
-        accept();
-      } else if (key === "c" && !formOpen) {
-        e.preventDefault();
-        setEditing(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  /**
+   * Something other than the suggestion, from the card's "Or" row: what needs nothing more happens
+   * at once (with undo), File shows the labels right there, and the rest opens the form set to it.
+   */
+  const quick = (key: Outcome) => {
+    if (busy) return;
+    setError(null);
+    setQuickFile(false);
+    if (key === "done") return run(finishSource, { outcome: "done" });
+    if (key === "trash" && isEmail) return trash();
+    if (key === "someday" && somedayId) return moveTo(somedayId);
+    if (key === "waiting" && waitingId && !waitWho.trim()) return moveToWaiting(waitingId);
+    if (key === "file" && isEmail && !item.account) return setQuickFile(true);
+    touch();
+    setOutcome(key);
+    setEditing(true);
+  };
 
-  const trashName = item.account ? "Archive" : elsewhere ? "Trash" : "Delete";
+
+  const trashName = isEmail ? "Archive" : elsewhere ? "Trash" : "Delete";
   const choices: { key: Outcome; name: string }[] = [
     { key: "task", name: "Task" },
     { key: "event", name: "Event" },
@@ -1171,6 +1258,32 @@ function ClarifyCard({
     { key: "done", name: "Already done" },
     { key: "trash", name: trashName },
   ];
+  /** The card's "Or" row: every other choice, one click away. */
+  const others = s ? choices.filter((c) => c.key !== s.outcome) : [];
+
+  // A accepts, C changes, and a letter picks an "Or" choice (T, E, R, F, W, S, D, X), from anywhere in Clarify but a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (!el.closest?.(".clarify") || el.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "a" && !formOpen && !confirming) {
+        e.preventDefault();
+        accept();
+      } else if (key === "c" && !formOpen) {
+        e.preventDefault();
+        setEditing(true);
+      } else if (!formOpen && !confirming && s && QUICK_KEYS[key]) {
+        const pick = others.find((c) => c.key === QUICK_KEYS[key]);
+        if (pick) {
+          e.preventDefault();
+          quick(pick.key);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   return (
     <div className="clarify__grid">
@@ -1241,8 +1354,11 @@ function ClarifyCard({
         ) : null}
 
         {s && view && !asking && !formOpen ? (
-          <div className={`clarify__suggest${s.outcome === "trash" ? " clarify__suggest--trash" : ""}`}>
-            <p className="clarify__suggest-kicker">{s.ask ? "Best guess so far" : "Suggested"}</p>
+          <div className={`clarify__suggest oc oc--${ocKey(s.outcome, item.kind)}${s.outcome === "trash" && !isEmail ? " clarify__suggest--trash" : ""}`}>
+            <p className="clarify__suggest-kicker">
+              <span className="oc__tag">{OC_NAME[ocKey(s.outcome, item.kind)]}</span>
+              {s.ask ? "Best guess so far" : "Suggested"}
+            </p>
             <p className="clarify__suggest-head">{view.headline}</p>
             {view.title ? <p className="clarify__suggest-title">“{view.title}”</p> : null}
             {view.details.length ? (
@@ -1290,6 +1406,33 @@ function ClarifyCard({
                 )}
               </div>
             )}
+            {!confirming && others.length ? (
+              <div className="clarify__or" role="group" aria-label="Or do something else">
+                <span className="clarify__or-label">Or</span>
+                {others.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    className={`clarify__alt oc oc--${ocKey(c.key, item.kind)}${quickFile && c.key === "file" ? " is-on" : ""}`}
+                    disabled={busy}
+                    aria-expanded={c.key === "file" && isEmail && !item.account ? quickFile : undefined}
+                    title={`${quickHint(c.key, isEmail)} (${keyFor(c.key)})`}
+                    onClick={() => (c.key === "file" && quickFile ? setQuickFile(false) : quick(c.key))}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {quickFile && !confirming ? (
+              <div className="clarify__or-labels rq__move" role="group" aria-label="File under">
+                {labels.map((l) => (
+                  <button key={l.name} type="button" className="rq__chip" disabled={busy} onClick={() => file(l.name)}>
+                    {l.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -1312,7 +1455,7 @@ function ClarifyCard({
                   type="button"
                   role="radio"
                   aria-checked={outcome === c.key}
-                  className={`clarify__pick${outcome === c.key ? " is-on" : ""}${c.key === "trash" ? " clarify__pick--trash" : ""}`}
+                  className={`clarify__pick oc oc--${ocKey(c.key, item.kind)}${outcome === c.key ? " is-on" : ""}${c.key === "trash" && !isEmail ? " clarify__pick--trash" : ""}`}
                   disabled={busy}
                   onClick={() => {
                     touch();
@@ -1442,7 +1585,7 @@ function ClarifyCard({
             ) : null}
 
             {outcome === "reply" && item.messageId ? (
-              <DraftPanel id={item.messageId} fileAfter={hasWaitingLabel ? "Waiting On" : undefined} onFile={file} />
+              <DraftPanel id={item.messageId} fileAfter={hasWaitingLabel ? "Waiting On" : undefined} onFile={(label) => file(label, { outcome: "reply" })} />
             ) : null}
 
             {outcome === "file" && isNote && noteChoices ? (
@@ -1586,11 +1729,11 @@ function ClarifyCard({
                 {busy ? "Saving…" : "Move to Someday"}
               </button>
             ) : outcome === "done" ? (
-              <button type="button" className="taskedit__done" disabled={busy} onClick={() => run(finishSource)}>
+              <button type="button" className="taskedit__done" disabled={busy} onClick={() => run(finishSource, { outcome: "done" })}>
                 {busy ? "Saving…" : "Mark done"}
               </button>
             ) : outcome === "trash" ? (
-              <button type="button" className="taskedit__done clarify__danger" disabled={busy} onClick={trash}>
+              <button type="button" className={`taskedit__done${isEmail ? "" : " clarify__danger"}`} disabled={busy} onClick={trash}>
                 {busy ? "Working…" : `${trashName} it`}
               </button>
             ) : null}
@@ -1604,7 +1747,7 @@ function ClarifyCard({
             </button>
           ) : null}
           <span className="clarify__keys" aria-hidden="true">
-            {formOpen ? "J / K to move" : "A accept · C change · J / K to move"}
+            {formOpen ? "J / K to move" : "A accept · C change · a letter for the rest (T, E, R, F, D, X) · J / K to move"}
           </span>
           {onNext ? (
             <button type="button" className="rq__btn clarify__skip" disabled={busy} onClick={onNext} title="Skip for now (J; K goes back)">
