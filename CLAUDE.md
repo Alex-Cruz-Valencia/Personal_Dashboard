@@ -297,6 +297,9 @@
   (`lib/mcp/last-call.ts`) and Claude chat's Disconnect. Switches write `settings.off` (cookie only);
   `dashboard-data.ts` reads through its `use` map, so an off source is never fetched. Any new source gets a
   `SOURCES` row; one read on My day also gets a `CONNECTION_KEYS` entry and goes through `use`, never `features`.
+- **⌘K menu** (2026-12-11, `CommandMenu.tsx`, pure `lib/command-menu.ts`): ⌘K/Ctrl+K on every page (mounted in `Footline`)
+  or ⚙ → "Search settings…" (`openCommandMenu()`). Pages, sections, settings and choice values from the registry; a setting
+  navigates to `/settings/<section>#set-<key>` and `flashRow` focuses/highlights it; a value sets the cookie with Undo.
 - **ConfirmDialog** (2026-12-11, `components/ConfirmDialog.tsx`, `.cdialog` in `globals.css`): the one confirm for actions
   that can't be undone (Disconnect Google, Disconnect Claude chat, remove a saved key). Native modal `<dialog>`, focus
   on Cancel, Escape/backdrop cancels, stays open while busy and shows errors inside. Reversible writes keep Undo instead.

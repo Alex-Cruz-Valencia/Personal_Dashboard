@@ -176,7 +176,7 @@ export function resetSection(stored: Partial<DashboardSettings>, section: Sectio
   return { next: next as Partial<DashboardSettings>, dropped: dropped as Partial<DashboardSettings> };
 }
 
-type Query = Record<string, string | string[] | undefined>;
+export type Query = Record<string, string | string[] | undefined>;
 
 /** The settings a URL parameter is pinning right now: the page shows them, but a change won't show until the link's parameter goes. */
 export function pinnedByUrl(query: Query): Map<keyof DashboardSettings, string> {
