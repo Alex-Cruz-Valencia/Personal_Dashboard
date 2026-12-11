@@ -5,9 +5,11 @@ import { features } from "@/lib/config";
 import { getAuthUrl } from "@/lib/google/oauth";
 
 export const STATE_COOKIE = "gdash_oauth_state";
+/** Where the callback lands: only ever one of these fixed pages, never a URL from the request. */
+export const RETURN_COOKIE = "gdash_oauth_return";
 
-/** Kick off the Google OAuth consent flow. */
-export async function GET() {
+/** Kick off the Google OAuth consent flow. `?return=settings` comes back to Settings → Connections. */
+export async function GET(request: Request) {
   if (!features.google) {
     return NextResponse.json(
       { error: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to connect Google." },
@@ -16,13 +18,11 @@ export async function GET() {
   }
 
   const state = randomBytes(16).toString("hex");
-  (await cookies()).set(STATE_COOKIE, state, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 600,
-  });
+  const jar = await cookies();
+  const options = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 } as const;
+  jar.set(STATE_COOKIE, state, options);
+  if (new URL(request.url).searchParams.get("return") === "settings") jar.set(RETURN_COOKIE, "settings", options);
+  else jar.delete(RETURN_COOKIE);
 
   return NextResponse.redirect(getAuthUrl(state));
 }

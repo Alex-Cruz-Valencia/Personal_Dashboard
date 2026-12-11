@@ -1,0 +1,230 @@
+import type { DashboardSettings } from "./settings";
+
+/**
+ * Every setting the Settings page and the footer's ⚙ quick menu show: which section it lives in,
+ * its label, a one-line description, its options, the URL parameter that can pin it, which pages it
+ * affects, and when it is shown. Pure, so both menus and the tests read the same list.
+ * Storage and precedence stay in `settings.ts` (URL query → `dashboard_prefs` cookie → env → defaults).
+ */
+
+export const SECTION_IDS = ["general", "appearance", "scenery", "calendar", "privacy", "connections", "advanced"] as const;
+export type SectionId = (typeof SECTION_IDS)[number];
+
+export interface SectionDef {
+  id: SectionId;
+  title: string;
+  /** One line under the section's heading. */
+  blurb: string;
+  /** Whether "Reset to defaults" is offered: only sections made of plain cookie settings. */
+  resettable: boolean;
+}
+
+export const SECTIONS: readonly SectionDef[] = [
+  { id: "general", title: "General", blurb: "Time format, the hours the day covers, and how much the task list shows.", resettable: true },
+  { id: "appearance", title: "Appearance", blurb: "Theme, palette, style and how cards look.", resettable: true },
+  { id: "scenery", title: "Scenery", blurb: "The sky behind the page, the top card and the day note.", resettable: true },
+  { id: "calendar", title: "Calendar", blurb: "What the day view keeps and how it tells you about events.", resettable: true },
+  { id: "privacy", title: "Privacy", blurb: "Hide names and previews for screen sharing or a public screen.", resettable: false },
+  { id: "connections", title: "Connections", blurb: "Every service the dashboard reads, its status, and how to connect it.", resettable: false },
+  { id: "advanced", title: "About & advanced", blurb: "The running version, storage and Claude's access through MCP.", resettable: false },
+];
+
+export function findSection(raw: string | undefined | null): SectionDef | null {
+  return SECTIONS.find((s) => s.id === raw) ?? null;
+}
+
+/** "day" = My day, "health" = Health. */
+export type PageId = "day" | "health";
+
+type ChoiceKey = {
+  [K in keyof DashboardSettings]: DashboardSettings[K] extends string ? K : never;
+}[keyof DashboardSettings];
+type HourKey = "dayStart" | "dayEnd" | "weatherStart" | "windDown";
+
+interface Base {
+  section: SectionId;
+  label: string;
+  description: string;
+  /** Pages it changes. A setting for My day only is hidden from Health's quick menu and tagged on the page. */
+  pages: readonly PageId[];
+  /** In the footer's ⚙ quick menu. */
+  quick?: boolean;
+  /** Shown only when this is true; otherwise `hiddenNote` (if any) explains where it went. */
+  when?: (s: DashboardSettings) => boolean;
+  hiddenNote?: (s: DashboardSettings) => string | null;
+}
+
+export interface ChoiceDef extends Base {
+  kind: "choice";
+  key: ChoiceKey;
+  /** URL parameters that pin it, first one canonical (`settings.ts` reads them). */
+  params: readonly string[];
+  options: readonly (readonly [string, string])[];
+  /** Long option lists wrap onto a second line. */
+  wrap?: boolean;
+}
+
+export interface HourDef extends Base {
+  kind: "hour";
+  key: HourKey;
+  params: readonly string[];
+  min: (s: DashboardSettings) => number;
+  max: (s: DashboardSettings) => number;
+}
+
+/** Rendered by its own component: event alerts (a browser permission) and the calendar width (dragged). */
+export interface CustomDef extends Base {
+  kind: "custom";
+  id: "alerts" | "split";
+  /** Cookie fields it owns, so a section reset clears them too. */
+  keys: readonly (keyof DashboardSettings)[];
+  params: readonly string[];
+}
+
+export type SettingDef = ChoiceDef | HourDef | CustomDef;
+
+const BOTH: readonly PageId[] = ["day", "health"];
+const DAY: readonly PageId[] = ["day"];
+
+export const SETTINGS: readonly SettingDef[] = [
+  // General
+  { kind: "choice", section: "general", key: "timeFormat", params: ["timeFormat", "time"], label: "Time format", description: "How clock times read across the dashboard.", pages: DAY, options: [["12-hour", "12-hour"], ["24-hour", "24-hour"]] },
+  { kind: "hour", section: "general", key: "dayStart", params: ["dayStart"], label: "Day starts", description: "The first hour the calendar and weather curve cover.", pages: DAY, min: () => 0, max: (s) => s.dayEnd - 1 },
+  { kind: "hour", section: "general", key: "dayEnd", params: ["dayEnd"], label: "Day ends", description: "The last hour they cover. 24 is midnight.", pages: DAY, min: (s) => s.dayStart + 1, max: () => 24 },
+  { kind: "hour", section: "general", key: "weatherStart", params: ["weatherStart"], label: "Weather starts", description: "Where the hourly weather curve begins; early hours are rarely worth showing.", pages: DAY, min: () => 0, max: () => 24 },
+  { kind: "hour", section: "general", key: "windDown", params: ["windDown"], label: "Wind down at", description: "From this hour the day note suggests winding down and nothing points at work. 24 is never.", pages: DAY, min: () => 0, max: () => 24 },
+  { kind: "choice", section: "general", key: "density", params: ["density"], label: "Density", description: "Focused hides lower-priority tasks so the list stays short.", pages: DAY, quick: true, options: [["comfortable", "Comfortable"], ["focused", "Focused"]] },
+
+  // Appearance
+  { kind: "choice", section: "appearance", key: "theme", params: ["theme"], label: "Theme", description: "Light, dark, your system's choice, or Daylight: light from sunrise to sunset.", pages: BOTH, quick: true, options: [["light", "Light"], ["dark", "Dark"], ["system", "System"], ["timed", "Daylight"]] },
+  { kind: "choice", section: "appearance", key: "lightPalette", params: ["palette"], label: "Light palette", description: "The colors light mode uses. Dark mode has one palette.", pages: BOTH, quick: true, options: [["daylight", "Clean daylight"], ["clay", "Desert clay"]] },
+  { kind: "choice", section: "appearance", key: "look", params: ["look"], label: "Style", description: "Clean is flat rows and hairlines; Cards gives each section a raised card.", pages: BOTH, options: [["clean", "Clean"], ["cards", "Cards"]] },
+  { kind: "choice", section: "appearance", key: "surface", params: ["surface"], label: "Surfaces", description: "Solid cards, or frosted Glass over the sky.", pages: BOTH, options: [["solid", "Solid"], ["glass", "Glass"]] },
+  {
+    kind: "choice", section: "appearance", key: "cardOpacity", params: ["opacity"], label: "Card opacity", description: "How much of the sky shows through solid cards.", pages: BOTH,
+    options: [["solid", "Solid"], ["subtle", "Subtle"], ["sheer", "Sheer"], ["frosted", "Frosted"]],
+    when: (s) => s.surface === "solid" && s.background === "scene" && s.motion === "on",
+    hiddenNote: (s) => (s.surface === "solid" ? "Card opacity appears with the Scene background and Ambient motion (Scenery). With Plain or Still there's nothing behind the cards to see through." : null),
+  },
+  {
+    kind: "choice", section: "appearance", key: "glassOpacity", params: ["glass"], label: "Card opacity", description: "How clear the glass cards are.", pages: BOTH,
+    options: [["clear", "Clear"], ["frosted", "Frosted"], ["milky", "Milky"], ["solid", "Solid"]],
+    when: (s) => s.surface === "glass",
+  },
+  { kind: "choice", section: "appearance", key: "sourceLogos", params: ["logos"], label: "Source logos", description: "The Todoist and Google Calendar marks before the task and calendar headings.", pages: DAY, options: [["color", "On"], ["off", "Off"]] },
+  { kind: "choice", section: "appearance", key: "calLook", params: ["cal"], label: "Calendar look", description: "The dashboard's own calendar blocks, or Google Calendar's.", pages: DAY, options: [["dashboard", "Dashboard"], ["google", "Google"]] },
+
+  // Scenery
+  { kind: "choice", section: "scenery", key: "background", params: ["background"], label: "Background", description: "The weather scene behind the page, or a plain canvas.", pages: BOTH, options: [["scene", "Scene"], ["plain", "Plain"]] },
+  { kind: "choice", section: "scenery", key: "motion", params: ["motion"], label: "Motion", description: "Ambient animation in the scene and clock. Still turns all of it off.", pages: BOTH, options: [["on", "Ambient"], ["off", "Still"]] },
+  { kind: "choice", section: "scenery", key: "skyTheme", params: ["skytheme"], label: "Sky", description: "Color the sky by the time of day and the sun's position, or keep one sky.", pages: BOTH, options: [["time", "Time of day"], ["plain", "Plain"]] },
+  {
+    kind: "choice", section: "scenery", key: "lightSky", params: ["lightsky"], label: "Light sky", description: "Light mode's midday sky: pale blue or warm cream.", pages: BOTH,
+    options: [["blue", "Pale blue"], ["cream", "Cream"]],
+    when: (s) => s.skyTheme === "time",
+    hiddenNote: () => "Light sky appears when Sky is Time of day.",
+  },
+  {
+    kind: "choice", section: "scenery", key: "skyPart", params: ["skypart"], label: "Sky time", description: "Hold the sky at one part of the day. Changes the sky only, never the clock or greeting.", pages: BOTH, wrap: true,
+    options: [["auto", "Auto"], ["dawn", "Dawn"], ["morning", "Morning"], ["noon", "Noon"], ["afternoon", "Afternoon"], ["golden", "Golden"], ["dusk", "Dusk"], ["night", "Night"]],
+    when: (s) => s.skyTheme === "time",
+    hiddenNote: () => "Sky time appears when Sky is Time of day.",
+  },
+  { kind: "choice", section: "scenery", key: "skyWeather", params: ["skyweather"], label: "Sky weather", description: "Hold the sky's weather. The forecast text always stays real.", pages: BOTH, wrap: true, options: [["auto", "Auto"], ["clear", "Clear"], ["drizzle", "Drizzle"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"]] },
+  { kind: "choice", section: "scenery", key: "topRow", params: ["top"], label: "Top row", description: "The top card: the weather curve, a simple or brief summary, or the classic two cards.", pages: DAY, options: [["unified", "Curve"], ["simple", "Simple"], ["brief", "Brief"], ["classic", "Classic"]] },
+  { kind: "choice", section: "scenery", key: "noteStyle", params: ["noteStyle"], label: "Day note", description: "The voice of the note about the shape of your day.", pages: DAY, options: [["timely", "Timely"], ["gentle", "Gentle"], ["plain", "Plain"]] },
+
+  // Calendar
+  { kind: "choice", section: "calendar", key: "pastEvents", params: ["past"], label: "Past events", description: "Tuck away events more than about an hour past, or keep the whole day.", pages: DAY, options: [["hide", "Tuck away"], ["show", "Show"]] },
+  { kind: "custom", section: "calendar", id: "alerts", keys: [], params: [], label: "Event alerts", description: "A notification before each event while this tab is open. Saved in this browser.", pages: DAY },
+  { kind: "custom", section: "calendar", id: "split", keys: ["split"], params: ["split"], label: "Calendar width", description: "The calendar's share of the row beside your tasks. Drag the gap between them on My day to change it.", pages: DAY },
+
+  // Privacy
+  { kind: "choice", section: "privacy", key: "privacy", params: ["privacy"], label: "Privacy mode", description: "Hides names, senders, subjects and previews before the page leaves the server. Shortcut: ⇧P.", pages: BOTH, quick: true, options: [["off", "Off"], ["on", "Hide details"]] },
+];
+
+export function sectionSettings(section: SectionId): SettingDef[] {
+  return SETTINGS.filter((d) => d.section === section);
+}
+
+/** Whether a setting shows with these values, and the line that explains it when it doesn't. */
+export function visibility(def: SettingDef, s: DashboardSettings): { shown: boolean; note: string | null } {
+  if (!def.when || def.when(s)) return { shown: true, note: null };
+  return { shown: false, note: def.hiddenNote?.(s) ?? null };
+}
+
+/** The ⚙ quick menu: frequent settings that apply to the page it opens on. */
+export function quickSettings(page: PageId): SettingDef[] {
+  return SETTINGS.filter((d) => d.quick && d.pages.includes(page));
+}
+
+/** Cookie fields a section owns, for its reset. */
+export function sectionKeys(section: SectionId): (keyof DashboardSettings)[] {
+  return sectionSettings(section).flatMap((d) => (d.kind === "custom" ? [...d.keys] : [d.key]));
+}
+
+/**
+ * Reset a section: drop its fields from what's stored, so the deployment's env and the defaults
+ * apply again (never write the defaults themselves; `DASHBOARD_ARC_FROM` should still count).
+ * Returns the new stored object and what it dropped, for undo.
+ */
+export function resetSection(stored: Partial<DashboardSettings>, section: SectionId): { next: Partial<DashboardSettings>; dropped: Partial<DashboardSettings> } {
+  const keys = new Set<string>(sectionKeys(section));
+  const next: Record<string, unknown> = {};
+  const dropped: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(stored)) (keys.has(k) ? dropped : next)[k] = v;
+  return { next: next as Partial<DashboardSettings>, dropped: dropped as Partial<DashboardSettings> };
+}
+
+type Query = Record<string, string | string[] | undefined>;
+
+/** The settings a URL parameter is pinning right now: the page shows them, but a change won't show until the link's parameter goes. */
+export function pinnedByUrl(query: Query): Map<keyof DashboardSettings, string> {
+  const out = new Map<keyof DashboardSettings, string>();
+  for (const def of SETTINGS) {
+    for (const p of def.params) {
+      if (query[p] === undefined) continue;
+      for (const k of def.kind === "custom" ? def.keys : [def.key]) out.set(k, p);
+      break;
+    }
+  }
+  return out;
+}
+
+/** URL parameters carried from page to page: every setting's, plus location previews. */
+export const CARRIED_PARAMS: readonly string[] = [...new Set([...SETTINGS.flatMap((d) => d.params), "lat", "lon", "tz"])];
+
+/** Just the carried parameters of a query, as a string ("" or "?theme=dark"). */
+export function carriedQuery(query: Query, extra: Record<string, string> = {}): string {
+  const p = new URLSearchParams();
+  for (const k of CARRIED_PARAMS) {
+    const v = query[k];
+    const one = Array.isArray(v) ? v[0] : v;
+    if (one !== undefined) p.set(k, one);
+  }
+  for (const [k, v] of Object.entries(extra)) p.set(k, v);
+  return p.size ? `?${p}` : "";
+}
+
+/** Where the Settings page was opened from; anything else is My day. */
+export function settingsFrom(raw: string | string[] | undefined): PageId {
+  return (Array.isArray(raw) ? raw[0] : raw) === "health" ? "health" : "day";
+}
+
+export function settingsHref(section: SectionId | null, query: Query, from: PageId): string {
+  return `/settings${section ? `/${section}` : ""}${carriedQuery(query, from === "health" ? { from } : {})}`;
+}
+
+export function backHref(query: Query, from: PageId): string {
+  return `${from === "health" ? "/health" : "/"}${carriedQuery(query)}`;
+}
+
+/** The same page without one parameter: "use my saved setting" for a pinned one. */
+export function withoutParam(path: string, query: Query, param: string): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) {
+    if (k === param || v === undefined) continue;
+    p.set(k, Array.isArray(v) ? v[0] : v);
+  }
+  return `${path}${p.size ? `?${p}` : ""}`;
+}

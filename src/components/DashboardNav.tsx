@@ -6,7 +6,8 @@ import { useSearchParams } from "next/navigation";
 import "./DashboardNav.css";
 
 /** Carry presentation overrides between pages without carrying day-preview or auth parameters. */
-export function DashboardNav({ active }: { active: "day" | "health" }) {
+/** `active` is the page you are on; Settings passes none (it joins the rail in phase 3). */
+export function DashboardNav({ active }: { active?: "day" | "health" }) {
   const current = useSearchParams();
   const [dismissed, setDismissed] = useState<string | null>(null);
   const params = new URLSearchParams();

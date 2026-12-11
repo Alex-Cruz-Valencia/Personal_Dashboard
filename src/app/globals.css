@@ -3285,3 +3285,90 @@ a:hover { color: var(--ink); text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   :root[data-privacy-pending] .dashboard-content { transition: none; }
 }
+
+/* ---------- SETTINGS PAGE (2026-12-11): /settings inside the dashboard's own shell ----------
+   The same `.morning` wrapper, page scene, rail, `.card`s, footer and controls as My day and Health; this
+   block only lays them out (section list card beside the open section's card) and adds row structure.
+   Tokens only, so light, Desert clay, dark, Clean/Cards and Solid/Glass need nothing of their own. On phones
+   /settings is the list alone and /settings/<section> the section alone, with a way back. */
+.setp__head .setp__back { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-soft); text-decoration: none; }
+.setp__head .setp__back:hover, .setp__up:hover { color: var(--ink); }
+.setp__cols { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.setp__nav { position: sticky; top: 30px; padding: 8px; }
+.setp__nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.setp__nav a { display: grid; gap: 1px; min-height: 44px; align-content: center; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--ink-soft); text-decoration: none; }
+.setp__nav a:hover { background: var(--row-hover); color: var(--ink); text-decoration: none; }
+.setp__nav a[aria-current="page"] { color: var(--ink); background: var(--row-hover); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+.setp__nav-title { font-size: 14px; font-weight: inherit; }
+.setp__nav a:not([aria-current]) .setp__nav-title { font-weight: 500; }
+.setp__nav-blurb { display: none; font-size: 12px; font-weight: 400; line-height: 1.35; color: var(--ink-soft); }
+.setp__main { min-width: 0; }
+.setp__main-head { padding-bottom: 6px; }
+.setp__up { display: none; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--ink-soft); text-decoration: none; }
+.setp__title { margin: 0; }
+.setp__title:focus { outline: none; }
+.setp__title:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.setp__blurb { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
+.setp__rows { display: grid; }
+.setp__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 8px 28px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.setp__text { display: grid; gap: 3px; min-width: 0; }
+.setp__label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.setp__tag { font-size: 11px; font-weight: 500; color: var(--ink-soft); }
+.setp__tag::before { content: "· "; }
+.setp__desc { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); overflow-wrap: anywhere; }
+.setp__pin { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+.setp__pin a, .setp__conn .conn__fix a { color: var(--accent); font-weight: 600; }
+.setp__pin code, .setp__desc code, .setp__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.92em; }
+.setp__note { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; color: var(--ink-soft); }
+.setp__control { min-width: 0; }
+.setp__inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.setp__value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.setp__hint { font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); margin: 0; }
+.setp__reset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.setp .rq__btn { display: inline-flex; align-items: center; min-height: 32px; font-size: 12.5px; }
+.setp .rq__btn:disabled:hover { background: var(--btn-fill, var(--surface)); }
+.setp__danger { --btn-fill: var(--negative); }
+
+/* Connections */
+.setp__groups { display: grid; gap: 22px; }
+.setp__group { display: grid; gap: 4px; }
+.setp__group-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+.setp__group-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.setp__conns { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
+.setp__conn { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.setp__conn .conn__switch { margin-top: -10px; }
+.setp__conn-info { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.setp__conn .conn__name { font-size: 14px; }
+.setp__conn .conn__state { margin-left: 4px; font-size: 12px; }
+.setp__conn .conn__state::before { content: "· "; color: var(--ink-faint); }
+.setp__conn .conn__does, .setp__conn .conn__fix { font-size: 13px; }
+.conn__row--signin .conn__dot { background: var(--mark-warning); }
+.setp__when { color: var(--ink-faint); }
+.setp__detail { color: var(--ink-soft); }
+.conn__row--problem .setp__detail { color: var(--negative); }
+.setp__env { display: grid; gap: 6px; margin: 4px 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.setp__env-title { font-size: 12.5px; color: var(--ink-soft); }
+.setp__env-vars { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.setp__banner { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-tint); color: var(--ink); font-size: 13.5px; line-height: 1.45; }
+.setp__confirm { display: grid; gap: 8px; max-width: 420px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-pop); }
+.setp__confirm p { margin: 0; font-size: 13px; line-height: 1.45; }
+.setp__account { justify-content: flex-end; }
+
+/* The ⚙ quick menu's way to the full page. */
+.settings__all { align-self: flex-start; display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.settings__all:hover { text-decoration: underline; }
+
+@media (max-width: 720px) {
+  .setp__cols { grid-template-columns: minmax(0, 1fr); }
+  .setp__nav { position: static; }
+  .setp__nav-blurb { display: block; }
+  .setp--index .setp__main { display: none; }
+  .setp--index .setp__nav a[aria-current="page"] { background: none; box-shadow: none; }
+  .setp--index .setp__nav a[aria-current="page"]:hover { background: var(--row-hover); }
+  .setp--detail .setp__nav, .setp--detail .setp__head { display: none; }
+  .setp--detail .setp__up { display: inline-flex; }
+  .setp__row { grid-template-columns: minmax(0, 1fr); }
+  .setp .settings__seg-btn, .setp .rq__btn { min-height: 44px; }
+  .setp .settings__seg { flex-wrap: wrap; }
+  .setp .settings__seg-btn { flex: 1 1 auto; }
+}

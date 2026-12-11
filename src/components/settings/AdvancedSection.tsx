@@ -1,0 +1,80 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import type { AdvancedSettings } from "@/lib/settings-connections";
+
+/** Settings → About & advanced: the running version, where the dashboard keeps its state, and Claude's MCP access. */
+export function AdvancedSection({ data }: { data: AdvancedSettings }) {
+  const router = useRouter();
+  const [chatNote, setChatNote] = useState<string | null>(null);
+  const { version, mcp, storage } = data;
+
+  /** Signs Claude chat out: its tokens stop working at once. Connecting again needs another Allow. */
+  const disconnect = async () => {
+    setChatNote("Disconnecting…");
+    try {
+      const res = await fetch("/api/mcp/oauth/revoke", { method: "POST" });
+      setChatNote(res.ok ? "Disconnected. Claude chat needs a new Allow to connect again." : "Couldn't disconnect; try again.");
+      if (res.ok) router.refresh();
+    } catch {
+      setChatNote("Couldn't disconnect; try again.");
+    }
+  };
+
+  return (
+    <div className="setp__rows">
+      <Line title="Version" state="on">
+        {version.commit ? (
+          <>
+            {version.url ? (
+              <a href={version.url} target="_blank" rel="noreferrer">
+                <code>{version.commit}</code>
+              </a>
+            ) : (
+              <code>{version.commit}</code>
+            )}{" "}
+            · {version.env}
+            {version.message ? <> · {version.message}</> : null}
+          </>
+        ) : (
+          "Running locally"
+        )}
+      </Line>
+      <Line title="Storage" state={storage.problem ? "problem" : "on"}>
+        {storage.problem ?? (storage.kind === "redis" ? "Redis, shared by every device" : "A local file (.data/), this machine only")}
+      </Line>
+      <Line title={mcp.chat ? "Claude Code (MCP)" : "Dashboard MCP"} state={mcp.state}>
+        {mcp.detail}
+      </Line>
+      {mcp.chat ? (
+        <Line title="Claude chat" state={mcp.chat.state === "connected" ? "on" : "off"}>
+          <span role="status">{chatNote ?? mcp.chat.detail}</span>
+          {mcp.chat.state === "connected" && !chatNote ? (
+            <>
+              {" "}
+              <button type="button" className="rq__btn rq__btn--danger" onClick={disconnect}>
+                Disconnect
+              </button>
+            </>
+          ) : null}
+        </Line>
+      ) : null}
+      <p className="setp__hint">Settings are saved in this browser (a cookie), so each device keeps its own. A link with a setting in it (like <code>?theme=dark</code>) wins while you&rsquo;re on it.</p>
+    </div>
+  );
+}
+
+function Line({ title, state, children }: { title: string; state: string; children: ReactNode }) {
+  return (
+    <div className={`setp__row conn__line--${state}`}>
+      <div className="setp__text">
+        <div className="setp__label">
+          <i className="conn__dot" aria-hidden="true" />
+          {title}
+        </div>
+        <p className="setp__desc">{children}</p>
+      </div>
+    </div>
+  );
+}

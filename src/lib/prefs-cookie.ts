@@ -23,3 +23,13 @@ export function writePrefs(patch: Partial<DashboardSettings>): void {
   const next = { ...readStoredSettings(readCookie(PREFS_COOKIE)), ...patch };
   document.cookie = `${PREFS_COOKIE}=${encodeURIComponent(JSON.stringify(next))};path=/;max-age=${ONE_YEAR};samesite=lax`;
 }
+
+/** What this browser has saved (no URL overrides, no env defaults). */
+export function readPrefs(): Partial<DashboardSettings> {
+  return readStoredSettings(readCookie(PREFS_COOKIE));
+}
+
+/** Replace the whole saved object: a reset drops fields so the env and defaults apply again. */
+export function replacePrefs(next: Partial<DashboardSettings>): void {
+  document.cookie = `${PREFS_COOKIE}=${encodeURIComponent(JSON.stringify(next))};path=/;max-age=${ONE_YEAR};samesite=lax`;
+}

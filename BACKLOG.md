@@ -37,6 +37,15 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
+### B-16. Settings → Connections: what phase 1 left
+- **Problem:** Hevy, FatSecret and Notion have no per-browser switch (they aren't read through
+  `dashboard-data`'s `use` map); "last read" lives in one server's memory, so a fresh Vercel instance says
+  "not read here yet"; the page's own "Reconnect Google" fix links still return to My day, not Settings.
+- **Idea:** route Health and Clarify reads through the same off list; keep the last-read records in Redis
+  like the MCP last call; point `authFix("google")` at `/api/auth/google?return=settings` once Settings is
+  in the nav rail (phase 3).
+- **Impact / effort:** Low to medium / S each
+
 ### B-6. Meeting prep
 - **Problem:** finding the context for the next meeting means searching mail and docs by hand.
 - **Idea:** before a meeting, show recent emails with the guests, linked docs and related tasks.

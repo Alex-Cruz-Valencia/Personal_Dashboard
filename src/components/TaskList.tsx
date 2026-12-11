@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { settingsHref } from "@/lib/settings-registry";
 import { buildTasks, taskCountLabel } from "@/lib/format";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
 import { setReviewOpen, useReviewOpen } from "@/lib/review-state";
@@ -129,7 +131,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
                   tasks.length === 1 ? "task" : "tasks"
                 } hidden by Focused view.`
               : source === "off"
-                ? "Connect Todoist to see what’s due today."
+                ? <ConnectTodoist />
                 : "Nothing due today — enjoy the clear run."}
           </p>
         ) : null}
@@ -273,6 +275,16 @@ function AddTask({ theme, todayIso, onAdded }: { theme: Theme; todayIso: string;
           />
         </Popover>
       ) : null}
+    </>
+  );
+}
+
+/** The empty state when Todoist isn't connected: say how, and where. */
+function ConnectTodoist() {
+  const query = Object.fromEntries(useSearchParams());
+  return (
+    <>
+      <Link href={settingsHref("connections", query, "day")}>Connect Todoist</Link> to see what&rsquo;s due today.
     </>
   );
 }

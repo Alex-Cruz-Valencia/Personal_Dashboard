@@ -18,6 +18,80 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-11 — Follow-up: Settings looks like the rest of the dashboard
+
+**Problem / trigger** — Reviewing the first Settings page, it read as a different product: a flat canvas with
+no sky, no icon rail, no cards, its own buttons and no footer.
+
+**Decision** — Settings now renders inside the same shell as My day and Health: the `.morning` wrapper with
+the same classes and `data-theme`/palette/look/cards/glass/logos attributes, the page scene (resolved like
+Health's), the `DashboardNav` rail (no item marked, until Settings joins it in phase 3), the section list and
+the open section as `.card`s with a `.card__title` heading, the existing `rq__btn` buttons and ⚙ segmented
+controls, Health's compact title bar, and the footer (date, legal links, ⚙). Its own CSS is only layout.
+
+**Reasoning** — One visual language: Clean/Cards, Solid/Glass, card opacity and every palette apply to
+Settings for free, and a later change to cards or buttons lands everywhere at once. No parallel style system.
+
+**Tradeoffs** — Settings fetches today's weather (as Health does) to draw the sky; with Plain or Still it
+skips the fetch unless the theme is Daylight.
+
+## 2026-12-11 — A real Settings page, with Connections as a section (phase 1 of "industry standard")
+
+**Problem / trigger** — The ⚙ footer popover had grown to about 24 segmented controls and four hour fields in
+one flat list: no sections, no descriptions, no reset, options that appeared and vanished with no word why,
+and options for My day showing on Health. Connections was a second popover, on My day only, missing Hevy,
+FatSecret and Notion, with no way to connect or disconnect Google except an error link or typing
+`/api/auth/google/logout`. Products people trust (Linear, Notion, Todoist, Vercel) put this in one Settings
+surface with a section list. This is phase 1 of five (Settings + Connections; then keys in the UI, one app
+shell, shared components, ⌘K).
+
+**Decision** — A `/settings` route with a section list on the left (General, Appearance, Scenery, Calendar,
+Privacy, Connections, About & advanced) and the open section beside it; `/settings/<section>` deep-links one.
+Every setting is a row with a label, a one-line description and its control, defined once in
+`lib/settings-registry.ts` (section, URL parameter, pages it affects, when it shows). The ⚙ stays in the
+footer as a *quick menu* (theme, light palette, privacy, and density on My day) with "All settings…".
+Connections lists every source in groups (Google, tasks and notes, Composio, Health, weather and AI) with its
+status, when it was last read, what it powers, and how to connect it: Connect / Reconnect / Disconnect for
+Google, a link to FatSecret's connect page, and "Set up with environment variables" with the names and a copy
+button for the rest. The footer's "Connections" keeps its health dot and opens that section.
+
+**Reasoning**
+- *A route, not a full-screen overlay.* A URL can be linked to (the footer, the Todoist empty state, the
+  Google sign-in's return), Back works, a phone's "list, then section" is just two URLs, and the page renders
+  on the server from the same cookie and query as the pages, without loading the whole dashboard's data. An
+  overlay inside `Dashboard` would need every page's data loaded to open it, a focus trap, and no deep link.
+  It also leaves the seam phase 3 needs: a Settings item in the nav rail is one link.
+- *Reset per section, with undo.* macOS, VS Code and Chrome reset per setting or globally; with sections, a
+  section-level reset is the common middle (it doesn't throw away your theme to fix your day hours). It drops
+  the section's fields from the cookie rather than writing the defaults, so the deployment's env
+  (`DASHBOARD_ARC_FROM`) still counts, and offers the dashboard's usual Undo. Privacy, Connections and About
+  have no reset: one switch, or nothing that is a preference.
+- *Dependent options stay hidden, but say so.* Card opacity, Light sky and Sky time still only appear when they
+  do something; in their place the page says what brings them back ("appears when Sky is Time of day").
+- *A link that pins a setting says so.* With `?theme=dark` in the URL, the row says the link is setting it
+  and offers "Use your saved setting" (the same page without that parameter), instead of a click that seems
+  to do nothing.
+- *"My day" tags and a page-aware quick menu.* Settings that only change My day carry a small tag on the page,
+  and Health's quick menu leaves them out.
+- *Last read without reading again.* The Connections section never calls Gmail, Todoist or Hevy. Each My day
+  and Health render records what it saw (state, short reason, time; never data) in memory
+  (`lib/connection-record.ts`), and the section shows "Read 4 min ago", "Synced 2 h ago" or the last
+  failure. Whether Google and FatSecret are signed in is one store read each.
+- *Disconnect asks first.* It can't be undone with Undo (only a new Google consent brings it back), so it opens
+  an inline confirm with focus on Cancel; Escape backs out.
+
+**Alternatives considered** — A full-screen settings view over the page (no deep link, heavier); a global
+"Reset all settings" (one click loses everything); keeping Connections as a popover beside a new page (two
+places for one thing); reading every source live when Connections opens (slow, and Gmail's rate limit).
+
+**Tradeoffs / open questions** — "Last read" lives in one server's memory: after a restart, or on another
+Vercel instance, a row says it hasn't been read here yet until My day or Health loads. Hevy, FatSecret and
+Notion have no per-browser switch yet (they aren't read through `dashboard-data`'s `use` map). Event alerts
+stay in localStorage (a browser permission), so a Calendar reset leaves them alone and says so. Settings stay
+per browser (a cookie), as before. Entering keys in the app (phase 2), the shared shell with Settings in the
+nav rail and the same footer on every page (phase 3), shared Button/Dialog components (phase 4) and a ⌘K menu
+(phase 5) are next.
+
 ## 2026-12-10 — Privacy mode: the page stays up, the details don't
 
 **Problem** — Sharing my screen, or leaving the dashboard up in public, shows every meeting title, task, sender

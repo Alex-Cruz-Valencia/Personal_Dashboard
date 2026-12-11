@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { exchangeCode } from "@/lib/google/oauth";
 import { writeGoogleTokens } from "@/lib/google/tokens";
-import { STATE_COOKIE } from "../route";
+import { RETURN_COOKIE, STATE_COOKIE } from "../route";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -10,14 +10,16 @@ export async function GET(request: Request) {
   const state = url.searchParams.get("state");
   const error = url.searchParams.get("error");
 
-  const home = new URL("/", url.origin);
+  const jar = await cookies();
+  // Settings → Connections when the sign-in started there; otherwise My day, as before.
+  const home = new URL(jar.get(RETURN_COOKIE)?.value === "settings" ? "/settings/connections" : "/", url.origin);
+  jar.delete(RETURN_COOKIE);
 
   if (error) {
     home.searchParams.set("google", `error:${error}`);
     return NextResponse.redirect(home);
   }
 
-  const jar = await cookies();
   const expectedState = jar.get(STATE_COOKIE)?.value;
   jar.delete(STATE_COOKIE);
 
