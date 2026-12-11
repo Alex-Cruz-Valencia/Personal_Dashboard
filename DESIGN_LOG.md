@@ -4569,3 +4569,20 @@ still means to answer, which the original design deliberately kept).
 
 **Tradeoffs.** Mail older than two weeks drops off the dashboard even if it still needs an answer;
 it's still in Gmail, and Waiting on others covers threads where the owner wrote last.
+
+## 2026-12-11 — Tighter gaps between cards (14px)
+
+**Problem.** The space between the top card, Messages, and the calendar and task cards felt too loose:
+20px on Solid and 22px on Glass, which reads as separate floating panels rather than one page.
+
+**Decision.** One gap, 14px, on desktop for both surfaces (the phone spacing it already had). It's
+the `--gap` token, so the calendar/tasks gutter and the Settings page tighten with it.
+
+**Reasoning.** Function over polish: the cards hold more of the first screen, and a single value
+means switching Solid/Glass no longer changes the layout's rhythm.
+
+**Alternatives.** 18px (the original reference value; barely different from 20); a separate,
+smaller gap for the vertical stack only (two tokens to keep in step for little gain).
+
+**Tradeoffs.** Slightly denser; the split handle between the calendar and tasks has a narrower gap
+to sit in (its hit area keeps a 24px minimum).
