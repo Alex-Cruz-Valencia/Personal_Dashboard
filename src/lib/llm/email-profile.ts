@@ -12,9 +12,10 @@ import { join } from "node:path";
  */
 
 import type { TriageAction } from "@/lib/types";
+import { triageAction } from "./triage-keys";
 
 export type { TriageAction };
-export const TRIAGE_ACTIONS: readonly TriageAction[] = ["trash", "task", "reply", "file", "leave"];
+export { TRIAGE_ACTIONS, triageAction } from "./triage-keys";
 
 export interface ProfileExample {
   /** A kind of sender, not a person: "Recruiter at a company", "Bank (alerts)". */
@@ -51,7 +52,7 @@ function clean(raw: unknown): EmailProfile | null {
   const examples = (Array.isArray(r.examples) ? r.examples : [])
     .flatMap((x): ProfileExample[] => {
       const e = (x ?? {}) as Record<string, unknown>;
-      const action = TRIAGE_ACTIONS.find((a) => a === e.action);
+      const action = triageAction(e.action);
       const from = str(e.from, 80);
       const subject = str(e.subject, 120);
       if (!action || !from || !subject) return [];

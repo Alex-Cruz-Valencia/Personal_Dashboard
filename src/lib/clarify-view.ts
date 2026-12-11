@@ -36,7 +36,7 @@ export function sourceFate(item: Pick<ClarifyItem, "kind" | "account">, outcome:
   if (outcome === "trash") {
     if (item.kind === "task") return "Deletes the task in Todoist.";
     if (item.kind === "note") return "Moves the note to Notion's trash.";
-    return item.account ? "Archives the email." : "Moves the email to Gmail's Trash.";
+    return "Archives the email: off your to-do label and out of the inbox, never deleted.";
   }
   if (outcome === "reply") return "You write the reply first; nothing is sent.";
   if (item.kind === "task") {
@@ -109,7 +109,7 @@ export function describeSuggestion(item: Pick<ClarifyItem, "kind" | "account">, 
       headline = "It's already done";
       break;
     case "trash":
-      headline = "Let it go";
+      headline = item.kind === "email" ? "Archive it" : "Let it go";
       break;
   }
   const extras = s.also.map((x) => {
@@ -139,7 +139,7 @@ export function acceptLabel(item: Pick<ClarifyItem, "kind" | "account">, s: Pick
     case "done":
       return "Mark done";
     case "trash":
-      return item.kind === "task" ? "Delete it…" : item.account ? "Archive it" : "Trash it…";
+      return item.kind === "task" ? "Delete it…" : item.kind === "email" ? "Archive it" : "Trash it…";
   }
 }
 
@@ -183,19 +183,21 @@ export function rowStatus(opts: {
   asking: boolean;
   ready: boolean;
   ctx: ViewContext;
+  /** The item's kind: an email that's let go is archived, so its row says so. */
+  kind?: ClarifyItem["kind"];
 }): { text: string; tone: RowTone } {
-  const { suggesting, suggestion: s, aiFailed, asking, ready, ctx } = opts;
+  const { suggesting, suggestion: s, aiFailed, asking, ready, ctx, kind } = opts;
   if (!suggesting) return { text: "", tone: "" };
   if (asking) return { text: "Thinking about your answer…", tone: "wait" };
   if (s === undefined) return aiFailed ? { text: "No suggestion", tone: "none" } : { text: "Reading…", tone: "wait" };
   if (s === null) return { text: "No suggestion", tone: "none" };
   if (s.ask) return { text: "Needs your answer", tone: "ask" };
   const more = s.also.length ? ` + ${s.also.length} more` : "";
-  return { text: `${rowSummary(s, ctx)}${more}`, tone: ready ? "ready" : "look" };
+  return { text: `${rowSummary(s, ctx, kind)}${more}`, tone: ready ? "ready" : "look" };
 }
 
 /** The suggestion in a few words for a row: "Task in Home / Admin", "Event Sun, Dec 13, 3pm". */
-export function rowSummary(s: ClarifySuggestion, ctx: ViewContext): string {
+export function rowSummary(s: ClarifySuggestion, ctx: ViewContext, kind?: ClarifyItem["kind"]): string {
   switch (s.outcome) {
     case "task": {
       const p = projectName(s, ctx);
@@ -216,6 +218,43 @@ export function rowSummary(s: ClarifySuggestion, ctx: ViewContext): string {
     case "done":
       return "Already done";
     case "trash":
-      return "Let it go";
+      return kind === "email" ? "Archive" : "Let it go";
   }
+}
+
+/** What was actually done with an item, in the fields a list row names. */
+export interface Choice {
+  outcome: ClarifySuggestion["outcome"];
+  projectId?: string | null;
+  sectionId?: string | null;
+  label?: string | null;
+  notion?: ClarifySuggestion["notion"];
+  date?: string | null;
+  start?: string | null;
+  waitingWho?: string;
+}
+
+/**
+ * The choice in the same few words as the suggestion's row ("Task in Home / Admin"), so the two
+ * compare: the same words mean the suggestion was kept, different words are a correction to learn.
+ */
+export function choiceSummary(s: ClarifySuggestion, c: Choice, ctx: ViewContext, kind?: ClarifyItem["kind"]): string {
+  const merged: ClarifySuggestion = {
+    ...s,
+    outcome: c.outcome,
+    projectId: c.projectId ?? null,
+    sectionId: c.sectionId ?? null,
+    label: c.label ?? null,
+    notion: c.notion ?? null,
+    date: c.date ?? null,
+    start: c.start ?? null,
+    waiting: c.waitingWho ? { who: c.waitingWho, followUp: null } : null,
+  };
+  return rowSummary(merged, ctx, kind);
+}
+
+/** The item named for a correction: where it came from and what it was, kept short. */
+export function feedbackItem(item: Pick<ClarifyItem, "kind" | "account" | "title" | "from">): string {
+  const title = item.title.replace(/\s+/g, " ").trim().slice(0, 100);
+  return `${sourceName(item)}${item.from ? ` from ${item.from.slice(0, 40)}` : ""}: ${title}`;
 }

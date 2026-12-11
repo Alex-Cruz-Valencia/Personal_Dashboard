@@ -3409,3 +3409,117 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .setp__row[data-flash] { transition: background-color .4s ease, box-shadow .4s ease; }
 @media (prefers-reduced-motion: reduce) { .setp__row[data-flash] { transition: none; } }
 @media (max-width: 600px) { .cmdk { margin-top: 16px; } .cmdk__foot { display: none; } }
+
+/* ============================================================================
+   OUTCOME COLORS + THE AI'S LEARNING LOOP (2026-12-11)
+   Each outcome has its own hue, the same everywhere it appears (suggestion card,
+   list rows, the "Or" row, the form, Messages): task green, event plum, reply
+   orange, file gold, waiting lavender, someday pink, done teal, archive grey,
+   delete red. Hues come from the --ev-* families, which every palette sets, and
+   only mark (dots, edges, light tints); text stays on --ink for contrast.
+   ============================================================================ */
+.oc { --oc: var(--accent); }
+.oc--task { --oc: var(--ev-basil); }
+.oc--event { --oc: var(--ev-grape); }
+.oc--reply { --oc: var(--ev-tangerine); }
+.oc--file { --oc: var(--ev-banana); }
+.oc--waiting { --oc: var(--ev-lavender); }
+.oc--someday { --oc: var(--ev-flamingo); }
+.oc--done { --oc: var(--ev-sage); }
+.oc--archive { --oc: var(--ev-graphite); }
+.oc--trash { --oc: var(--mark-negative); }
+
+/* The suggestion card wears its outcome: a colored edge, a light wash, a named tag. */
+.clarify__suggest.oc { border-left: 4px solid var(--oc); background: color-mix(in srgb, var(--oc) 9%, var(--surface-2)); }
+.clarify__suggest-kicker { display: flex; align-items: center; gap: 8px; }
+.oc__tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 7px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .02em; color: var(--ink);
+  background: color-mix(in srgb, var(--oc) 24%, var(--surface));
+}
+.oc__tag::before, .clarify__alt::before, .clarify__pick.oc::before, .clarify__row-ai.oc::before {
+  content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--oc);
+}
+/* List rows: a dot in the outcome's color before the suggestion. */
+.clarify__row-ai.oc::before { display: inline-block; width: 7px; height: 7px; margin-right: 6px; vertical-align: 1px; }
+.clarify__row-ai.oc .clarify__row-ok { color: var(--ink); }
+
+/* "Or": every other choice, one click away, right under Accept and Change. */
+.clarify__or { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.clarify__or-label { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-right: 2px; }
+.clarify__alt {
+  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px;
+  padding: 0 12px 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.clarify__alt:hover:not(:disabled), .clarify__alt.is-on { border-color: var(--oc); background: color-mix(in srgb, var(--oc) 16%, var(--surface)); }
+.clarify__alt:active:not(:disabled) { transform: scale(.96); }
+.clarify__alt:disabled { opacity: .6; cursor: default; }
+.clarify__or-labels { margin-top: 2px; }
+
+/* The form's choices carry the same colors. */
+.clarify__pick.oc { display: inline-flex; align-items: center; gap: 6px; }
+.clarify__pick.oc.is-on { border-color: var(--oc); box-shadow: inset 0 0 0 1px var(--oc); background: color-mix(in srgb, var(--oc) 14%, var(--surface)); }
+
+/* Progress you can feel: a fuller bar, and the done count pops each time it grows. */
+.clarify .clarify__progress { height: 6px; border-radius: 999px; }
+.clarify__progress i { border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--ev-sage)); }
+.clarify__count { display: inline-flex; align-items: center; gap: 8px; }
+.clarify__done-n {
+  padding: 1px 9px; border-radius: 999px; font-weight: 700; color: var(--ink);
+  background: color-mix(in srgb, var(--ev-sage) 22%, var(--surface)); animation: clarify-pop .45s ease-out;
+}
+@keyframes clarify-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+/* The AI's score this week; opens what it learned. */
+.aiscore {
+  margin-left: 12px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12.5px; min-height: 30px;
+  padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); cursor: pointer;
+}
+.aiscore strong { color: var(--ink); }
+.aiscore:hover, .aiscore.is-on { color: var(--ink); border-color: var(--ink-faint); }
+.aiscore__ring { flex: none; width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--ev-sage) var(--pct), var(--line) 0); }
+.aiscore__learned { color: var(--ink-soft); }
+.aiscore--noted { color: var(--ink); font-weight: 600; border-color: var(--ev-sage); background: color-mix(in srgb, var(--ev-sage) 18%, var(--surface)); animation: clarify-pop .45s ease-out; }
+
+.ailearned { margin: 0 24px 12px; padding: 12px 14px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.ailearned__lead, .ailearned__empty { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-soft); }
+.ailearned__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow-y: auto; }
+.ailearned__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.ailearned__row:first-child { border-top: 0; }
+.ailearned__src { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--ev-basil) 22%, var(--surface)); }
+.ailearned__src--triage { background: color-mix(in srgb, var(--ev-tangerine) 22%, var(--surface)); }
+.ailearned__what { display: grid; min-width: 0; }
+.ailearned__item { color: var(--ink-soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ailearned__swap s { color: var(--ink-faint); }
+.ailearned__forget { font: inherit; font-size: 12px; min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ailearned__forget:hover:not(:disabled) { color: var(--ink); }
+
+/* All clear: a short burst of the outcome colors, then the tally. */
+.clarify__end { position: relative; overflow: hidden; }
+.clarify__end--win .clarify__end-big { font-size: 26px; }
+.clarify__end-score { margin: 0; font-size: 14px; color: var(--ink); }
+.clarify__burst { position: absolute; inset: 0; pointer-events: none; }
+.clarify__burst i {
+  --c: var(--ev-basil); position: absolute; left: 50%; top: 42%; width: 8px; height: 13px; margin: -6px 0 0 -4px; border-radius: 2px;
+  background: var(--c); opacity: 0; animation: clarify-burst 1.2s cubic-bezier(.2,.7,.3,1) forwards; animation-delay: calc(var(--i) * 18ms);
+}
+.clarify__burst i:nth-child(5n+2) { --c: var(--ev-grape); }
+.clarify__burst i:nth-child(5n+3) { --c: var(--ev-tangerine); }
+.clarify__burst i:nth-child(5n+4) { --c: var(--ev-banana); }
+.clarify__burst i:nth-child(5n) { --c: var(--ev-flamingo); }
+@keyframes clarify-burst {
+  0% { opacity: 1; transform: rotate(calc(var(--i) * 25.7deg)) translateY(0) scale(.4); }
+  100% { opacity: 0; transform: rotate(calc(var(--i) * 25.7deg)) translateY(-130px) rotate(220deg) scale(1); }
+}
+
+/* Messages: the suggested action as a small colored chip. */
+.msgs__sug-act { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--oc) 18%, transparent); }
+.msgs__sug-act::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--oc); }
+
+@media (prefers-reduced-motion: reduce) {
+  .clarify__done-n, .aiscore--noted { animation: none; }
+  .clarify__burst { display: none; }
+  .clarify__alt { transition: none; }
+}
+@media (max-width: 520px) { .ailearned { margin: 0 16px 12px; } .aiscore { margin-left: 0; } }

@@ -259,6 +259,23 @@
   **Claude first, Dartmouth as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
   gaps at once but saves only through `writeFallback` (`triage-store.ts`), which never overwrites a Claude entry;
   `get_ai_work` treats an unmarked entry as still pending, so Claude replaces it on its next run.
+- **Learning loop** (2026-12-11, `lib/llm/ai-feedback.ts` pure, `ai-feedback-store.ts`, `/api/ai/feedback`, client
+  `lib/ai-feedback-client.ts`, UI `AiLearned.tsx`):
+  - **What's recorded.** Acting on a Clarify or Messages suggestion records kept, or a correction (`{source, item, suggested, chosen}`).
+    - Clarify compares `rowSummary` with `choiceSummary`.
+    - Messages uses `triageVerdict` in `lib/messages.ts`.
+  - **Where it's kept.** Redis `dashboard:ai-corrections` and `dashboard:ai-score` (or `.data/`), 60 per list, 60-day keep, no message text.
+  - **Prompts.** `readCorrectionsBlock("clarify"|"triage")` joins every Clarify and triage prompt (dashboard and MCP).
+  - **Weekly fold.** The re-learn task folds the corrections into the profiles: `task:profile show` / `email:profile pull|show`.
+  - **Visible.** The Clarify pill shows the week's score and lists lessons, with Forget.
+  - **The "Or" row.** Under Accept and Change, it has one-click alternatives and letter keys (`QUICK_KEYS`).
+  - **Outcome colors.** `.oc--<outcome>` at the end of `globals.css` uses `--ev-*` hues, for marks only.
+- **Email is archived, never deleted** (2026-12-11):
+  - `no-send.ts` `isGmailDelete` refuses trash, untrash, batchDelete, and DELETE on messages and threads, via `googleFetch`.
+  - `check-no-send.mjs` refuses code naming them (tests excepted).
+  - The triage action is `archive`: `triageAction` maps the old "trash".
+  - Clarify's email let-go is `archiveTodoThread`; the thread route has no trash action.
+  - The reply queue uses `archiveReply`.
 - **Task style** ("how I make tasks"): `lib/llm/task-style.ts` (pure: profile, corrections, `taskStyleBlock`, capped
   at `MAX_STYLE_CHARS`) + `task-profile.ts` (Redis `dashboard:task-profile` / `dashboard:task-corrections`, or
   `.data/`). Every prompt that writes a task appends it (Clarify, MCP `get_ai_work`, Ramble, Task Assist except tips,

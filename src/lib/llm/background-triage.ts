@@ -4,6 +4,7 @@ import { getMessageForDraft, listGmailLabels } from "@/lib/google/gmail";
 import { channelLabel, type Message } from "@/lib/messages";
 import type { Nudge, Reply, TriageSuggestion, Waiting } from "@/lib/types";
 import { readEmailProfile } from "./email-profile";
+import { readCorrectionsBlock } from "./ai-feedback-store";
 import { suggestNudge } from "./nudge";
 import { triageEmails, type TriageEmail } from "./triage";
 import { missingKeys, replyKey, waitingKey, type StoredTriage } from "./triage-keys";
@@ -123,6 +124,7 @@ async function fill(replies: Reply[], waiting: Waiting[], others: TriageEmail[])
 
   if (replyIds.length) {
     const context = Promise.all([listGmailLabels().then((ls) => ls.map((l) => l.name)), readEmailProfile()]);
+    const feedback = readCorrectionsBlock("triage");
     for (let i = 0; i < replyIds.length; i += BATCH) {
       const ids = replyIds.slice(i, i + BATCH);
       jobs.push(async () => {
@@ -133,7 +135,7 @@ async function fill(replies: Reply[], waiting: Waiting[], others: TriageEmail[])
         ]);
         const emails = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
         if (!emails.length) return;
-        const suggestions = await triageEmails(emails, labels, profile);
+        const suggestions = await triageEmails(emails, labels, profile, await feedback);
         const at = Date.now();
         // An email the model was shown but said nothing about is stored as "nothing to suggest".
         for (const e of emails) {
@@ -150,7 +152,7 @@ async function fill(replies: Reply[], waiting: Waiting[], others: TriageEmail[])
     jobs.push(async () => {
       if (!takeCall()) return;
       const profile = await readEmailProfile();
-      const suggestions = await triageEmails(batch, [], profile);
+      const suggestions = await triageEmails(batch, [], profile, await readCorrectionsBlock("triage"));
       const at = Date.now();
       for (const e of batch) {
         results.set(replyKey(e.id), { kind: "reply", at, suggestion: suggestions.find((s) => s.id === e.id) ?? null });

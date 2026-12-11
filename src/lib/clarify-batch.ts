@@ -62,6 +62,9 @@ export function batchReady(item: ClarifyItem, s: ClarifySuggestion | null | unde
       return item.kind === "note" ? Boolean(s.notion?.type) : item.kind === "email" && Boolean(s.label);
     case "done":
       return true;
+    case "trash":
+      // An email is only archived, and undo brings it back; a task or note is deleted, so it waits for a look.
+      return item.kind === "email";
     default:
       return false;
   }

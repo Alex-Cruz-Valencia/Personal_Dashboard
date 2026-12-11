@@ -111,7 +111,7 @@ export async function getGoogleAccessToken(): Promise<string> {
 const GOOGLE_TIMEOUT_MS = 15_000;
 
 export async function googleFetch(input: string | URL, init: RequestInit = {}): Promise<Response> {
-  assertNoSend(input); // mail is only ever drafted here, never sent
+  assertNoSend(input, init.method); // mail is only ever drafted here, never sent, and never deleted
   const send = (token: string) =>
     retryOnDroppedConnection(
       () =>

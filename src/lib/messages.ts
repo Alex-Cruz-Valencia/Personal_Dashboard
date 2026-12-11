@@ -103,7 +103,7 @@ export function fromReplies(replies: Reply[]): Message[] {
 
 /**
  * Background triage onto rows: the personal inbox by Gmail message id, the other channels by
- * `Message.key`. Triage's actions map onto what each row offers: file and trash become Archive
+ * `Message.key`. Triage's actions map onto what each row offers: file and archive become Archive
  * on email and Mark read on Slack, since those are the row's ways to clear it.
  */
 export function attachTriage(messages: Message[], triage: Record<string, TriageSuggestion | null>): Message[] {
@@ -205,4 +205,23 @@ export function previewMessages(): Message[] {
       suggestion: { action: "task", reason: "due Friday 5pm" },
     }),
   ];
+}
+
+/**
+ * What acting on a row says about its AI suggestion, for the learning loop: kept, a correction
+ * (suggested vs. done, in the row's own words), or null when there's nothing to judge (no
+ * suggestion, a sample row, or "Later", which only puts it off).
+ */
+export function triageVerdict(
+  m: Pick<Message, "channel" | "from" | "where" | "preview" | "suggestion">,
+  did: MessageAction,
+): { kept: true } | { item: string; suggested: string; chosen: string } | null {
+  if (!m.suggestion || m.preview || did === "later") return null;
+  if (m.suggestion.action === did) return { kept: true };
+  const name = (a: MessageAction | "leave") => (a === "leave" ? "Leave it" : actionLabel(m.channel, a).replace(/ in (Gmail|Slack)$/, ""));
+  return {
+    item: `${channelLabel(m.channel)} from ${m.from.slice(0, 40)}: ${m.where.replace(/\s+/g, " ").slice(0, 100)}`,
+    suggested: name(m.suggestion.action),
+    chosen: name(did),
+  };
 }

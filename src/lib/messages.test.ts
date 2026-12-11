@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachTriage, fromReplies, sortByUrgency, sortMessages, type Message } from "./messages";
+import { attachTriage, fromReplies, sortByUrgency, sortMessages, triageVerdict, type Message } from "./messages";
 
 const row = (over: Partial<Message>): Message => ({ key: "work:a1", channel: "work", sourceId: "a1", from: "Sam", where: "Hi", text: "t", age: "1h", urgency: 2, ...over });
 
@@ -39,7 +39,7 @@ describe("attachTriage", () => {
   });
 
   it("maps file and trash to the row's way to clear it", () => {
-    const t = { id: "x", action: "trash" as const, reason: "notification", summary: "An alert" };
+    const t = { id: "x", action: "archive" as const, reason: "notification", summary: "An alert" };
     expect(attachTriage([row({})], { "work:a1": t })[0].suggestion?.action).toBe("archive");
     expect(attachTriage([row({ key: "slack:D1:1", channel: "slack" })], { "slack:D1:1": t })[0].suggestion?.action).toBe("read");
     expect(attachTriage([row({})], { "work:a1": { ...t, action: "leave" } })[0].suggestion?.action).toBe("leave");
@@ -87,5 +87,25 @@ describe("fromReplies timing and bulk", () => {
     expect(promo).toMatchObject({ at: 1000, bulk: true });
     expect(person.at).toBe(500);
     expect(person).not.toHaveProperty("bulk");
+  });
+});
+
+describe("triageVerdict", () => {
+  const r = { channel: "personal" as const, from: "Ana", where: "Lunch Friday?", preview: false };
+  it("counts a suggestion taken as kept", () => {
+    expect(triageVerdict({ ...r, suggestion: { action: "archive", reason: "" } }, "archive")).toEqual({ kept: true });
+  });
+  it("names a different action as a correction", () => {
+    expect(triageVerdict({ ...r, suggestion: { action: "archive", reason: "" } }, "task")).toEqual({
+      item: "Personal mail from Ana: Lunch Friday?",
+      suggested: "Archive",
+      chosen: "Make task",
+    });
+    expect(triageVerdict({ ...r, suggestion: { action: "leave", reason: "" } }, "reply")).toMatchObject({ suggested: "Leave it", chosen: "Reply" });
+  });
+  it("judges nothing without a suggestion, on sample rows, or for Later", () => {
+    expect(triageVerdict(r, "archive")).toBeNull();
+    expect(triageVerdict({ ...r, preview: true, suggestion: { action: "archive", reason: "" } }, "task")).toBeNull();
+    expect(triageVerdict({ ...r, suggestion: { action: "archive", reason: "" } }, "later")).toBeNull();
   });
 });

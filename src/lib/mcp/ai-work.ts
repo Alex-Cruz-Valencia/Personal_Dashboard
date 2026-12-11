@@ -12,6 +12,7 @@ import { buildTriagePrompt, parseTriage, type TriageEmail } from "@/lib/llm/tria
 import { byClaude, clarifyKey, parseNudge, replyKey, waitingKey, type StoredTriage } from "@/lib/llm/triage-keys";
 import { readTriage, writeTriage } from "@/lib/llm/triage-store";
 import { readTaskStyle } from "@/lib/llm/task-profile";
+import { readCorrectionsBlock } from "@/lib/llm/ai-feedback-store";
 import { resolveLocation } from "@/lib/location";
 import { classifyError, type SourceIssue } from "@/lib/source-issues";
 import { isoDateInZone } from "@/lib/time";
@@ -109,7 +110,8 @@ export async function aiWork(maxJobs = DEFAULT_JOBS): Promise<{ jobs: AiWorkJob[
   const issues: SourceIssue[] = [];
   const { timezone, todayIso } = await today();
   // Read once per call: the same "how I write tasks" block for every Clarify job.
-  const style = readTaskStyle();
+  const style = Promise.all([readTaskStyle(), readCorrectionsBlock("clarify")]).then((b) => b.filter(Boolean).join("\n\n"));
+  const triageFeedback = readCorrectionsBlock("triage");
 
   // Clarify first: it's what the page opens on.
   const queue = await clarifyQueue(timezone, todayIso).catch((err: unknown) => {
@@ -143,14 +145,14 @@ export async function aiWork(maxJobs = DEFAULT_JOBS): Promise<{ jobs: AiWorkJob[
         const read = await Promise.allSettled(batch.map(async (id) => ({ id, ...(await getMessageForDraft(id)) })));
         const emails = read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
         if (!emails.length) continue;
-        const { system, user } = buildTriagePrompt(emails, labels, profile);
+        const { system, user } = buildTriagePrompt(emails, labels, profile, await triageFeedback);
         jobs.push({ job: "triage", ids: emails.map((e) => e.id), instructions: system, input: user });
       }
     }
     // Slack, work and school: the row's own text, and no Gmail labels (they're other accounts).
     for (const batch of pendingBatches(others, done, BATCH.triage, limit - jobs.length)) {
       const emails = batch.map((id) => mail.others.get(id) as TriageEmail);
-      const { system, user } = buildTriagePrompt(emails, [], profile);
+      const { system, user } = buildTriagePrompt(emails, [], profile, await triageFeedback);
       jobs.push({ job: "triage", ids: batch, instructions: system, input: user });
     }
     const waitingDone = new Set(waiting.filter((id) => keptWaiting.has(waitingKey((mail.waiting.get(id) as { lastId: string }).lastId))));

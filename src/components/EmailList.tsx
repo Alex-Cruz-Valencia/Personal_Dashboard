@@ -89,7 +89,13 @@ export function EmailList({ replies, source, reconnect, theme }: EmailListProps)
   };
 
   const trash = (id: string) =>
-    clear(id, () => fetch(`/api/replies/${id}/trash`, { method: "POST" }));
+    clear(id, () =>
+      fetch("/api/messages/action", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ channel: "personal", action: "archive", sourceId: id }),
+      }),
+    );
 
   const move = (id: string, label: string) =>
     clear(id, () =>
@@ -141,7 +147,7 @@ export function EmailList({ replies, source, reconnect, theme }: EmailListProps)
                                 disabled={!canAct}
                                 onClick={() => trash(id)}
                               >
-                                Trash it
+                                Archive it
                               </button>
                               <button
                                 type="button"
@@ -170,9 +176,9 @@ export function EmailList({ replies, source, reconnect, theme }: EmailListProps)
                                 type="button"
                                 className="reply__action reply__action--trash"
                                 disabled={!canAct}
-                                onClick={() => setConfirmTrashId(id)}
+                                onClick={() => trash(id)}
                               >
-                                Trash
+                                Archive
                               </button>
                             </>
                           )}
