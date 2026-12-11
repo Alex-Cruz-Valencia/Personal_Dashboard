@@ -4546,3 +4546,26 @@ page's hover language.
 **Tradeoffs.** Hovered fills look a little heavier in light and a little paler in dark than
 before. Dark's faint text is slightly brighter everywhere, which slightly narrows the gap between
 faint and soft text.
+## 2026-12-11 — Follow-up: personal mail shows the last 14 days
+
+**Problem.** With Promotions and Social left out and no age limit, the personal list still read as
+"an absurd amount" of mail. Very little new mail reaches this inbox (about a dozen conversations
+in the last month), and the owner doesn't archive, so the 100-conversation cap filled with
+un-archived mail up to five months old, mostly LinkedIn job alerts.
+
+**Decision.** The personal search adds `newer_than:14d`:
+`in:inbox -category:promotions -category:social newer_than:14d`. Read or unread, newest first,
+nothing else filtered. Work and school keep the whole inbox (they're small). The owner chose 14
+days over 7 (about 15–20 conversations today versus about 8).
+
+**Reasoning.** A dashboard is for what's current; month-old mail that's still in the inbox is
+Gmail's backlog, not today's. A time window keeps "everything that lands in my inbox" honest for
+recent mail without asking the owner to archive first. Two weeks covers a missed week plus slack,
+which the old 10-day window sometimes cut short.
+
+**Alternatives.** No window, archive the old mail in Gmail (fixes today, fills up again); 7 days
+(tighter, but a busy week away would hide mail); unread only (would hide mail the owner read and
+still means to answer, which the original design deliberately kept).
+
+**Tradeoffs.** Mail older than two weeks drops off the dashboard even if it still needs an answer;
+it's still in Gmail, and Waiting on others covers threads where the owner wrote last.

@@ -162,7 +162,7 @@
     replaces `AttentionStrip`: Slack + work/school Gmail (`lib/composio/`) + personal `replies`, one list
     (`lib/messages.ts`), opening in place into a card. **Unfiltered since 2026-12-10:** every inbox
     conversation shows (read or unread; personal leaves out Gmail's Promotions and Social tabs,
-    `in:inbox -category:promotions -category:social`, work/school take all of `in:inbox`), newest first (`sortMessages` by
+    `in:inbox -category:promotions -category:social newer_than:14d`, work/school take all of `in:inbox`), newest first (`sortMessages` by
     `Message.at`; `sortByUrgency` only for the MCP's focus), one row per thread; caps are volume only (personal
     newest 100 via `MAX_REPLIES`, metadata read 10 at a time; Composio 50 per inbox). `looksLikeBulk`/`looksBulk`
     only set `bulk`, which keeps a row out of background AI triage. Never add a filter beyond those tabs that hides
