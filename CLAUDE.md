@@ -161,11 +161,12 @@
   - **Messages / Composio (2026-12-03):** when `features.composio` (`COMPOSIO_API_KEY`), `MessagesStrip`
     replaces `AttentionStrip`: Slack + work/school Gmail (`lib/composio/`) + personal `replies`, one list
     (`lib/messages.ts`), opening in place into a card. **Unfiltered since 2026-12-10:** every inbox
-    conversation shows (`in:inbox`, read or unread, promotions included), newest first (`sortMessages` by
+    conversation shows (read or unread; personal leaves out Gmail's Promotions and Social tabs,
+    `in:inbox -category:promotions -category:social`, work/school take all of `in:inbox`), newest first (`sortMessages` by
     `Message.at`; `sortByUrgency` only for the MCP's focus), one row per thread; caps are volume only (personal
     newest 100 via `MAX_REPLIES`, metadata read 10 at a time; Composio 50 per inbox). `looksLikeBulk`/`looksBulk`
-    only set `bulk`, which keeps a row out of background AI triage. Never reintroduce a filter that hides inbox
-    mail. Conflicts/tight go to `DayCalendar`'s header
+    only set `bulk`, which keeps a row out of background AI triage. Never add a filter beyond those tabs that hides
+    inbox mail. Conflicts/tight go to `DayCalendar`'s header
     (`CalendarAlerts`), overdue to `TaskList`'s (`OverdueChip`). Work/school calendars merge into
     `agenda`/`allDay`/week via `mergeAgendas` (`lib/calendar-merge.ts`, uid+start or name+start+end; own
     copy wins); they have no `id`, so they're read-only. Every Composio call passes `assertAllowed`

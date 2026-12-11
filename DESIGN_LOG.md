@@ -4408,6 +4408,34 @@ floats to the top, so the AI line and the channel chips do more of the work. Pas
 the rest is in Gmail. Bulk rows have no AI line. Each render now reads up to 100 message headers
 instead of 40 (cached 90 seconds, read ten at a time), so a cold load is a little slower.
 
+## 2026-12-10 — Follow-up: personal mail leaves out Gmail's Promotions and Social tabs
+
+**Problem.** With the whole inbox showing, the personal list filled with what Gmail had already
+sorted into the Promotions and Social tabs: retailers, LinkedIn, sales. The owner never sees those
+in their own inbox and didn't want them here either. In their words, they want "anything that makes
+it past those and actually lands in my inbox."
+
+**Decision.** The personal search is `in:inbox -category:promotions -category:social`. That's Gmail's
+own sorting, nothing of the dashboard's: everything else in the inbox still shows, read or unread,
+any age, newest first, with no unsubscribe-header or sender checks hiding rows (those stay a `bulk`
+flag for AI triage only). Work and school mail through Composio keep the whole inbox, since the
+owner rarely gets junk there.
+
+**Reasoning.** The rule is now "what Gmail shows me in my inbox", which the owner can predict
+without knowing the dashboard's logic. Gmail's tab sorting is already trained on their mail;
+re-deriving it from headers (the old curation) hid far more. Checked against the live inbox: no
+mail had the Primary label in 60 days, and the rest is all labeled Updates. So the owner's Gmail
+evidently shows Updates in Primary (only the Promotions and Social tabs are on), which is why
+Updates stays in. `category:primary` would have shown nothing.
+
+**Alternatives.** `category:primary` (empty for this account, for the reason above); also leaving out
+Updates and Forums (would hide GitHub, bank and appointment mail the owner sees in Primary); the
+same filter for work and school (unneeded, and those inboxes are small).
+
+**Tradeoffs.** If the owner later turns on Gmail's Updates tab, that mail will still show here;
+adding `-category:updates` to `GMAIL_QUERY` follows it. Mail Gmail sorts into Promotions by mistake
+won't show, just as in Gmail's own Primary view.
+
 ## 2026-12-10 — Filled buttons darken toward the ink on hover; labels on fills use `--surface`
 
 **Problem.** Hovering "Reply in Gmail" or "Reply in Slack" in Messages wiped out the label: 1.02:1
