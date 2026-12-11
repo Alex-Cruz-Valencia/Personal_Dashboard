@@ -3285,3 +3285,100 @@ a:hover { color: var(--ink); text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   :root[data-privacy-pending] .dashboard-content { transition: none; }
 }
+
+/* ---------- SETTINGS PAGE (2026-12-11): /settings, a section list beside the open section ----------
+   Tokens only (no hardcoded colors), so light, Desert clay and dark need nothing of their own. On phones
+   /settings is the list alone and /settings/<section> the section alone, with a way back. */
+.setp-page { display: block; max-width: 1040px; }
+.setp { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-areas: "head head" "nav main"; gap: 18px 40px; align-items: start; }
+.setp__head { grid-area: head; display: grid; gap: 6px; }
+.setp__head h1 { font-family: var(--font-display); font-size: clamp(26px, 3.4vw, 34px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; margin: 0; }
+.setp__back, .setp__up { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; font-weight: 600; color: var(--ink-soft); text-decoration: none; }
+.setp__back:hover, .setp__up:hover { color: var(--ink); }
+.setp__nav { grid-area: nav; position: sticky; top: 24px; }
+.setp__nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.setp__nav a { display: grid; gap: 1px; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--ink-soft); text-decoration: none; border-left: 3px solid transparent; }
+.setp__nav a:hover { background: var(--row-hover); color: var(--ink); }
+.setp__nav a[aria-current="page"] { color: var(--ink); background: var(--row-hover); border-left-color: var(--accent); }
+.setp__nav-title { font-size: 14px; font-weight: 600; }
+.setp__nav-blurb { display: none; font-size: 12px; line-height: 1.35; color: var(--ink-soft); }
+.setp__main { grid-area: main; min-width: 0; display: grid; gap: 6px; }
+.setp__up { display: none; }
+.setp__title { font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+.setp__title:focus { outline: none; }
+.setp__title:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.setp__blurb { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.setp__rows { display: grid; }
+.setp__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 8px 28px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.setp__text { display: grid; gap: 3px; min-width: 0; }
+.setp__label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.setp__tag { font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
+.setp__desc { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); overflow-wrap: anywhere; }
+.setp__pin { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+.setp__pin code, .setp__desc code, .setp__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.92em; }
+.setp__note { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; color: var(--ink-soft); font-style: italic; }
+.setp__control { min-width: 0; }
+.setp__control .settings__field { gap: 4px; }
+.setp .settings__seg-btn { min-height: 36px; padding: 6px 10px; font-size: 12.5px; }
+.setp .settings__number { min-height: 36px; width: 64px; }
+.setp .settings__seg-btn.is-on { border-color: var(--accent); font-weight: 700; }
+.setp__pin a, .setp__conn .conn__fix a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.setp__inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.setp__value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.setp__hint { font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); margin: 0; }
+.setp__reset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+/* Buttons: one filled (label in --surface, hover toward --ink), the rest quiet. */
+.setp__btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--btn-fill); font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; --btn-fill: var(--accent); --btn-fill-hover: color-mix(in srgb, var(--btn-fill) 86%, var(--ink)); background: var(--btn-fill); color: var(--surface); }
+.setp__btn:hover:not(:disabled) { background: var(--btn-fill-hover); border-color: var(--btn-fill-hover); color: var(--surface); text-decoration: none; }
+.setp__btn--quiet { background: none; border-color: var(--line); color: var(--ink); }
+.setp__btn--quiet:hover:not(:disabled) { background: var(--row-hover); border-color: var(--ink-faint); color: var(--ink); }
+.setp__btn--warn { color: var(--negative); }
+.setp__btn--warn:hover:not(:disabled) { color: var(--negative); }
+.setp__btn--danger { --btn-fill: var(--negative); }
+.setp__btn:disabled { opacity: 0.5; cursor: default; }
+.setp__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Connections */
+.setp__groups { display: grid; gap: 22px; }
+.setp__group { display: grid; gap: 4px; }
+.setp__group-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+.setp__group-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.setp__conns { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
+.setp__conn { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.setp__conn .conn__switch { margin-top: -10px; }
+.setp__conn-info { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.setp__conn .conn__name { font-size: 14px; }
+.setp__conn .conn__state { margin-left: 4px; font-size: 12px; }
+.setp__conn .conn__state::before { content: "· "; color: var(--ink-faint); }
+.setp__conn .conn__does, .setp__conn .conn__fix { font-size: 13px; }
+.conn__row--signin .conn__dot { background: var(--mark-warning); }
+.setp__when { color: var(--ink-faint); }
+.setp__detail { color: var(--ink-soft); }
+.conn__row--problem .setp__detail { color: var(--negative); }
+.setp__env { display: grid; gap: 6px; margin: 4px 0 0 14px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius-sm); }
+.setp__env-title { font-size: 12.5px; color: var(--ink-soft); }
+.setp__env-vars { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.setp__banner { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-tint); color: var(--ink); font-size: 13.5px; line-height: 1.45; }
+.setp__confirm { display: grid; gap: 8px; max-width: 420px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.setp__confirm p { margin: 0; font-size: 13px; line-height: 1.45; }
+.setp__account { justify-content: flex-end; }
+
+/* The ⚙ quick menu's way to the full page. */
+.settings__all { align-self: flex-start; display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.settings__all:hover { text-decoration: underline; }
+
+@media (max-width: 720px) {
+  .setp { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "nav" "main"; gap: 14px; }
+  .setp__nav { position: static; }
+  .setp__nav a { border-left: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 4px; }
+  .setp__nav a[aria-current="page"] { background: none; }
+  .setp__nav-blurb { display: block; }
+  .setp--index .setp__main { display: none; }
+  .setp--detail .setp__nav, .setp--detail .setp__head { display: none; }
+  .setp--detail .setp__up { display: inline-flex; }
+  .setp__row { grid-template-columns: minmax(0, 1fr); }
+  .setp .settings__seg-btn, .setp__btn { min-height: 44px; }
+  .setp .settings__seg { flex-wrap: wrap; }
+  .setp .settings__seg-btn { flex: 1 1 auto; }
+}

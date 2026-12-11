@@ -8,6 +8,7 @@ import "server-only";
 import { getDaySummary } from "./anthropic/summary";
 import { sampleClarifyItems } from "./clarify-sample";
 import { config, features, forceMock, isDemoMode } from "./config";
+import { recordLoad } from "./connection-record";
 import { buildConnections, connectionsHealth, issueConnection, mcpStatus, versionInfo, type ConnectionKey, type ConnectionsView, type McpCall } from "./connections";
 import { readMcpLastCall, storeKind as mcpStoreKind } from "./mcp/last-call";
 import { oauthConfig, readGrant } from "./mcp/oauth-store";
@@ -377,8 +378,14 @@ export async function getDashboardData(
     triage,
     nudges,
     issues: log.issues,
-    connections: connectionsView(log.issues, prefs.off ?? [], await mcpLast, await chatGrant),
+    connections: recorded(connectionsView(log.issues, prefs.off ?? [], await mcpLast, await chatGrant)),
   };
+}
+
+/** Remember what this load read, for Settings → Connections ("Read 4 min ago"). */
+function recorded(view: ConnectionsView): ConnectionsView {
+  recordLoad(view.list);
+  return view;
 }
 
 /** What each connection is doing on this load, for the Connections window. */

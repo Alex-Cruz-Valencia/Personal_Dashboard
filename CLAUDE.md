@@ -270,13 +270,29 @@
   to `REDIRECT_URIS` only. Tokens hashed, grant-bound; `POST /api/mcp/oauth/revoke` (Connections "Disconnect") deletes the
   grant. `mcpAccess` returns `via: "token"` (Claude Code) or `check` (chat bearer); `toolsFor("chat")` is reads only. Never
   add dynamic registration, a non-Claude redirect, or remote writes without a design entry.
-- **Connections window** (`ConnectionsPanel.tsx` in `Footline`, `lib/connections.ts`, 2026-12-06): footer button
-  with a health dot (ok/warn/bad from `DashboardData.connections`). The window shows the running commit (`versionInfo`, Vercel env),
-  each service's state (working/ready/problem/off/missing, built from `issues` by `issueConnection`), the MCP state with
-  its last tool call (`lib/mcp/last-call.ts`: Redis `dashboard:mcp:last-call` or `.data/mcp-last-call.json`, name + time only,
-  written in `after()` by `/api/mcp`), and storage. Switches write `settings.off` (cookie only, `lib/prefs-cookie.ts` `writePrefs`);
-  `dashboard-data.ts` reads through its `use` map, so an off source is never fetched. Any new source gets a `CONNECTION_KEYS` entry
-  and goes through `use`, never `features` directly.
+- **Settings page** (2026-12-11, `/settings` and `/settings/<section>`, `components/settings/`): a section list
+  (General, Appearance, Scenery, Calendar, Privacy, Connections, About & advanced) beside the open section; on
+  phones `/settings` is the list and a section its own screen. Every setting is defined once in
+  `lib/settings-registry.ts` (section, label, one-line description, options, URL params, `pages`, `quick`,
+  `when`/`hiddenNote` for options that only show when another is set); a new setting goes there, and its test
+  checks each option against `parseSettings`. Rows show "Set by this page's link" when a query param pins them
+  (`pinnedByUrl`). Per-section "Reset to defaults" drops the section's fields from the cookie (`resetSection`,
+  `replacePrefs`), never writes defaults, and offers Undo. The footer ⚙ (`SettingsPanel.tsx`, My day and
+  Health, `page` prop) is a quick menu from `quickSettings(page)` plus "All settings…"; links carry
+  presentation params (`carriedQuery`) and `?from=health`. Event alerts stay in localStorage (`EventAlertsField bare`).
+- **Connections** (Settings → Connections, `ConnectionsSection.tsx`, pure rows in `lib/connection-rows.ts`,
+  server loaders in `lib/settings-connections.ts`): one row per source (`SOURCES`, incl. Hevy, FatSecret, Notion)
+  grouped, with state (working/ready/signin/problem/off/missing/demo), last read, what it powers, and setup:
+  env-only sources list variable names with a copy button (never values); Google has Connect / Reconnect /
+  Disconnect (`/api/auth/google?return=settings` → callback returns to Settings via the `gdash_oauth_return`
+  cookie; Disconnect POSTs `/api/auth/google/logout` after an inline confirm); FatSecret links to
+  `/health/connect/fatsecret`. It never reads the services: renders record what they saw in memory
+  (`lib/connection-record.ts`: `recordLoad` in `dashboard-data.ts`, `recordHealthReads` on Health). The footer's
+  `ConnectionsLink` keeps the ok/warn/bad dot (`DashboardData.connections`) and opens the section. About &
+  advanced (`AdvancedSection.tsx`) shows the commit (`versionInfo`), storage, MCP and its last call
+  (`lib/mcp/last-call.ts`) and Claude chat's Disconnect. Switches write `settings.off` (cookie only);
+  `dashboard-data.ts` reads through its `use` map, so an off source is never fetched. Any new source gets a
+  `SOURCES` row; one read on My day also gets a `CONNECTION_KEYS` entry and goes through `use`, never `features`.
 - **Clarify** (`Clarify.tsx`, opened by a faint "Clarify" in the task card's footer, shown only when
   `DashboardData.clarifyCount` is above zero, with no count on the page): while open (`lib/clarify-open.ts`),
   `ClarifySwap` replaces the calendar and task cards with one wide card (2026-12-06): a sticky list of every item

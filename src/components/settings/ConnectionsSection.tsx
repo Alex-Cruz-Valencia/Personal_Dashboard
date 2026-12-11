@@ -1,0 +1,260 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { envTemplate, GROUPS, rowsIn, type RowState, type SetupKind, type SourceRow } from "@/lib/connection-rows";
+import type { ConnectionKey } from "@/lib/connections";
+import { writePrefs } from "@/lib/prefs-cookie";
+import type { ConnectionsSettings } from "@/lib/settings-connections";
+
+const STATE_TEXT: Record<RowState, string> = {
+  working: "Working",
+  ready: "Ready",
+  signin: "Not connected",
+  problem: "Problem",
+  off: "Off",
+  missing: "Not set up",
+  demo: "Sample",
+};
+
+/** The `?google=` the sign-in and disconnect leave behind, in words. */
+function googleNote(raw: string | null): string | null {
+  if (!raw) return null;
+  if (raw === "connected") return "Google is connected. Calendar and Gmail load on My day.";
+  if (raw === "disconnected") return "Google is disconnected. Calendar and Gmail stay off until you connect again.";
+  if (raw.startsWith("error:")) return `Google didn't connect: ${raw.slice(6).slice(0, 160)}. Try again.`;
+  return null;
+}
+
+/**
+ * Settings → Connections: every source in groups, its status and last read, what it powers, the
+ * per-browser switch, and how to connect it. Google signs in and out here; FatSecret links to its
+ * own connect page; the rest are set with environment variables, listed by name only.
+ */
+export function ConnectionsSection({ data, off, googleParam, returnTo }: { data: ConnectionsSettings; off: ConnectionKey[]; googleParam: string | null; returnTo: string }) {
+  const router = useRouter();
+  // Flipped at once; the refresh that follows brings the real state.
+  const [pending, setPending] = useState<ConnectionKey[] | null>(null);
+  const shownOff = pending ?? off;
+
+  const flip = (key: ConnectionKey) => {
+    const next = shownOff.includes(key) ? shownOff.filter((k) => k !== key) : [...shownOff, key];
+    setPending(next);
+    writePrefs({ off: next });
+    router.refresh();
+  };
+
+  const note = googleNote(googleParam);
+
+  return (
+    <div className="setp__groups">
+      {data.demo ? (
+        <p className="setp__banner" role="note">
+          This deployment runs in demo mode: everything you see is sample data and nothing can be connected here.
+        </p>
+      ) : null}
+      {note ? (
+        <p className="setp__banner" role="status">
+          {note}
+        </p>
+      ) : null}
+      {GROUPS.map((g) => {
+        const rows = rowsIn(data.rows, g.id);
+        if (!rows.length) return null;
+        return (
+          <section key={g.id} className="setp__group" aria-labelledby={`grp-${g.id}`}>
+            <div className="setp__group-head">
+              <div>
+                <h3 id={`grp-${g.id}`}>{g.title}</h3>
+                {g.blurb ? <p className="setp__desc">{g.blurb}</p> : null}
+              </div>
+              {g.id === "google" ? <GoogleAccount state={data.google} returnTo={returnTo} /> : null}
+            </div>
+            <ul className="setp__conns">
+              {rows.map((r) => (
+                <ConnRow key={r.id} row={r} isOff={r.switchable && shownOff.includes(r.id as ConnectionKey)} onFlip={flip} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      <p className="setp__hint">
+        A switch stops this browser from reading a source: no reads, no errors. Nothing changes in the service or its keys. Keys are never shown here, only whether each is set.
+      </p>
+    </div>
+  );
+}
+
+function ConnRow({ row, isOff, onFlip }: { row: SourceRow; isOff: boolean; onFlip: (key: ConnectionKey) => void }) {
+  // A flipped switch shows its new state until the refresh lands.
+  const state: RowState = isOff ? "off" : row.state === "off" ? "ready" : row.state;
+  const changing = state !== row.state;
+  return (
+    <li className={`setp__conn conn__row--${state}`}>
+      <div className="setp__conn-info">
+        <span className="conn__name">
+          <i className="conn__dot" aria-hidden="true" />
+          {row.name}
+          <span className="conn__state">{changing ? "Refreshing…" : STATE_TEXT[state]}</span>
+        </span>
+        <span className="conn__does">{row.does}</span>
+        {state === "problem" || state === "signin" || state === "off" || (state === "missing" && !row.setup.vars.length) ? (
+          <span className="conn__does setp__detail">{changing ? null : row.detail}</span>
+        ) : null}
+        {row.lastRead && !changing ? <span className="conn__does setp__when">{row.lastRead}</span> : null}
+        {state === "ready" && !changing ? <span className="conn__does setp__when">{row.detail}</span> : null}
+        {state === "problem" && row.fix ? (
+          <span className="conn__fix">
+            {row.fix.href ? (
+              <a href={row.fix.href} target={row.fix.href.startsWith("/") ? undefined : "_blank"} rel="noreferrer">
+                {row.fix.text}
+              </a>
+            ) : (
+              row.fix.text
+            )}
+          </span>
+        ) : null}
+        <Setup row={row} />
+      </div>
+      {row.switchable && row.state !== "missing" && row.state !== "signin" && row.state !== "demo" ? (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!isOff}
+          aria-label={`Read ${row.name} in this browser`}
+          className={`conn__switch${isOff ? "" : " is-on"}`}
+          onClick={() => onFlip(row.id as ConnectionKey)}
+        >
+          <i aria-hidden="true" />
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+/** How to set it up, or what it's set with. */
+function Setup({ row }: { row: SourceRow }) {
+  const setup: SetupKind = row.setup;
+  if (row.id === "fatsecret" && row.state !== "missing" && row.state !== "demo") {
+    return (
+      <span className="conn__fix">
+        <a href="/health/connect/fatsecret">{row.state === "signin" ? "Connect your food diary" : "Manage the FatSecret connection"}</a>
+      </span>
+    );
+  }
+  if (row.state === "demo") return null;
+  if (row.state === "missing") return <EnvSetup vars={setup.vars} then={setup.kind === "signin" ? `then ${setup.account === "google" ? "Connect Google above" : "connect your diary"}` : null} />;
+  if (setup.kind === "env" && row.id !== "weather") {
+    return <span className="conn__does setp__when">Set with {setup.vars.join(", ")}</span>;
+  }
+  return null;
+}
+
+function EnvSetup({ vars, then }: { vars: readonly string[]; then: string | null }) {
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(envTemplate(vars));
+      setCopied("yes");
+    } catch {
+      setCopied("no");
+    }
+  };
+  return (
+    <div className="setp__env">
+      <span className="setp__env-title">Set up with environment variables{then ? `, ${then}` : ""}:</span>
+      <code className="setp__env-vars">{vars.join("  ")}</code>
+      <div className="setp__inline">
+        <button type="button" className="setp__btn setp__btn--quiet" onClick={copy}>
+          Copy names
+        </button>
+        <span className="setp__hint" role="status">
+          {copied === "yes" ? "Copied. Paste into .env.local (and your host's settings) and fill in the values." : copied === "no" ? "Couldn't copy; select the names above." : ""}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Connect / Reconnect / Disconnect for the Google account. Disconnect asks first: only a new sign-in undoes it. */
+function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google"]; returnTo: string }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  useEffect(() => {
+    if (confirming) cancelRef.current?.focus();
+    else if (wasConfirming.current) triggerRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
+
+  if (state === "unavailable") return null;
+  const connectHref = "/api/auth/google?return=settings";
+
+  const disconnect = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      // The route answers with a redirect home; stay here instead.
+      const res = await fetch("/api/auth/google/logout", { method: "POST", redirect: "manual" });
+      if (res.type !== "opaqueredirect" && !res.ok) throw new Error();
+      setConfirming(false);
+      router.replace(returnTo.includes("?") ? `${returnTo}&google=disconnected` : `${returnTo}?google=disconnected`);
+      router.refresh();
+    } catch {
+      setError("Couldn't disconnect; try again.");
+    }
+    setBusy(false);
+  };
+
+  if (confirming) {
+    return (
+      <div
+        className="setp__confirm"
+        role="group"
+        aria-labelledby="google-confirm"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setConfirming(false);
+        }}
+      >
+        <p id="google-confirm">Disconnect Google? Calendar and Gmail stop loading, and only signing in again brings them back.</p>
+        <div className="setp__inline">
+          <button type="button" className="setp__btn setp__btn--danger" onClick={disconnect} disabled={busy}>
+            {busy ? "Disconnecting…" : "Disconnect"}
+          </button>
+          <button ref={cancelRef} type="button" className="setp__btn setp__btn--quiet" onClick={() => setConfirming(false)} disabled={busy}>
+            Cancel
+          </button>
+        </div>
+        {error ? (
+          <p className="setp__hint" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="setp__inline setp__account">
+      {state === "connect" ? (
+        <a className="setp__btn" href={connectHref}>
+          Connect Google
+        </a>
+      ) : (
+        <>
+          <a className={`setp__btn${state === "reconnect" ? "" : " setp__btn--quiet"}`} href={connectHref}>
+            Reconnect
+          </a>
+          <button ref={triggerRef} type="button" className="setp__btn setp__btn--quiet setp__btn--warn" onClick={() => setConfirming(true)}>
+            Disconnect
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

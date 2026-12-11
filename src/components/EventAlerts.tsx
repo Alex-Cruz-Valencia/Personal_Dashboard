@@ -99,11 +99,17 @@ export function EventAlerts({ agenda, today, use24 }: { agenda: AgendaEvent[]; t
   return null;
 }
 
-/** ⚙ Event alerts. The permission prompt needs a click, which is why this isn't a plain setting. */
-export function EventAlertsField() {
+const noop = () => () => {};
+
+/**
+ * Event alerts, on Settings → Calendar. The permission prompt needs a click, which is why this
+ * isn't a plain cookie setting. `bare` leaves out the label, for a row that has its own.
+ */
+export function EventAlertsField({ bare = false }: { bare?: boolean }) {
   const on = useSyncExternalStore(subscribe, readOn, () => false);
   const [note, setNote] = useState<string | null>(null);
-  const supported = typeof Notification !== "undefined";
+  // Known only in the browser; the server render says nothing either way.
+  const supported = useSyncExternalStore(noop, () => typeof Notification !== "undefined", () => true);
 
   const turnOn = async () => {
     setNote(null);
@@ -114,13 +120,13 @@ export function EventAlertsField() {
 
   return (
     <div className="settings__field">
-      <div className="settings__label">Event alerts</div>
+      {bare ? null : <div className="settings__label">Event alerts</div>}
       {supported ? (
         <div className="settings__seg" role="group" aria-label="Event alerts">
-          <button type="button" className={`settings__seg-btn${on ? "" : " is-on"}`} onClick={() => writeOn(false)}>
+          <button type="button" className={`settings__seg-btn${on ? "" : " is-on"}`} aria-pressed={!on} onClick={() => writeOn(false)}>
             Off
           </button>
-          <button type="button" className={`settings__seg-btn${on ? " is-on" : ""}`} onClick={turnOn}>
+          <button type="button" className={`settings__seg-btn${on ? " is-on" : ""}`} aria-pressed={on} onClick={turnOn}>
             {ALERT_MINUTES} min before
           </button>
           {on ? (
@@ -132,7 +138,7 @@ export function EventAlertsField() {
       ) : (
         <p className="settings__hint">This browser can&apos;t show notifications.</p>
       )}
-      {note ? <p className="settings__hint">{note}</p> : <p className="settings__hint">Only while this tab is open.</p>}
+      {note ? <p className="settings__hint" role="status">{note}</p> : bare ? null : <p className="settings__hint">Only while this tab is open.</p>}
     </div>
   );
 }

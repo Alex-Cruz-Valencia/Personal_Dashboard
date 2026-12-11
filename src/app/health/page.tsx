@@ -19,6 +19,7 @@ import { getWeather } from "@/lib/weather/open-meteo";
 import { getFatSecretNutrition } from "@/lib/fatsecret/data";
 import { getHevyTraining } from "@/lib/hevy/data";
 import { healthPrivateSummary } from "@/lib/privacy";
+import { recordHealthReads } from "@/lib/connection-record";
 
 export const metadata: Metadata = { title: "Health · Personal Dashboard", description: "Training, recovery, daily energy, and a little space to check in with yourself." };
 export const dynamic = "force-dynamic";
@@ -39,6 +40,8 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
     getHevyTraining(today, location.timezone),
     getFatSecretNutrition(today),
   ]);
+  // For Settings → Connections ("Synced 4 min ago"): what this render saw, never the data itself.
+  recordHealthReads(training, nutrition);
   const theme = settings.skyTheme === "time" && settings.skyPart === "night" ? "dark" : shownTheme(settings.theme, skyHour(hour, weather, settings), weather);
   const pageScene = settings.motion === "on" && settings.background === "scene";
   const privacy = settings.privacy === "on";
@@ -49,7 +52,7 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
     <div className="dashboard-content">
     {/* Privacy mode: only counts reach the browser, never the workouts, meals or check-ins. */}
     {privacy ? <HealthPrivate today={today} summary={healthPrivateSummary(training, nutrition, today)} /> : <HealthDashboard key={today} today={today} timezone={location.timezone} training={training} nutrition={nutrition} />}
-    <footer className="footline"><span>{healthDate(today, { weekday: "long", month: "long", day: "numeric" })}</span><div className="footline__right"><nav className="footline__links" aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav><SettingsPanel settings={settings} shownTheme={theme} /></div></footer>
+    <footer className="footline"><span>{healthDate(today, { weekday: "long", month: "long", day: "numeric" })}</span><div className="footline__right"><nav className="footline__links" aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav><SettingsPanel settings={settings} shownTheme={theme} page="health" /></div></footer>
     <AutoRefresh />
     <PrivacyControl on={privacy} />
     </div>
