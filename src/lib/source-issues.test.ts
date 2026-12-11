@@ -22,7 +22,7 @@ describe("classifyError", () => {
     const err = Object.assign(new Error("invalid_grant"), { name: "GoogleAuthError" });
     const i = classifyError("google", "Emails", err);
     expect(i.kind).toBe("auth");
-    expect(i.fix?.href).toBe("/api/auth/google");
+    expect(i.fix?.href).toBe("/api/auth/google?return=settings");
   });
 
   it("tells outages, rate limits and timeouts apart from auth", () => {

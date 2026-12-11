@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { DashboardNav } from "@/components/DashboardNav";
 import { HealthDashboard } from "@/components/health/HealthDashboard";
 import { HealthPrivate } from "@/components/health/HealthPrivate";
 import { PrivacyControl } from "@/components/Privacy";
-import { SettingsPanel } from "@/components/SettingsPanel";
+import { Footline } from "@/components/Footline";
 import { WeatherScene } from "@/components/WeatherScene";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { config, features } from "@/lib/config";
@@ -52,7 +51,7 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
     <div className="dashboard-content">
     {/* Privacy mode: only counts reach the browser, never the workouts, meals or check-ins. */}
     {privacy ? <HealthPrivate today={today} summary={healthPrivateSummary(training, nutrition, today)} /> : <HealthDashboard key={today} today={today} timezone={location.timezone} training={training} nutrition={nutrition} />}
-    <footer className="footline"><span>{healthDate(today, { weekday: "long", month: "long", day: "numeric" })}</span><div className="footline__right"><nav className="footline__links" aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav><SettingsPanel settings={settings} shownTheme={theme} page="health" /></div></footer>
+    <Footline left={healthDate(today, { weekday: "long", month: "long", day: "numeric" })} page="health" settings={settings} shownTheme={theme} />
     <AutoRefresh />
     <PrivacyControl on={privacy} />
     </div>
