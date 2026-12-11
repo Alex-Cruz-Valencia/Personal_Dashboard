@@ -4649,3 +4649,24 @@ store unencrypted in Redis (a Redis leak becomes every key).
 **Tradeoffs.** A second place a key can live, so Connections must say which one is in use. Anyone who can
 open the private deployment can replace a key (Vercel Auth is the gate, as for every write). One more env
 var to set once (`DASHBOARD_SECRETS_KEY`).
+
+## 2026-12-11 — One confirm dialog for actions that can't be undone (Settings phase 4)
+
+**Problem.** Settings asked "are you sure?" in three different ways: an inline box for Disconnect Google, another
+inline box for removing a saved key, and nothing at all for Disconnect Claude chat, which revokes its access at once.
+Inline boxes also pushed the rows around and didn't keep focus inside.
+
+**Decision.** `ConfirmDialog`: a native modal `<dialog>` with a title, one or two sentences on what happens, Cancel and a
+red action. Focus starts on Cancel (Enter never destroys anything), Escape or a click outside cancels, focus returns to
+the button that opened it. It stays open while the action runs and shows a failure inside itself; it closes only
+once the server says done. Used for Disconnect Google, Disconnect Claude chat and removing a saved key.
+
+**Reasoning.** Only actions that undo can't reverse get a dialog; everything else keeps the dashboard's rule of acting
+at once with Undo. A native dialog brings focus containment and the top layer for free, and inherits the page's theme
+tokens because it renders inside `.morning`.
+
+**Alternatives.** Keep the inline confirms (no focus trap, layout shift); `window.confirm` (unstyled, can't show an
+error or a busy state); a confirm built on `Popover` (anchored, not modal: easy to click past).
+
+**Tradeoffs.** One more click-path to keep consistent; future irreversible actions should reuse it rather than grow
+their own.

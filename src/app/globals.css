@@ -3327,7 +3327,6 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .setp__reset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .setp .rq__btn { display: inline-flex; align-items: center; min-height: 32px; font-size: 12.5px; }
 .setp .rq__btn:disabled:hover { background: var(--btn-fill, var(--surface)); }
-.setp__danger { --btn-fill: var(--negative); }
 
 /* Connections */
 .setp__groups { display: grid; gap: 22px; }
@@ -3350,8 +3349,6 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .setp__env-title { font-size: 12.5px; color: var(--ink-soft); }
 .setp__env-vars { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
 .setp__banner { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-tint); color: var(--ink); font-size: 13.5px; line-height: 1.45; }
-.setp__confirm { display: grid; gap: 8px; max-width: 420px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-pop); }
-.setp__confirm p { margin: 0; font-size: 13px; line-height: 1.45; }
 .setp__account { justify-content: flex-end; }
 
 /* The ⚙ quick menu's way to the full page. */
@@ -3372,3 +3369,19 @@ a:hover { color: var(--ink); text-decoration: underline; }
   .setp .settings__seg { flex-wrap: wrap; }
   .setp .settings__seg-btn { flex: 1 1 auto; }
 }
+
+/* =============================================================================
+   CONFIRM DIALOG — `ConfirmDialog.tsx`, the one confirm for actions that can't be undone
+   (Settings phase 4). A native modal <dialog> inside .morning, so it inherits the page's
+   theme and palette tokens; same shape as Health's dialog. Tokens only.
+   ========================================================================== */
+.cdialog { inset: 0; margin: auto; width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 40px); overflow: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); font-family: var(--font-body); }
+.cdialog::backdrop { background: color-mix(in srgb, #000 40%, transparent); backdrop-filter: blur(3px); }
+.cdialog__inner { display: grid; gap: 12px; padding: 22px 24px 20px; }
+.cdialog__title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.cdialog__body { font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); }
+.cdialog__body p { margin: 0; }
+.cdialog__error { margin: 0; font-size: 13px; color: var(--negative); }
+.cdialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.cdialog__danger { --btn-fill: var(--negative); }
+@media (prefers-reduced-transparency: reduce) { .cdialog::backdrop { backdrop-filter: none; } }

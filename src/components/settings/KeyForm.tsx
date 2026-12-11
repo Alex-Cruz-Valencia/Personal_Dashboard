@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KEY_FIELDS, type KeyVar } from "@/lib/keys/fields";
 import type { KeysView } from "@/lib/settings-connections";
+import { ConfirmDialog } from "../ConfirmDialog";
 
 /**
  * Enter, replace or remove a source's keys (Settings phase 2). Write-only: a saved value never
@@ -19,11 +20,6 @@ export function KeyForm({ name, vars, keys, open: startOpen }: { name: string; v
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [removing, setRemoving] = useState<KeyVar | null>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (removing) cancelRef.current?.focus();
-  }, [removing]);
 
   const editable = vars.filter((v) => keys.vars[v].from === "none" || replacing.includes(v));
   const filled = editable.filter((v) => values[v]?.trim());
@@ -95,22 +91,10 @@ export function KeyForm({ name, vars, keys, open: startOpen }: { name: string; v
               <button type="button" className="rq__btn" disabled={busy} aria-label={`Replace the saved ${f.label}`} onClick={() => setReplacing((r) => [...r, v])}>
                 Replace
               </button>
-              <button type="button" className="rq__btn" disabled={busy} aria-label={`Remove the saved ${f.label}`} onClick={() => setRemoving(v)}>
+              <button type="button" className="rq__btn" disabled={busy} aria-label={`Remove the saved ${f.label}`} onClick={() => { setMessage(null); setRemoving(v); }}>
                 Remove
               </button>
-              {removing === v ? (
-                <div className="setp__confirm" role="group" aria-label={`Remove the saved ${f.label}?`} onKeyDown={(e) => e.key === "Escape" && setRemoving(null)}>
-                  <p>Remove the saved {f.label.toLowerCase()}? {name} stops working until a new one is entered or set in the environment. This can&apos;t be undone.</p>
-                  <div className="setp__inline">
-                    <button type="button" className="rq__btn rq__btn--primary setp__danger" disabled={busy} onClick={() => send({ remove: [v] }, `Removed. ${name} no longer uses it.`)}>
-                      Remove
-                    </button>
-                    <button ref={cancelRef} type="button" className="rq__btn" onClick={() => setRemoving(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : null}
+
             </div>
           );
         }
@@ -152,6 +136,19 @@ export function KeyForm({ name, vars, keys, open: startOpen }: { name: string; v
           {message?.text ?? ""}
         </span>
       </div>
+      {removing ? (
+        <ConfirmDialog
+          title={`Remove the saved ${KEY_FIELDS[removing].label.toLowerCase()}?`}
+          confirmLabel="Remove"
+          busyLabel="Removing…"
+          busy={busy}
+          error={message && !message.ok ? message.text : null}
+          onConfirm={() => send({ remove: [removing] }, `Removed. ${name} no longer uses it.`)}
+          onCancel={() => { setRemoving(null); setMessage(null); }}
+        >
+          <p>{name} stops working until a new one is entered here or set in the environment. The saved value is deleted, so this can&apos;t be undone.</p>
+        </ConfirmDialog>
+      ) : null}
     </form>
   );
 }

@@ -297,6 +297,9 @@
   (`lib/mcp/last-call.ts`) and Claude chat's Disconnect. Switches write `settings.off` (cookie only);
   `dashboard-data.ts` reads through its `use` map, so an off source is never fetched. Any new source gets a
   `SOURCES` row; one read on My day also gets a `CONNECTION_KEYS` entry and goes through `use`, never `features`.
+- **ConfirmDialog** (2026-12-11, `components/ConfirmDialog.tsx`, `.cdialog` in `globals.css`): the one confirm for actions
+  that can't be undone (Disconnect Google, Disconnect Claude chat, remove a saved key). Native modal `<dialog>`, focus
+  on Cancel, Escape/backdrop cancels, stays open while busy and shows errors inside. Reversible writes keep Undo instead.
 - **Keys in Settings** (2026-12-11, phase 2, `lib/keys/`): Todoist, Hevy, Notion, the AI model and Composio keys can be
   entered in Settings → Connections (`KeyForm.tsx`, `POST /api/settings/keys`). Only `KEY_VARS` (`fields.ts`); the
   environment always wins (`inEnvironment`). Write-only: the page gets "saved · when", never a value. Each save is checked
