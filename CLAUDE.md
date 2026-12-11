@@ -120,6 +120,8 @@
   meeting/focus/personal) are bright hues for non-text marks only — bars,
   dots, light tints. Text uses the darker readable tokens (`--negative`,
   `--ink-soft`, …). Each light palette and dark sets its own `--mark-*`.
+- **Filled buttons** (2026-12-10): label in `--surface`, never `#fff`; fill via `--btn-fill`; hover is
+  `--btn-fill-hover` (the fill mixed 14% toward `--ink`), never `brightness()` or a `--surface-2` swap.
 - **Google Calendar colors:** each event's own `colorId`, else its calendar's
   `backgroundColor` (snapped by hue), becomes `AgendaEvent.color` — a family
   name (`src/lib/event-colors.ts`), never Google's hex. Blocks carry it as

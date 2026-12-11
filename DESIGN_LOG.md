@@ -4407,3 +4407,40 @@ and every read is a Gmail call on page render).
 floats to the top, so the AI line and the channel chips do more of the work. Past the 100 / 50 caps
 the rest is in Gmail. Bulk rows have no AI line. Each render now reads up to 100 message headers
 instead of 40 (cached 90 seconds, read ten at a time), so a cold load is a little slower.
+
+## 2026-12-10 — Filled buttons darken toward the ink on hover; labels on fills use `--surface`
+
+**Problem.** Hovering "Reply in Gmail" or "Reply in Slack" in Messages wiped out the label: 1.02:1
+in clay, 1.11:1 in dark. Each filled button took its color from its own class, but the generic
+`.rq__btn:hover` is more specific and swapped the background to `--surface-2`, the same color the
+label is drawn in. The other filled buttons got their hover from `filter: brightness(1.06–1.08)`,
+which lightens the fill under a white label in light. A related default-state error: Done (task
+editor), Join (event editor), Delete (event editor) and the task menu's danger button drew `#fff`
+on `--accent`, `--negative` or `--todo-p1`. Dark lightens those colors, so the labels sat between
+2.1:1 and 3.1:1.
+
+**Decision.** One rule for filled buttons. The fill and its label are custom properties
+(`--btn-fill`, `--btn-ink`, `--btn-line`), and hover sets `--btn-fill-hover`, which is
+`color-mix(--btn-fill 86%, --ink)`. The fill moves toward the ink: darker in light, lighter in dark.
+The label is always `--surface`, so contrast only rises on hover: daylight 5.35 → 6.21, clay
+5.67 → 6.48, dark 8.21 → 8.80. Every label on a filled color is `--surface`, never `#fff`. Health's
+buttons follow the same idea with a plain `--surface-2` background. Their `brightness(.94)` also
+overrode the primary and quiet variants' `filter: none`, because it came later in the file. Dark
+`--ink-faint` moves from #857F73 to #908A7E: it was 4.37:1 on surface and 3.98:1 on surface-2. It's
+now 5.07 and 4.62, the same as light's 5.15 and 4.52, and it still reads below `--ink-soft`. The
+conflict list's hover darkens the row's edge instead of deepening the event tint under the accent
+"Edit" label (4.4:1 in daylight).
+
+**Reasoning.** Hover should never move the background toward the label's color, and a fixed
+`#fff` can't work in a theme whose accent is light. Mixing toward `--ink` is right in every
+palette without per-palette values, so clay and dark need no counterparts. Glass needs none
+either: it only swaps `--surface-2` and `--line`.
+
+**Alternatives.** A per-button `:hover` override for Gmail and Slack, which fixes two buttons and
+leaves the pattern in place. Keep `brightness()` but flip its direction per theme, which needs a
+value for each palette and still moves the label. An outline-only hover, which changes the
+page's hover language.
+
+**Tradeoffs.** Hovered fills look a little heavier in light and a little paler in dark than
+before. Dark's faint text is slightly brighter everywhere, which slightly narrows the gap between
+faint and soft text.

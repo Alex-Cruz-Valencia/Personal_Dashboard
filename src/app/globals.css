@@ -97,7 +97,7 @@
   --line:       #37342C;
   --ink:        #EEEAE0;
   --ink-soft:   #A8A295;
-  --ink-faint:  #857F73;
+  --ink-faint:  #908A7E;
   --accent:     #4DC3C4;
   --accent-tint:#14302F;
   --p1:         #E4705A;
@@ -148,7 +148,7 @@
   --line:       #37342C;
   --ink:        #EEEAE0;
   --ink-soft:   #A8A295;
-  --ink-faint:  #857F73;
+  --ink-faint:  #908A7E;
   --accent:     #4DC3C4;
   --accent-tint:#14302F;
   --p1:         #E4705A;
@@ -181,7 +181,7 @@
     --line:       #37342C;
     --ink:        #EEEAE0;
     --ink-soft:   #A8A295;
-    --ink-faint:  #857F73;
+    --ink-faint:  #908A7E;
     --accent:     #4DC3C4;
     --accent-tint:#14302F;
     --p1:         #E4705A;
@@ -452,9 +452,9 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .taskedit__actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .taskedit__done {
   font: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 14px; cursor: pointer;
-  border: 0; border-radius: 999px; background: var(--accent); color: #fff;
+  border: 0; border-radius: 999px; --btn-fill: var(--accent); background: var(--btn-fill); color: var(--surface);
 }
-.taskedit__done:hover { filter: brightness(1.06); }
+.taskedit__done:hover:not(:disabled) { background: var(--btn-fill-hover); }
 .taskedit__delete { font: inherit; font-size: 12px; font-weight: 600; border: 0; background: transparent; color: var(--ink-faint); cursor: pointer; }
 .taskedit__delete:hover, .taskedit__delete.is-armed { color: var(--negative); }
 .taskedit__confirm { display: flex; align-items: center; gap: 8px; }
@@ -530,10 +530,10 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .eventedit__row-val { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
 .eventedit__join {
   display: inline-flex; align-self: flex-start; align-items: center;
-  background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 600;
+  --btn-fill: var(--accent); background: var(--btn-fill); color: var(--surface); font-size: 12.5px; font-weight: 600;
   padding: 7px 14px; border-radius: 999px; text-decoration: none;
 }
-.eventedit__join:hover { color: #fff; filter: brightness(1.06); text-decoration: none; }
+.eventedit__join:hover { color: var(--surface); background: var(--btn-fill-hover); text-decoration: none; }
 .eventedit__error { margin: 0; font-size: 11.5px; font-weight: 500; color: var(--negative); }
 .eventedit__actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .eventedit__open { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); text-decoration: none; }
@@ -965,10 +965,10 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .plan__clock-big { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; }
 .plan__clock-sub { font-size: 11.5px; font-weight: 500; color: var(--ink-soft); margin-top: 3px; }
 .plan__join {
-  font-size: 11.5px; font-weight: 700; color: var(--surface); background: var(--accent);
+  font-size: 11.5px; font-weight: 700; color: var(--surface); --btn-fill: var(--accent); background: var(--btn-fill);
   padding: 5px 12px; border-radius: 999px; white-space: nowrap;
 }
-.plan__join:hover { color: var(--surface); text-decoration: none; filter: brightness(1.08); }
+.plan__join:hover { color: var(--surface); text-decoration: none; background: var(--btn-fill-hover); }
 
 .plan__label {
   font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
@@ -1499,10 +1499,15 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .rq__age { color: var(--ink-soft); flex: 0 0 auto; }
 .rq__subject { font-size: 13.5px; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
 .rq__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.rq__btn { font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; }
-.rq__btn:hover { background: var(--surface-2); text-decoration: none; color: var(--ink); }
-.rq__btn--primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
-.rq__btn--primary:hover { background: var(--accent); color: var(--surface); filter: brightness(1.08); }
+/* Filled buttons (2026-12-10): the label is drawn in --surface, so hover moves the fill toward --ink
+   (darker in light, lighter in dark) and contrast only grows. Never brightness() or a --surface-2 swap:
+   those lightened the fill under a white label, or replaced it with the label's own color. */
+:is(.rq__btn, .taskedit__done, .eventedit__join, .plan__join) { --btn-fill-hover-mix: color-mix(in srgb, var(--btn-fill) 86%, var(--ink)); }
+:is(.rq__btn--primary, .msgs__reply--gmail, .msgs__reply--slack) { --btn-line: var(--btn-fill); --btn-ink: var(--surface); --btn-fill-hover: var(--btn-fill-hover-mix); }
+:is(.taskedit__done, .eventedit__join, .plan__join) { --btn-fill-hover: var(--btn-fill-hover-mix); }
+.rq__btn { font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--btn-line, var(--line)); background: var(--btn-fill, var(--surface)); color: var(--btn-ink, var(--ink)); cursor: pointer; text-decoration: none; }
+.rq__btn:hover { background: var(--btn-fill-hover, var(--surface-2)); text-decoration: none; color: var(--btn-ink, var(--ink)); }
+.rq__btn--primary { --btn-fill: var(--accent); }
 .rq__btn--danger { border-color: var(--negative); color: var(--negative); }
 .rq__move { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .rq__chip { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
@@ -2313,7 +2318,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .taskmenu__confirm-body { margin: 0 0 12px; font-size: 13px; color: var(--ink-soft); }
 .taskmenu__confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .taskmenu__btn { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; }
-.taskmenu__btn--danger { background: var(--todo-p1); border-color: var(--todo-p1); color: #fff; }
+.taskmenu__btn--danger { background: var(--todo-p1); border-color: var(--todo-p1); color: var(--surface); }
 .taskmenu__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .taskmenu__error { margin: 4px 12px 8px; font-size: 12px; color: var(--todo-p1); }
 /* Task Assist (the AI submenu): a "Beta" tag like Todoist's, the sparkle in Todoist's magenta,
@@ -2367,7 +2372,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
   padding: 6px 10px 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer;
   background: color-mix(in srgb, var(--ev, var(--ink-faint)) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--ev, var(--ink-faint)); color: var(--ink); font: inherit;
 }
-.resolve__event:hover:not(:disabled) { background: color-mix(in srgb, var(--ev, var(--ink-faint)) 15%, var(--surface)); }
+.resolve__event:hover:not(:disabled) { border-color: var(--ink-faint); }
 .resolve__event:disabled { cursor: default; }
 .resolve__name { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .resolve__when { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; }
@@ -2567,7 +2572,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .gevent__confirm { display: grid; gap: 8px; margin: 0 24px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); font-size: 13px; }
 .gevent__confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .gevent__btn { font: inherit; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
-.gevent__btn--danger { background: var(--negative); border-color: var(--negative); color: #fff; }
+.gevent__btn--danger { background: var(--negative); border-color: var(--negative); color: var(--surface); }
 .gevent__going {
   position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px 16px 10px 24px;
   background: var(--surface-2); border-top: 1px solid var(--line);
@@ -3067,10 +3072,9 @@ a:hover { color: var(--ink); text-decoration: underline; }
 /* Brand logos are drawn for white, so their tile stays white in every theme. */
 .msgs__logo { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: -3px; border-radius: 4px; background: #FFFFFF; flex: none; }
 .msgs__logo img { width: 12px; height: 12px; object-fit: contain; display: block; }
-.msgs__reply--gmail { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.msgs__reply--gmail { --btn-fill: var(--accent); }
 /* Darkened toward the ink in light, lightened toward it in dark, so the label keeps its contrast. */
-.msgs__reply--slack { --slack: color-mix(in srgb, var(--ev-grape) 72%, var(--ink)); background: var(--slack); border-color: var(--slack); color: var(--surface); }
-.msgs__reply--gmail:hover, .msgs__reply--slack:hover { color: var(--surface); filter: brightness(1.08); }
+.msgs__reply--slack { --btn-fill: color-mix(in srgb, var(--ev-grape) 72%, var(--ink)); }
 .msgs__ch { display: inline-flex; align-items: center; gap: 5px; }
 .msgs__ch-icon { width: 14px; height: 14px; object-fit: contain; flex: none; }
 
