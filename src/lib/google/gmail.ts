@@ -1,14 +1,12 @@
 /**
- * Phase 4 — the "Needs a reply" card via Gmail API v1.
+ * Phase 4 — the personal inbox via Gmail API v1.
  *
- * Goal: surface mail actually worth attention. Marketing / social / bulk
- * newsletters are dropped; genuine threads (a shared doc, a recruiter, an
- * "action required", a real person) are kept — read OR unread, because people
- * often read a message and reply later.
+ * Every email in the inbox shows, promotional or not, newest first (2026-12-10; it used to be
+ * curated to "needs a reply", which hid most of the inbox). Bulk mail is only flagged, so the
+ * background AI triage can skip it.
  *
- * Also lets a message be cleared from the card — trashed, or moved to a
- * label ("folder") — since a curated list is only useful if you can act on
- * it from here instead of switching to Gmail.
+ * Also lets a message be cleared — trashed, or moved to a label ("folder") — so the inbox can
+ * be worked from here instead of switching to Gmail.
  */
 
 import "server-only";
@@ -17,7 +15,7 @@ import { gmailConversation, type FullMessage, type GmailApiMessage } from "@/lib
 import { relativeAge } from "@/lib/time";
 import type { ClarifyItem, Reply, Urgency, Waiting } from "@/lib/types";
 import { pickWaiting, WAIT_MAX_DAYS, WAIT_MIN_DAYS, type ThreadLite } from "@/lib/waiting";
-import { cleanSnippet, encodeAddresses, mimeHeader, partsToText, replyRecipient } from "./mail-text";
+import { cleanSnippet, encodeAddresses, mimeHeader, newestPerThread, partsToText, replyRecipient } from "./mail-text";
 import { googleFetch } from "./tokens";
 import { MissingLabelError, similarLabel } from "@/lib/todo-label";
 
@@ -63,7 +61,10 @@ function displayName(from: string): string {
 const MAILER_RE = /(mailer[-_]?daemon|postmaster|bounce[s]?|delivery[-_]?status)@/i;
 const BOT_SENDER_RE = /\[bot\]/i;
 
-/** Bulk / automated mail a human isn't expected to act on. */
+/**
+ * Bulk / automated mail a human isn't expected to act on. A flag only, never a filter: the row
+ * still shows, the background AI triage just leaves it out.
+ */
 function looksLikeBulk(msg: GmailMessage): boolean {
   const labels = msg.labelIds ?? [];
   const important = labels.includes("IMPORTANT");
@@ -117,77 +118,87 @@ function classify(
   return { note: "FYI", urgency: 3 };
 }
 
-/** Enough that a count on the page is the real one on any normal day. */
-const MAX_REPLIES = 20;
+/**
+ * The newest inbox conversations shown. Everything in the inbox counts, but an inbox that's never
+ * archived can hold thousands; past this many the rest is one click away in Gmail.
+ */
+export const MAX_REPLIES = 100;
+/** Gmail answers 429 to too many requests in flight for one user, so metadata reads go in waves. */
+const READ_PARALLEL = 10;
+
+/** `fn` over `items`, at most `limit` at a time, results in the same order. */
+async function inWaves<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        out[i] = { status: "fulfilled", value: await fn(items[i]) };
+      } catch (reason) {
+        out[i] = { status: "rejected", reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
 
 export async function getReplies(): Promise<Reply[]> {
   const listUrl = new URL(`${BASE}/messages`);
   listUrl.searchParams.set("q", config.google.gmailQuery);
-  listUrl.searchParams.set("maxResults", "40");
+  // Messages, newest first; a conversation's newest message stands for it below. A long thread can
+  // take several slots, so this reads past MAX_REPLIES to still fill it.
+  listUrl.searchParams.set("maxResults", String(MAX_REPLIES * 2));
 
   const listRes = await googleFetch(listUrl, {
     next: { revalidate: 90, tags: [GMAIL_TAG] },
   });
   if (!listRes.ok) throw new Error(`Gmail list responded ${listRes.status}`);
   const list = (await listRes.json()) as GmailListResponse;
-  const ids = (list.messages ?? []).map((m) => m.id);
+  const ids = newestPerThread(list.messages ?? []).slice(0, MAX_REPLIES);
   if (ids.length === 0) return [];
 
   const now = new Date();
   // One message that fails to load (deleted mid-request, a dropped connection)
   // drops out on its own instead of turning the whole list into sample mail.
-  const settled = await Promise.allSettled(
-    ids.map(async (id) => {
-      const url = new URL(`${BASE}/messages/${id}`);
-      url.searchParams.set("format", "metadata");
-      for (const h of ["From", "Subject", "List-Unsubscribe", "Precedence"]) {
-        url.searchParams.append("metadataHeaders", h);
-      }
-      const res = await googleFetch(url, {
-        next: { revalidate: 90, tags: [GMAIL_TAG] },
-      });
-      if (!res.ok) throw new Error(`Gmail message ${id} responded ${res.status}`);
-      return (await res.json()) as GmailMessage;
-    }),
-  );
+  const settled = await inWaves(ids, READ_PARALLEL, async (id) => {
+    const url = new URL(`${BASE}/messages/${id}`);
+    url.searchParams.set("format", "metadata");
+    for (const h of ["From", "Subject", "List-Unsubscribe", "Precedence"]) {
+      url.searchParams.append("metadataHeaders", h);
+    }
+    const res = await googleFetch(url, {
+      next: { revalidate: 90, tags: [GMAIL_TAG] },
+    });
+    if (!res.ok) throw new Error(`Gmail message ${id} responded ${res.status}`);
+    return (await res.json()) as GmailMessage;
+  });
   const messages = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   if (messages.length === 0) throw new Error("No Gmail message could be read");
   // Counts only, never content. A quiet shortfall here would just look like less mail.
   if (messages.length < ids.length) console.warn(`Gmail: read ${messages.length} of ${ids.length} messages`);
 
   return messages
-    .filter((msg) => !looksLikeBulk(msg))
     .map<Reply>((msg) => {
       const subject = header(msg, "Subject") || "(no subject)";
       const { note, urgency } = classify(msg, subject);
+      const at = Number(msg.internalDate);
       return {
         id: msg.id,
         threadId: msg.threadId,
         from: displayName(header(msg, "From")),
         subject,
-        age: relativeAge(new Date(Number(msg.internalDate)), now),
+        age: relativeAge(new Date(at), now),
         note,
         snippet: msg.snippet ? cleanSnippet(msg.snippet) : undefined,
         urgency,
         unread: msg.labelIds?.includes("UNREAD") ?? false,
+        ...(Number.isFinite(at) ? { at } : {}),
+        ...(looksLikeBulk(msg) ? { bulk: true } : {}),
       };
     })
-    .sort(
-      (a, b) =>
-        Number(b.unread) - Number(a.unread) ||
-        a.urgency - b.urgency ||
-        ageMinutes(a.age) - ageMinutes(b.age),
-    )
-    .slice(0, MAX_REPLIES);
-}
-
-/** Rough re-parse of "18h" / "2d" back to minutes, for sorting only. */
-function ageMinutes(age: string): number {
-  const n = parseInt(age, 10) || 0;
-  if (age.endsWith("d")) return n * 1440;
-  if (age.endsWith("h")) return n * 60;
-  if (age.endsWith("m")) return n;
-  return 0;
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 }
 
 /* ---------- clearing a message from the card ---------- */

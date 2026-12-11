@@ -117,6 +117,7 @@ export function slackWaiting(input: {
       where: count > 1 ? `${where} · ${count} new` : where,
       text,
       age: relativeAge(new Date(tsNum(m.ts) * 1000), now),
+      at: tsNum(m.ts) * 1000,
       urgency,
       url: m.permalink,
     };
@@ -155,8 +156,9 @@ const BULK_CATEGORIES = ["CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPD
 const AUTOMATED_SENDER = /(no[-_.]?reply|do[-_.]?not[-_.]?reply|notifications?|mailer[-_]?daemon|postmaster|bounce|\[bot\])/i;
 
 /**
- * Mail with no List-Unsubscribe header to go on (Composio's fast fetch has none): drop Gmail's
- * bulk categories and automated senders, unless Gmail itself marked the message important.
+ * Mail with no List-Unsubscribe header to go on (Composio's fast fetch has none): Gmail's bulk
+ * categories and automated senders, unless Gmail itself marked the message important. A flag
+ * only: the row still shows, background AI triage skips it.
  */
 export function looksBulk(m: GmailFetched): boolean {
   const labels = m.labelIds ?? [];
@@ -179,8 +181,15 @@ export function gmailUrl(id: string, account?: string): string {
 }
 
 export function mailWaiting(fetched: GmailFetched[], channel: Exclude<Channel, "slack" | "personal">, account: string | undefined, now: Date): Message[] {
+  // Everything in the inbox shows (2026-12-10); one row per conversation, its newest message.
+  const seen = new Set<string>();
   return fetched
-    .filter((m) => !looksBulk(m))
+    .filter((m) => {
+      const thread = m.threadId ?? m.messageId;
+      if (seen.has(thread)) return false;
+      seen.add(thread);
+      return true;
+    })
     .map((m) => {
       const subject = clip(decode(m.subject || m.preview?.subject || "(no subject)"), 140);
       const { urgency } = mailNote(subject, m.labelIds ?? []);
@@ -195,7 +204,9 @@ export function mailWaiting(fetched: GmailFetched[], channel: Exclude<Channel, "
         where: subject,
         text: body || subject,
         age: relativeAge(when, now),
+        ...(Number.isFinite(when.getTime()) ? { at: when.getTime() } : {}),
         urgency,
+        ...(looksBulk(m) ? { bulk: true } : {}),
         url: gmailUrl(m.messageId, account),
       };
     });

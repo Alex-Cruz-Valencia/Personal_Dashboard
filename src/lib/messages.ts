@@ -1,6 +1,7 @@
 /**
- * One list of messages waiting on me, from every channel: Slack and three Gmail inboxes.
- * Pure, so the page and tests share it.
+ * One list of messages, from every channel: Slack and three Gmail inboxes. Every inbox email shows,
+ * promotional or not, newest first; nothing is curated away (2026-12-10). Pure, so the page and
+ * tests share it.
  *
  * The personal inbox comes from the dashboard's own Gmail connection; Slack, work and school
  * from Composio (`lib/composio/`). `previewMessages()` stands in for those with `?comms=preview`
@@ -39,7 +40,14 @@ export interface Message {
   /** The message itself, a line or two. */
   text: string;
   age: string;
+  /** When it arrived (epoch ms), for newest-first order; `age` stands in when a source has none. */
+  at?: number;
   urgency: Urgency;
+  /**
+   * Email only: newsletters, promotions, social and automated mail. Shown like any other row; it
+   * only means the background AI triage skips it, to keep model calls in budget.
+   */
+  bulk?: boolean;
   /**
    * The AI's read of it, written ahead of time: what it's about and one suggested next step.
    * "leave" means no step to suggest; the summary still shows.
@@ -85,7 +93,9 @@ export function fromReplies(replies: Reply[]): Message[] {
           // The email's own opening lines; the inbox's short label only when Gmail sent none.
           text: r.snippet || r.note,
           age: r.age,
+          ...(r.at !== undefined ? { at: r.at } : {}),
           urgency: r.urgency,
+          ...(r.bulk ? { bulk: true } : {}),
         }]
       : [],
   );
@@ -129,11 +139,19 @@ export function ageMinutes(age: string): number {
   return n * { m: 1, h: 60, d: 1440, w: 10080 }[m[2].toLowerCase() as "m" | "h" | "d" | "w"];
 }
 
-/** Most urgent first, then newest. */
-export function sortMessages(messages: Message[]): Message[] {
-  return [...messages].sort(
-    (a, b) => a.urgency - b.urgency || ageMinutes(a.age) - ageMinutes(b.age),
-  );
+/** How long ago it arrived, in minutes: from `at` when known, else from the `age` label. */
+function minutesAgo(m: Message, now: number): number {
+  return m.at !== undefined ? Math.max(0, (now - m.at) / 60_000) : ageMinutes(m.age);
+}
+
+/** Newest first, like an inbox. Ties (or no time at all) fall back to urgency. */
+export function sortMessages(messages: Message[], now = Date.now()): Message[] {
+  return [...messages].sort((a, b) => minutesAgo(a, now) - minutesAgo(b, now) || a.urgency - b.urgency);
+}
+
+/** Most urgent first, then newest: for picking what to act on (the MCP's focus), not for the list. */
+export function sortByUrgency(messages: Message[], now = Date.now()): Message[] {
+  return [...messages].sort((a, b) => a.urgency - b.urgency || minutesAgo(a, now) - minutesAgo(b, now));
 }
 
 /** Sample Slack, work and school messages for the prototype. Names are made up. */

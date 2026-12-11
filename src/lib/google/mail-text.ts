@@ -79,3 +79,19 @@ export function replyRecipient(headers: { from: string; replyTo: string; to: str
   if (me && addressOf(headers.from) === me.toLowerCase()) return headers.to;
   return headers.replyTo || headers.from;
 }
+
+/**
+ * One message id per conversation, from Gmail's newest-first message list: the newest message
+ * stands for its thread, the way Gmail's inbox shows one row per conversation. Order is kept.
+ */
+export function newestPerThread(list: { id: string; threadId?: string }[]): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const m of list) {
+    const thread = m.threadId ?? m.id;
+    if (seen.has(thread)) continue;
+    seen.add(thread);
+    ids.push(m.id);
+  }
+  return ids;
+}

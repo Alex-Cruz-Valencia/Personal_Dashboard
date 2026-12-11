@@ -60,7 +60,8 @@ export function ReplyQueue({
     aiDraft ? cachedTriage(replies.flatMap((r) => (r.id ? [r.id] : []))) : null,
   );
   const [triageError, setTriageError] = useState(false);
-  const idKey = replies.map((r) => r.id).join(",");
+  // Bulk mail (promotions, newsletters, automated) is listed but not sent for AI suggestions.
+  const idKey = replies.filter((r) => !r.bulk).map((r) => r.id).join(",");
   const reference = referenceLabel(labels);
 
   useEffect(() => {
