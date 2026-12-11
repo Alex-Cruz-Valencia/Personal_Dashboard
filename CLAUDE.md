@@ -513,6 +513,10 @@
   never call Google with a hand-built `Authorization` header. The stored
   `expiresAt` isn't proof a token works: Google invalidated one early on
   2026-09-30 and the dashboard sat on sample mail until this existed.
+  It also queues every Gmail read behind one limiter (8 at a time) and retries rate limits
+  (`lib/google/rate-limit.ts`): Gmail says "slow down" with a 403, which once showed as
+  "rejected the credentials" + Reconnect (2026-12-11, after Messages began reading the whole
+  inbox). A limit that outlasts the retries comes back as a 429, so it reads as rate-limited.
 - A dead Google connection (not connected / no refresh token / `invalid_grant`)
   throws `GoogleAuthError` (`oauth.ts`); `settle` in `dashboard-data.ts`
   surfaces it as `DashboardData.googleReconnect`, and `StaleTag`'s `reconnect`

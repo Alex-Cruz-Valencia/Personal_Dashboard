@@ -24,6 +24,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { assertNoSend } from "./no-send";
 import { GoogleAuthError, refreshAccessToken, type GoogleTokens } from "./oauth";
+import { isRateLimited, Limiter, RATE_RETRIES, retryDelayMs } from "./rate-limit";
 import { retryOnDroppedConnection } from "./retry";
 
 const TOKEN_FILE = join(process.cwd(), ".data", "google-tokens.json");
@@ -122,12 +123,48 @@ export async function googleFetch(input: string | URL, init: RequestInit = {}): 
       init,
     );
 
-  const res = await send(await getGoogleAccessToken());
-  if (res.status !== 401) return res;
+  const call = async () => {
+    const res = await send(await getGoogleAccessToken());
+    if (res.status !== 401) return res;
 
-  const tokens = await readGoogleTokens();
-  if (!tokens?.refreshToken) return res;
-  return send((await refreshOnce(tokens.refreshToken)).accessToken);
+    const tokens = await readGoogleTokens();
+    if (!tokens?.refreshToken) return res;
+    return send((await refreshOnce(tokens.refreshToken)).accessToken);
+  };
+  const run = isGmail(input) ? () => gmailReads.run(call) : call;
+
+  for (let attempt = 0; ; attempt++) {
+    const res = await run();
+    if (res.status !== 403 && res.status !== 429) return res;
+    const body = await res.clone().json().catch(() => null);
+    if (!isRateLimited(res.status, body)) return res;
+    if (attempt >= RATE_RETRIES) return asRateLimit(res, body);
+    await new Promise((r) => setTimeout(r, retryDelayMs(attempt, res.headers.get("retry-after"))));
+  }
+}
+
+/**
+ * Gmail limits each user's reads per second, and one page render asks for Messages (up to 100
+ * emails), Waiting and Clarify at once. Queuing every Gmail read in this instance behind one
+ * limiter keeps a render, or a few quick reloads, under that limit.
+ */
+const GMAIL_PARALLEL = 8;
+const gmailReads = new Limiter(GMAIL_PARALLEL);
+
+function isGmail(input: string | URL): boolean {
+  return new URL(input).hostname === "gmail.googleapis.com";
+}
+
+/**
+ * Gmail says "slow down" with a 403. Callers report a 403 as rejected credentials (with a
+ * Reconnect link), so a limit that outlasts the retries is handed back as the 429 it means.
+ */
+function asRateLimit(res: Response, body: unknown): Response {
+  if (res.status === 429) return res;
+  const headers = new Headers({ "content-type": "application/json" });
+  const retryAfter = res.headers.get("retry-after");
+  if (retryAfter) headers.set("retry-after", retryAfter);
+  return new Response(body == null ? null : JSON.stringify(body), { status: 429, statusText: "Too Many Requests", headers });
 }
 
 export function isGoogleConnected(): Promise<boolean> {
