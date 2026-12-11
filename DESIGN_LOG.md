@@ -4610,7 +4610,8 @@ that Google came back).
 
 ## 2026-12-11 — Proposed: service keys entered in Settings → Connections (Settings phase 2)
 
-**Status.** Proposed, not built. Waiting for the owner's go-ahead.
+**Status.** Built 2026-12-11 as proposed, with one change: Composio keys aren't checked before saving (its
+MCP endpoint is too heavy for a quick probe), and the form says so; the next page load shows whether they work.
 
 **Problem.** Today every key-based source (Todoist, Hevy, Notion, the AI model, Composio) is set up by
 editing `.env.local` and, separately, Vercel's environment settings, then redeploying. Connections can
@@ -4625,7 +4626,7 @@ only list the variable names. A rotated Todoist token means a terminal, a dashbo
 3. **Write-only.** A saved key never comes back to the browser, not even masked: the row says "Saved in
    Settings · Dec 11" with Replace and Remove. Remove asks to confirm (an undo would mean holding the key).
 4. **Checked before it's kept.** Saving makes one read-only call with the new key (Todoist projects, Hevy
-   workout count, Notion data source, Composio account list, model list). A key that fails isn't stored;
+   workout count, Notion data source, model list). A key that fails isn't stored;
    the reason shows in the row.
 5. **Stored encrypted.** AES-256-GCM, like the FatSecret diary tokens, under a new `DASHBOARD_SECRETS_KEY`
    (32 random bytes) that lives only in the environment. Redis on Vercel (`dashboard:keys`), the gitignored

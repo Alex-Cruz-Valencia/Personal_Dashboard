@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
   try {
     if (req.channel === "personal") {
-      if (forceMock || isDemoMode) {
+      if (forceMock || isDemoMode()) {
         return NextResponse.json(previewFull("personal", req.messageId, "Sample sender", "Sample message", "This is sample mail: nothing is connected."));
       }
       if (!features.google) return NextResponse.json({ error: "Connect Google to read mail here." }, { status: 400 });

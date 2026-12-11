@@ -29,9 +29,9 @@ const calls: number[] = [];
 let running: Promise<void> | null = null;
 
 /** Model calls from here need the dashboard's own model. */
-const enabled = () => features.llm && features.google && !isDemoMode && !forceMock;
+const enabled = () => features.llm && features.google && !isDemoMode() && !forceMock;
 /** Reading what's kept doesn't: Claude can fill the store through the MCP with no model set up here. */
-const readable = () => features.google && !isDemoMode && !forceMock;
+const readable = () => features.google && !isDemoMode() && !forceMock;
 
 function takeCall(): boolean {
   const now = Date.now();

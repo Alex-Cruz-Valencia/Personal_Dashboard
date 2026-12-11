@@ -19,12 +19,13 @@ import { getFatSecretNutrition } from "@/lib/fatsecret/data";
 import { getHevyTraining } from "@/lib/hevy/data";
 import { healthPrivateSummary } from "@/lib/privacy";
 import { recordHealthReads } from "@/lib/connection-record";
+import { syncKeys } from "@/lib/keys/store";
 
 export const metadata: Metadata = { title: "Health · Personal Dashboard", description: "Training, recovery, daily energy, and a little space to check in with yourself." };
 export const dynamic = "force-dynamic";
 
 export default async function HealthPage({ searchParams }: PageProps<"/health">) {
-  const [sp, cookieStore] = await Promise.all([searchParams, cookies()]);
+  const [sp, cookieStore] = await Promise.all([searchParams, cookies(), syncKeys()]);
   const settings = parseSettings(sp, {
     dayStart: config.arcFrom, dayEnd: config.arcTo, weatherStart: config.arcFrom,
     ...readStoredSettings(cookieStore.get(PREFS_COOKIE)?.value),

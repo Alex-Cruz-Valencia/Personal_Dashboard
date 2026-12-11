@@ -8,7 +8,7 @@ import { badId, rejectCrossSite } from "@/lib/request-guard";
 /** A note's text, read from Notion when Clarify reaches it. */
 export async function GET(_request: Request, ctx: RouteContext<"/api/clarify/note/[id]">) {
   const { id } = await ctx.params;
-  if (forceMock || isDemoMode) return NextResponse.json({ body: sampleNoteBody(id) });
+  if (forceMock || isDemoMode()) return NextResponse.json({ body: sampleNoteBody(id) });
   if (!features.notion) return NextResponse.json({ error: "Connect Notion first." }, { status: 400 });
   if (!validNotionId(id)) return badId();
   try {

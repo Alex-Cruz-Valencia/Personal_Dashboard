@@ -297,6 +297,14 @@
   (`lib/mcp/last-call.ts`) and Claude chat's Disconnect. Switches write `settings.off` (cookie only);
   `dashboard-data.ts` reads through its `use` map, so an off source is never fetched. Any new source gets a
   `SOURCES` row; one read on My day also gets a `CONNECTION_KEYS` entry and goes through `use`, never `features`.
+- **Keys in Settings** (2026-12-11, phase 2, `lib/keys/`): Todoist, Hevy, Notion, the AI model and Composio keys can be
+  entered in Settings → Connections (`KeyForm.tsx`, `POST /api/settings/keys`). Only `KEY_VARS` (`fields.ts`); the
+  environment always wins (`inEnvironment`). Write-only: the page gets "saved · when", never a value. Each save is checked
+  with one read-only call first (`check.ts`; Composio isn't). AES-256-GCM (`seal.ts`) under `DASHBOARD_SECRETS_KEY`, in
+  Redis `dashboard:keys` or `.data/keys.json`. Off without that key; on Vercel also needs `DASHBOARD_KEYS_IN_UI=true` and
+  Redis (`keysAvailability`). `instrumentation.ts` loads them at startup onto `globalThis` (`overlay.ts`); `syncKeys()`
+  (page renders, Settings, the route) picks up another instance's save within a minute. `config`'s key fields and
+  `features` are getters and `isDemoMode()` is a function, so a save applies at once; never cache them in a module const.
 - **Clarify** (`Clarify.tsx`, opened by a faint "Clarify" in the task card's footer, shown only when
   `DashboardData.clarifyCount` is above zero, with no count on the page): while open (`lib/clarify-open.ts`),
   `ClarifySwap` replaces the calendar and task cards with one wide card (2026-12-06): a sticky list of every item
