@@ -5,11 +5,24 @@
  */
 
 import "server-only";
+import { isKeyVar } from "./keys/fields";
+import { savedValue } from "./keys/overlay";
 
-function str(name: string): string | undefined {
+function envStr(name: string): string | undefined {
   const v = process.env[name];
   return v && v.trim() !== "" ? v.trim() : undefined;
 }
+
+/**
+ * The environment first; for a key that can be entered in Settings → Connections, then the saved
+ * value (`lib/keys/`). Key fields below are getters, so a key saved a moment ago is read at once.
+ */
+function str(name: string): string | undefined {
+  return envStr(name) ?? (isKeyVar(name) ? savedValue(name) : undefined);
+}
+
+/** True when the variable is set in the environment itself (it wins over a saved key). */
+export const inEnvironment = (name: string): boolean => envStr(name) !== undefined;
 
 function num(name: string): number | undefined {
   const v = str(name);
@@ -49,14 +62,14 @@ export const config = {
   },
 
   todoist: {
-    token: str("TODOIST_API_TOKEN"),
+    get token() { return str("TODOIST_API_TOKEN"); },
     /** Todoist filter query for "today's tasks". */
     filter: str("TODOIST_FILTER") ?? "(today | overdue)",
   },
 
   /** Hevy is read only here. Keep this key out of public/demo deployments. */
   hevy: {
-    apiKey: str("HEVY_API_KEY"),
+    get apiKey() { return str("HEVY_API_KEY"); },
   },
 
   /** Application-level food database access; not permission to read a personal diary. */
@@ -114,9 +127,9 @@ export const config = {
 
   /** Any OpenAI-compatible chat API (e.g. Dartmouth Chat). Server-side only. */
   llm: {
-    baseUrl: str("LLM_BASE_URL"),
-    apiKey: str("LLM_API_KEY"),
-    model: str("LLM_MODEL"),
+    get baseUrl() { return str("LLM_BASE_URL"); },
+    get apiKey() { return str("LLM_API_KEY"); },
+    get model() { return str("LLM_MODEL"); },
   },
 
   /**
@@ -126,12 +139,12 @@ export const config = {
    * simply not shown. Reads, plus mark read / archive; nothing that sends (`lib/composio/allowlist.ts`).
    */
   composio: {
-    apiKey: str("COMPOSIO_API_KEY"),
-    slack: str("COMPOSIO_SLACK_ACCOUNT"),
-    workMail: str("COMPOSIO_WORK_GMAIL"),
-    schoolMail: str("COMPOSIO_SCHOOL_GMAIL"),
-    workCalendar: str("COMPOSIO_WORK_CALENDAR"),
-    schoolCalendar: str("COMPOSIO_SCHOOL_CALENDAR"),
+    get apiKey() { return str("COMPOSIO_API_KEY"); },
+    get slack() { return str("COMPOSIO_SLACK_ACCOUNT"); },
+    get workMail() { return str("COMPOSIO_WORK_GMAIL"); },
+    get schoolMail() { return str("COMPOSIO_SCHOOL_GMAIL"); },
+    get workCalendar() { return str("COMPOSIO_WORK_CALENDAR"); },
+    get schoolCalendar() { return str("COMPOSIO_SCHOOL_CALENDAR"); },
     /** The to-do label in each of those inboxes, for Clarify; the personal one's name when unset. */
     workTodoLabel: str("COMPOSIO_WORK_TODO_LABEL"),
     schoolTodoLabel: str("COMPOSIO_SCHOOL_TODO_LABEL"),
@@ -144,8 +157,8 @@ export const config = {
    * source id). Reads, property updates and trash only (`lib/notion/parse.ts`).
    */
   notion: {
-    token: str("NOTION_TOKEN"),
-    intraySource: str("NOTION_INTRAY_SOURCE"),
+    get token() { return str("NOTION_TOKEN"); },
+    get intraySource() { return str("NOTION_INTRAY_SOURCE"); },
   },
 
   /**
@@ -178,14 +191,14 @@ export const config = {
   },
 } as const;
 
-const todoist = Boolean(config.todoist.token);
+// Getters: Todoist, the AI model, Composio, Notion and Hevy can change while the server runs (a key saved in Settings).
+const todoist = () => Boolean(config.todoist.token);
 const google = Boolean(config.google.clientId && config.google.clientSecret);
 const anthropic = Boolean(config.anthropic.apiKey);
-const llm = Boolean(config.llm.baseUrl && config.llm.apiKey && config.llm.model);
 
 /** True when nothing at all is configured — pure reference-reproduction mode. */
-export const isDemoMode =
-  !todoist && !google && !anthropic && config.weather.setting !== "true";
+export const isDemoMode = (): boolean =>
+  !todoist() && !google && !anthropic && config.weather.setting !== "true";
 
 /** Force the frozen mock dataset even when integrations exist (for pixel checks). */
 export const forceMock = process.env.DASHBOARD_FORCE_MOCK === "true";
@@ -193,15 +206,14 @@ export const forceMock = process.env.DASHBOARD_FORCE_MOCK === "true";
 export const features = {
   fatsecretDiary: !forceMock && Boolean(config.fatsecret.consumerKey && config.fatsecret.consumerSecret),
   fatsecret: !forceMock && Boolean(config.fatsecret.clientId && config.fatsecret.clientSecret),
-  hevy: !forceMock && Boolean(config.hevy.apiKey),
-  weather:
-    !forceMock &&
-    config.weather.setting !== "false" &&
-    (config.weather.setting === "true" || todoist || google || anthropic),
-  todoist: !forceMock && todoist,
+  get hevy() { return !forceMock && Boolean(config.hevy.apiKey); },
+  get weather() {
+    return !forceMock && config.weather.setting !== "false" && (config.weather.setting === "true" || todoist() || google || anthropic);
+  },
+  get todoist() { return !forceMock && todoist(); },
   google: !forceMock && google,
   anthropic: !forceMock && anthropic,
-  llm: !forceMock && llm,
-  composio: !forceMock && Boolean(config.composio.apiKey),
-  notion: !forceMock && Boolean(config.notion.token && config.notion.intraySource),
-} as const;
+  get llm() { return !forceMock && Boolean(config.llm.baseUrl && config.llm.apiKey && config.llm.model); },
+  get composio() { return !forceMock && Boolean(config.composio.apiKey); },
+  get notion() { return !forceMock && Boolean(config.notion.token && config.notion.intraySource); },
+};

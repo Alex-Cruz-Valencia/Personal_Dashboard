@@ -4607,3 +4607,45 @@ from the last recorded load (could be stale by hours); return to My day after re
 that Google came back).
 
 **Tradeoffs.** The rail has three targets now; the footer's ⚙ quick menu and the rail's gear both reach Settings.
+
+## 2026-12-11 — Proposed: service keys entered in Settings → Connections (Settings phase 2)
+
+**Status.** Built 2026-12-11 as proposed, with one change: Composio keys aren't checked before saving (its
+MCP endpoint is too heavy for a quick probe), and the form says so; the next page load shows whether they work.
+
+**Problem.** Today every key-based source (Todoist, Hevy, Notion, the AI model, Composio) is set up by
+editing `.env.local` and, separately, Vercel's environment settings, then redeploying. Connections can
+only list the variable names. A rotated Todoist token means a terminal, a dashboard and a deploy.
+
+**Decision (proposed).**
+1. **What can be entered:** Todoist token; Hevy key; Notion token + in-tray data source id; the AI model's
+   base URL, key and model; Composio key + account ids. Not Google's or FatSecret's app credentials, Redis,
+   MCP tokens, or the encryption key itself: infrastructure and sign-in plumbing stay in the environment.
+2. **The environment wins.** A variable set in the environment shows "Set by the environment" and no form,
+   so the deployment's config is never silently overridden.
+3. **Write-only.** A saved key never comes back to the browser, not even masked: the row says "Saved in
+   Settings · Dec 11" with Replace and Remove. Remove asks to confirm (an undo would mean holding the key).
+4. **Checked before it's kept.** Saving makes one read-only call with the new key (Todoist projects, Hevy
+   workout count, Notion data source, model list). A key that fails isn't stored;
+   the reason shows in the row.
+5. **Stored encrypted.** AES-256-GCM, like the FatSecret diary tokens, under a new `DASHBOARD_SECRETS_KEY`
+   (32 random bytes) that lives only in the environment. Redis on Vercel (`dashboard:keys`), the gitignored
+   `.data/keys.json` locally. No secrets key → the forms don't appear.
+6. **Fails closed off localhost.** On Vercel the route also needs `DASHBOARD_KEYS_IN_UI=true`, so the public
+   demo can never accept a key. The route uses `rejectCrossSite`, requires an Origin, and is refused in
+   privacy mode. Keys never reach logs, the MCP, `SourceIssue` text or the page's data.
+7. **How the app reads them.** `config`'s key fields become getters: environment first, then the decrypted
+   store, loaded once per server instance at startup (`instrumentation.ts`) and reloaded on save; other
+   warm instances check a version stamp at most once a minute.
+
+**Reasoning.** Function first: rotating or adding a key should take one paste, where the problem shows.
+Keeping the environment authoritative and the store write-only limits what a stolen browser session gets.
+A key can be replaced through the page, never read back out of it.
+
+**Alternatives.** Push to Vercel's env API (needs a Vercel token with project write: far more power than
+the keys themselves, and a redeploy); keep env-only and improve the copy instructions (phase 1 already did);
+store unencrypted in Redis (a Redis leak becomes every key).
+
+**Tradeoffs.** A second place a key can live, so Connections must say which one is in use. Anyone who can
+open the private deployment can replace a key (Vercel Auth is the gate, as for every write). One more env
+var to set once (`DASHBOARD_SECRETS_KEY`).

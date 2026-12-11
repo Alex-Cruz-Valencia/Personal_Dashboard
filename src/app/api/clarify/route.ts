@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const { timezone } = await resolveLocation();
   const todayIso = isoDateInZone(new Date(), timezone);
   const nowHour = decimalHourInZone(new Date(), timezone);
-  if (forceMock || isDemoMode) {
+  if (forceMock || isDemoMode()) {
     return NextResponse.json({ items: sampleClarifyItems(), todayIso, nowHour, todoLabel: config.google.todoLabel, calendars: SAMPLE_CALENDARS, notion: SAMPLE_NOTE_CHOICES, issues: [], sample: true });
   }
   const { items, calendars, issues } = await loadClarifyQueue(timezone, todayIso, { calendars: true });

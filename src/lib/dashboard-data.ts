@@ -8,6 +8,7 @@ import "server-only";
 import { getDaySummary } from "./anthropic/summary";
 import { sampleClarifyItems } from "./clarify-sample";
 import { config, features, forceMock, isDemoMode } from "./config";
+import { syncKeys } from "./keys/store";
 import { recordLoad } from "./connection-record";
 import { buildConnections, connectionsHealth, issueConnection, mcpStatus, versionInfo, type ConnectionKey, type ConnectionsView, type McpCall } from "./connections";
 import { readMcpLastCall, storeKind as mcpStoreKind } from "./mcp/last-call";
@@ -130,13 +131,15 @@ export async function getDashboardData(
   },
   prefs: NotePrefs = {},
 ): Promise<DashboardData> {
+  // A key another server saved in Settings → Connections (at most one version read a minute).
+  await syncKeys();
   const windDown = prefs.windDown ?? WIND_DOWN_HOUR;
   const noteOpts = { style: prefs.noteStyle, dayEnd: window.dayEnd, windDown, use24: prefs.use24 };
   const arc = { from: window.dayStart, to: window.dayEnd };
   const weatherArc = { from: window.weatherStart, to: window.dayEnd };
 
   // Pure reference-reproduction mode: nothing configured, or explicitly forced.
-  if (forceMock || isDemoMode) {
+  if (forceMock || isDemoMode()) {
     return {
       user: MOCK_USER,
       today: MOCK_TODAY,

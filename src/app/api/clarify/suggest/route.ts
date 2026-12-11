@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     asked.length === 0 || asked.length > MAX_ITEMS || !asked.every(validAsked) || answers.some((a) => a === null) || (answered && asked.length > 1);
 
   // Demo mode: canned answers, no model and no tokens, so the flow can still be tried.
-  if (forceMock || isDemoMode) {
+  if (forceMock || isDemoMode()) {
     const blocked = rejectCrossSite(request);
     if (blocked) return blocked;
     if (bad) return NextResponse.json({ error: "Bad request." }, { status: 400 });

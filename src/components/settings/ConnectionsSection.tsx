@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { envTemplate, GROUPS, rowsIn, type RowState, type SetupKind, type SourceRow } from "@/lib/connection-rows";
 import type { ConnectionKey } from "@/lib/connections";
 import { writePrefs } from "@/lib/prefs-cookie";
-import type { ConnectionsSettings } from "@/lib/settings-connections";
+import type { ConnectionsSettings, KeysView } from "@/lib/settings-connections";
+import { isKeyVar, type KeyVar } from "@/lib/keys/fields";
+import { KeyForm } from "./KeyForm";
 
 const STATE_TEXT: Record<RowState, string> = {
   working: "Working",
@@ -50,7 +52,9 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
     <div className="setp__groups">
       {data.demo ? (
         <p className="setp__banner" role="note">
-          This deployment runs in demo mode: everything you see is sample data and nothing can be connected here.
+          {data.keys.enabled
+            ? "Nothing is connected yet, so everything you see is sample data. Enter a key below to connect a source."
+            : "This deployment runs in demo mode: everything you see is sample data and nothing can be connected here."}
         </p>
       ) : null}
       {note ? (
@@ -72,20 +76,21 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
             </div>
             <ul className="setp__conns">
               {rows.map((r) => (
-                <ConnRow key={r.id} row={r} isOff={r.switchable && shownOff.includes(r.id as ConnectionKey)} onFlip={flip} />
+                <ConnRow key={r.id} row={r} keys={data.keys} isOff={r.switchable && shownOff.includes(r.id as ConnectionKey)} onFlip={flip} />
               ))}
             </ul>
           </section>
         );
       })}
+      {!data.keys.enabled && data.keys.reason && !data.demo ? <p className="setp__hint">{data.keys.reason}</p> : null}
       <p className="setp__hint">
-        A switch stops this browser from reading a source: no reads, no errors. Nothing changes in the service or its keys. Keys are never shown here, only whether each is set.
+        A switch stops this browser from reading a source: no reads, no errors. Nothing changes in the service or its keys. Keys are never shown here, only whether each is set and where.
       </p>
     </div>
   );
 }
 
-function ConnRow({ row, isOff, onFlip }: { row: SourceRow; isOff: boolean; onFlip: (key: ConnectionKey) => void }) {
+function ConnRow({ row, keys, isOff, onFlip }: { row: SourceRow; keys: KeysView; isOff: boolean; onFlip: (key: ConnectionKey) => void }) {
   // A flipped switch shows its new state until the refresh lands.
   const state: RowState = isOff ? "off" : row.state === "off" ? "ready" : row.state;
   const changing = state !== row.state;
@@ -114,7 +119,7 @@ function ConnRow({ row, isOff, onFlip }: { row: SourceRow; isOff: boolean; onFli
             )}
           </span>
         ) : null}
-        <Setup row={row} />
+        <Setup row={row} keys={keys} />
       </div>
       {row.switchable && row.state !== "missing" && row.state !== "signin" && row.state !== "demo" ? (
         <button
@@ -133,8 +138,13 @@ function ConnRow({ row, isOff, onFlip }: { row: SourceRow; isOff: boolean; onFli
 }
 
 /** How to set it up, or what it's set with. */
-function Setup({ row }: { row: SourceRow }) {
+function Setup({ row, keys }: { row: SourceRow; keys: KeysView }) {
   const setup: SetupKind = row.setup;
+  // Keys that can be entered here (Todoist, Notion, Hevy, the AI model, Composio), when this deployment allows it.
+  const keyVars = setup.kind === "env" && setup.vars.every(isKeyVar) ? (setup.vars as readonly KeyVar[]) : null;
+  if (keyVars && keys.enabled && !keyVars.every((v) => keys.vars[v].from === "env")) {
+    return <KeyForm name={row.name} vars={keyVars} keys={keys} open={row.state === "missing" || (row.state === "demo" && keyVars.some((v) => keys.vars[v].from === "none"))} />;
+  }
   if (row.id === "fatsecret" && row.state !== "missing" && row.state !== "demo") {
     return (
       <span className="conn__fix">

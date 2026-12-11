@@ -8,7 +8,7 @@ import { resolveLocation } from "@/lib/location";
 export async function GET() {
   const location = await resolveLocation();
   return NextResponse.json({
-    demoMode: isDemoMode,
+    demoMode: isDemoMode(),
     location,
     integrations: {
       weather: { configured: features.weather, provider: "open-meteo" },

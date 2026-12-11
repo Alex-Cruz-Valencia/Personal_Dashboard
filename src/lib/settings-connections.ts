@@ -1,8 +1,10 @@
 import "server-only";
-import { config, features, forceMock, isDemoMode } from "./config";
+import { config, features, forceMock, inEnvironment, isDemoMode } from "./config";
+import { keySources, type KeysAvailability, type KeyVar } from "./keys/fields";
+import { keysStatus, savedTimes, syncKeys } from "./keys/store";
 import { readRecords } from "./connection-record";
 import { buildRows, googleAccount, type SourceId, type SourceRow } from "./connection-rows";
-import { mcpStatus, versionInfo, type ConnectionKey, type McpStatus, type VersionInfo } from "./connections";
+import { ago, mcpStatus, versionInfo, type ConnectionKey, type McpStatus, type VersionInfo } from "./connections";
 import { diaryConfigured } from "./fatsecret/data";
 import { readDiaryTokens } from "./fatsecret/token-store";
 import { readGoogleTokens } from "./google/tokens";
@@ -13,6 +15,12 @@ export interface ConnectionsSettings {
   rows: SourceRow[];
   google: ReturnType<typeof googleAccount>;
   demo: boolean;
+  /** Keys entered here: whether the forms are on, and per variable where its value comes from (never the value). */
+  keys: KeysView;
+}
+
+export interface KeysView extends KeysAvailability {
+  vars: Record<KeyVar, { from: "env" | "none" } | { from: "saved"; when: string }>;
 }
 
 export interface AdvancedSettings {
@@ -35,7 +43,8 @@ async function maybe<T>(p: Promise<T>): Promise<T | null> {
  * store read each) and what the last page render recorded. It never reads Gmail, Todoist or Hevy.
  */
 export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Promise<ConnectionsSettings> {
-  const demo = forceMock || isDemoMode;
+  await syncKeys();
+  const demo = forceMock || isDemoMode();
   const configured: Record<SourceId, boolean> = {
     todoist: features.todoist,
     calendar: features.google,
@@ -56,7 +65,12 @@ export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Pr
     configured.fatsecret && !demo ? maybe(readDiaryTokens().then((t) => t != null)) : Promise.resolve(false),
   ]);
   const rows = buildRows({ configured, off, records: readRecords(), googleSignedIn: google, fatsecretSignedIn: fatsecret, demo, now: Date.now() });
-  return { rows, google: demo ? "unavailable" : googleAccount(rows, configured.calendar, google), demo };
+  const now = Date.now();
+  const sources = keySources(inEnvironment, savedTimes());
+  const vars = Object.fromEntries(
+    Object.entries(sources).map(([k, v]) => [k, v.from === "saved" ? { from: "saved", when: ago(v.savedAt, now) } : { from: v.from }]),
+  ) as KeysView["vars"];
+  return { rows, google: demo ? "unavailable" : googleAccount(rows, configured.calendar, google), demo, keys: { ...keysStatus(), vars } };
 }
 
 /** Settings → About & advanced: the version, storage and the MCP server. */

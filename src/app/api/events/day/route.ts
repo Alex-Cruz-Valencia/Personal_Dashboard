@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const date = new URL(request.url).searchParams.get("date") ?? "";
   if (!DATE.test(date)) return NextResponse.json({ error: "date must be YYYY-MM-DD" }, { status: 400 });
   // Demo mode: one sample meeting every afternoon, so the warning can be seen.
-  if (forceMock || isDemoMode) return NextResponse.json({ slots: [{ name: "Office hours", start: 15.5, end: 16.5 }] satisfies BusySlot[] });
+  if (forceMock || isDemoMode()) return NextResponse.json({ slots: [{ name: "Office hours", start: 15.5, end: 16.5 }] satisfies BusySlot[] });
   if (!features.google) return NextResponse.json({ slots: [] });
   try {
     const { timezone } = await resolveLocation();

@@ -40,7 +40,7 @@ export interface AiWorkJob {
 const me = () => config.userName ?? "me";
 
 function guard(): void {
-  if (forceMock || isDemoMode) throw new ToolInputError("This dashboard shows sample data; there's nothing to suggest for.");
+  if (forceMock || isDemoMode()) throw new ToolInputError("This dashboard shows sample data; there's nothing to suggest for.");
 }
 
 async function today(): Promise<{ timezone: string; todayIso: string }> {

@@ -13,7 +13,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/clarify/mess
   // Details on demand stay closed while privacy mode is on.
   const hidden = rejectInPrivacy(request);
   if (hidden) return hidden;
-  if (forceMock || isDemoMode) return NextResponse.json({ body: sampleBody((await ctx.params).id) });
+  if (forceMock || isDemoMode()) return NextResponse.json({ body: sampleBody((await ctx.params).id) });
   if (!features.google) return NextResponse.json({ error: "Connect Google first." }, { status: 400 });
   const { id } = await ctx.params;
   if (!validMessageId(id)) return badId();

@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!request.headers.get("origin")) return NextResponse.json({ error: "Not allowed." }, { status: 403 });
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
-  if (!features.todoist || isDemoMode || forceMock) return NextResponse.json({ error: "Not available." }, { status: 400 });
+  if (!features.todoist || isDemoMode() || forceMock) return NextResponse.json({ error: "Not available." }, { status: 400 });
   let body: unknown;
   try {
     body = await request.json();
