@@ -389,8 +389,12 @@
   `today.nowHour`, so `?now=` previews can't fire one. Tab must be open; hidden tabs refresh every 5 min.
 - **One task menu:** date, priority, deadline and project are always set with Todoist's menu.
   `TaskMenu` is the pop-up on an existing task; `TaskFieldsMenu` (same file) is the same thing inside
-  a form, writing nothing itself (`onChange`), and is used by `NewTaskForm` ("+ Add task", the email
-  task form), `TaskDetail`, `Clarify` and Ramble rows. Any new place that makes a task uses it too.
+  a form, writing nothing itself (`onChange`), used by `TaskDetail` and Ramble rows.
+  **Making a task** (2026-12-11) uses `TaskComposer.tsx`, a copy of Todoist's quick add: name, description,
+  chips (Date with calendar/time/repeat, Deadline "In N days" with "after date" shortcuts, Priority,
+  Labels, Duration) and the project under a hairline; set chips wear Todoist's colors with an × (date math in
+  `lib/task-composer.ts`). `NewTaskForm` ("+ Add task", the Messages task form) and Clarify (a suggested task is
+  shown in it, editable in place, and its button adds it) both use it. Any new place that makes a task uses it too.
 - **Top row "simple" / "brief" (2026-10-30):** the same `TopUnified` card without the curve
   (`topuni--simple|brief`). Simple: now, high/low, one rain-or-wind line (`simpleOutlook`). Brief:
   up to four lines from `briefLines()` (`src/lib/weather-brief.ts`): rain window against a meeting,

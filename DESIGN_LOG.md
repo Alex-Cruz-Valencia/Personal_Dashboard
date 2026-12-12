@@ -123,6 +123,41 @@ still reads as a conflict. Turning it on reloads from the server, so the page is
 The city in the weather line and my first name in the greeting stay. Completing a task with its checkbox still
 works, since it needs only the id. The Dashboard MCP isn't affected: it's for Claude, not a screen.
 
+## 2026-12-11 — Suggested tasks look and edit like Todoist's quick add
+
+**Problem** — A suggested task showed up as a sentence ("Make it a task", the title in quotes, a few fact pills). To change one part, like the date or the project, I had to press Change and use a different-looking form. Tasks I make by hand used a third layout. None of them looked like the Todoist I use all day.
+
+**Decision**
+- **One composer, copied from Todoist's quick add** (recorded from the app):
+  - the task name, then the description;
+  - a row of chips: Date, Deadline, Priority, Labels, Duration;
+  - the project at the bottom left, and the button at the right.
+- **Each chip opens its own small menu:**
+  - Date: type a date, Today / Tomorrow / This weekend / Next week, a month calendar, a time, and repeats.
+  - Deadline: "3 days / 1 week / 1 month after date", or a calendar.
+  - Priority: P1–P4 flags.
+  - Labels: checkboxes, or type a new one.
+  - Project: search, with sections.
+- **Set chips show their value in Todoist's colors,** each with an × to clear it:
+  - date by nearness: today green, tomorrow orange, this week purple;
+  - the deadline in purple, "In 4 days";
+  - the flag in its priority color.
+- **In Clarify, a task suggestion *is* the composer,** filled in by the AI. Any part can be edited in place. The button ("Add task, clear email") adds it as shown, and edits still count as corrections for the learning loop.
+- **"+ Add task" and the Messages task form use the same composer.**
+
+**Reasoning**
+- Seeing the task exactly as it will land in Todoist makes a wrong project or date obvious at a glance.
+- Fixing it is one click on that chip, not a mode switch.
+- One layout everywhere means nothing to relearn.
+
+**Alternatives considered**
+- **Keep the sentence card and restyle the Change form:** still two steps to fix one field.
+- **Parse dates and priorities typed into the name** (Todoist's inline highlighting): more fragile. Typed dates still work in the Date menu, where Todoist parses them.
+
+**Tradeoffs / open questions**
+- Reminders, attachments and location aren't here. The REST API can't set them on this plan, so they stay in Todoist.
+- Duration only sticks when the date has a time (Todoist's rule), and the composer says so.
+
 ## 2026-12-11 — The AI learns from every change; email is archived, never deleted; other choices one click away
 
 **Problem** — Four frictions after a week of real use:

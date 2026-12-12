@@ -3520,3 +3520,125 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
   .clarify__alt { transition: none; }
 }
 @media (max-width: 520px) { .ailearned { margin: 0 16px 12px; } .aiscore { margin-left: 0; } }
+
+/* ============================================================================
+   TASK COMPOSER (2026-12-11): Todoist's quick add, used wherever a task is made or a suggested
+   task is reviewed (`TaskComposer.tsx`). Name and description, a row of chips that each open a
+   small menu, then the project and the buttons under a hairline. Set chips show their value in
+   Todoist's colors (date by nearness, deadline purple, the P1–P4 flags) with an × to clear.
+   ============================================================================ */
+.tcomp {
+  position: relative; display: grid; gap: 2px; padding: 10px 12px 0; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); transition: border-color .12s ease;
+}
+.tcomp:focus-within { border-color: var(--ink-faint); }
+.tcomp.is-off { opacity: .75; }
+.tcomp__name, .tcomp__desc { width: 100%; border: 0; outline: none; background: none; color: var(--ink); font: inherit; padding: 0; }
+.tcomp__name { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.tcomp__desc { font-size: 13px; line-height: 1.45; color: var(--ink-soft); resize: none; overflow: hidden; min-height: 19px; }
+.tcomp__name::placeholder, .tcomp__desc::placeholder { color: var(--ink-faint); font-weight: 500; }
+.tcomp__chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 10px; }
+.tcomp__chipwrap { position: relative; }
+.tcomp__chip {
+  display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink-soft);
+  font-size: 13px; background: var(--surface); --tone: var(--ink-soft);
+}
+.tcomp__chip:hover, .tcomp__chip.is-open { background: var(--row-hover); }
+.tcomp__chip-main { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 8px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; max-width: 240px; }
+.tcomp__chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcomp__chip.is-set { color: var(--tone); font-weight: 600; }
+.tcomp__chip.is-set .tcomp__chip-main { padding-right: 4px; }
+.tcomp__chip-x { width: 22px; height: 100%; border: 0; background: none; color: var(--ink-faint); font-size: 15px; line-height: 1; cursor: pointer; border-radius: 0 6px 6px 0; }
+.tcomp__chip-x:hover:not(:disabled) { color: var(--ink); }
+.tcomp__ico { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; }
+.tcomp__ico svg { width: 16px; height: 16px; }
+/* Todoist's colors, held to readable text against the surface. */
+.tcomp__tone--today { --tone: color-mix(in srgb, var(--ev-basil) 80%, var(--ink)); }
+.tcomp__tone--tomorrow { --tone: color-mix(in srgb, var(--ev-tangerine) 80%, var(--ink)); }
+.tcomp__tone--week { --tone: color-mix(in srgb, var(--ev-grape) 85%, var(--ink)); }
+.tcomp__tone--later { --tone: var(--ink); }
+.tcomp__tone--late { --tone: var(--negative); }
+.tcomp__tone--deadline { --tone: color-mix(in srgb, var(--ev-grape) 85%, var(--ink)); color: var(--tone); }
+.tcomp__tone--p1, .tcomp__flag--p1 { --tone: var(--todo-p1); color: var(--todo-p1); }
+.tcomp__tone--p2, .tcomp__flag--p2 { --tone: var(--todo-p2); color: var(--todo-p2); }
+.tcomp__tone--p3, .tcomp__flag--p3 { --tone: var(--todo-p3); color: var(--todo-p3); }
+.tcomp__flag--p4 { color: var(--ink-soft); }
+.tcomp__tone--label { --tone: var(--ink); }
+.tcomp__chip.is-set.tcomp__tone--p1, .tcomp__chip.is-set.tcomp__tone--p2, .tcomp__chip.is-set.tcomp__tone--p3 { color: var(--ink); }
+.tcomp__chip.is-set.tcomp__tone--p1 .tcomp__ico { color: var(--todo-p1); }
+.tcomp__chip.is-set.tcomp__tone--p2 .tcomp__ico { color: var(--todo-p2); }
+.tcomp__chip.is-set.tcomp__tone--p3 .tcomp__ico { color: var(--todo-p3); }
+.tcomp__date--today { color: color-mix(in srgb, var(--ev-basil) 80%, var(--ink)); }
+.tcomp__date--tomorrow { color: color-mix(in srgb, var(--ev-tangerine) 80%, var(--ink)); }
+.tcomp__date--weekend { color: var(--todo-p3); }
+.tcomp__date--nextweek { color: color-mix(in srgb, var(--ev-grape) 85%, var(--ink)); }
+
+.tcomp__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0 -12px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.tcomp__project {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; max-width: 320px;
+}
+.tcomp__project span:not(.tcomp__hash):not(.tcomp__caret) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcomp__project:hover:not(:disabled) { background: var(--row-hover); }
+.tcomp__project.is-missing { color: var(--negative); }
+.tcomp__hash { font-weight: 700; }
+.tcomp__caret { font-size: 10px; color: var(--ink-faint); }
+.tcomp__send { display: flex; gap: 8px; margin-left: auto; }
+.tcomp__cancel, .tcomp__add { height: 32px; padding: 0 14px; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border: 0; }
+.tcomp__cancel { background: var(--surface-2); color: var(--ink); }
+.tcomp__cancel:hover:not(:disabled) { background: var(--row-hover); }
+.tcomp__add { --btn-fill: var(--accent); background: var(--btn-fill); color: var(--surface); }
+.tcomp__add:hover:not(:disabled) { background: var(--btn-fill-hover, var(--btn-fill)); }
+.tcomp__add:disabled { opacity: .45; cursor: default; }
+
+/* The small menus under each chip. */
+.tcomp__pop {
+  position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; width: 264px; max-width: calc(100vw - 32px); padding: 6px;
+  display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-pop);
+  color: var(--ink); font-size: 13px; font-weight: 400;
+}
+.tcomp__pop--narrow { width: 200px; }
+.tcomp__pop--up { top: auto; bottom: calc(100% + 4px); }
+.tcomp__type { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.tcomp__type:focus { outline: none; border-color: var(--ink-faint); }
+.tcomp__hint { margin: 0; padding: 2px 6px; font-size: 12px; color: var(--ink-soft); }
+.tcomp__list { display: grid; }
+.tcomp__list--scroll { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.tcomp__list + .tcomp__cal, .tcomp__cal + .tcomp__pop-foot, .tcomp__pop-foot + .tcomp__list { border-top: 1px solid var(--line); padding-top: 6px; }
+.tcomp__row {
+  display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 13px; color: var(--ink); text-align: left; cursor: pointer;
+}
+.tcomp__row:hover, .tcomp__row:focus-visible { background: var(--row-hover); }
+.tcomp__row.is-on { font-weight: 700; }
+.tcomp__row--section { padding-left: 26px; color: var(--ink-soft); }
+.tcomp__row input[type=checkbox] { accent-color: var(--accent); }
+.tcomp__row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcomp__row-meta { font-size: 12px; color: var(--ink-faint); }
+.tcomp__check { color: var(--accent); font-weight: 700; }
+.tcomp__cal { display: grid; gap: 4px; }
+.tcomp__cal-head { display: flex; align-items: center; gap: 2px; padding: 0 4px; }
+.tcomp__cal-month { flex: 1; font-weight: 700; font-size: 13px; }
+.tcomp__cal-head button { width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--ink-soft); font: inherit; font-size: 15px; cursor: pointer; }
+.tcomp__cal-head button:hover:not(:disabled) { background: var(--row-hover); color: var(--ink); }
+.tcomp__cal-head button:disabled { opacity: .35; cursor: default; }
+.tcomp__cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.tcomp__cal-dow { font-size: 11px; color: var(--ink-faint); padding: 2px 0; }
+.tcomp__cal-day {
+  height: 30px; border: 0; border-radius: 50%; background: none; font: inherit; font-size: 12.5px; color: var(--ink); cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.tcomp__cal-day:hover:not(:disabled) { background: var(--row-hover); }
+.tcomp__cal-day:disabled { color: var(--ink-faint); opacity: .55; cursor: default; }
+.tcomp__cal-day.is-today { color: var(--negative); font-weight: 700; }
+.tcomp__cal-day.is-on { background: var(--accent); color: var(--surface); font-weight: 700; }
+.tcomp__pop-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tcomp__foot-btn, .tcomp__time {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border: 1px solid var(--line); border-radius: 6px;
+  background: none; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
+}
+.tcomp__foot-btn:hover, .tcomp__foot-btn.is-on { background: var(--row-hover); }
+.tcomp__time { cursor: default; padding: 0 6px; }
+.tcomp__time input { border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; min-width: 0; }
+@media (max-width: 520px) { .tcomp__pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; } }
+.tcomp__hint--inline { padding: 0 0 8px; }
