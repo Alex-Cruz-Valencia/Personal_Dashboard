@@ -1,6 +1,7 @@
 import { cleanOff, type ConnectionKey } from "./connections";
 import { DAY_PARTS, type DayPart } from "./day-part";
 import { DEFAULT_SPLIT, parseSplit } from "./split";
+import { DEFAULT_LAYOUT, parseLayout, type Placement } from "./widgets";
 
 /** The weathers ⚙ Sky weather offers: sky themes never draw cloud cover or fog. */
 const SKY_PICKS = ["clear", "drizzle", "rain", "storm", "snow"] as const;
@@ -115,6 +116,10 @@ export interface DashboardSettings {
   privacy: Privacy;
   /** The calendar's share of the calendar + tasks row on wide screens, in percent (`lib/split.ts`). */
   split: number;
+  /** Prototype: "widgets" makes the area under the top card a grid of resizable widgets (`lib/widgets.ts`). */
+  layout: "classic" | "widgets";
+  /** The widgets' order and sizes, used when `layout` is "widgets". */
+  widgets: Placement[];
 }
 
 /**
@@ -149,6 +154,8 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   off: [],
   privacy: "off",
   split: DEFAULT_SPLIT,
+  layout: "classic",
+  widgets: DEFAULT_LAYOUT,
 };
 
 /** Settings as rendered: the theme already resolved (see `shownTheme`). */
@@ -237,6 +244,9 @@ export function parseSettings(
     off: cleanOff(base.off),
     privacy: pick(searchParams.privacy, ["on", "off"], base.privacy),
     split: parseSplit(searchParams.split, parseSplit(base.split, DEFAULT_SPLIT)),
+    layout: pick(searchParams.layout, ["classic", "widgets"], base.layout),
+    // Only ever from the cookie, like `off`.
+    widgets: base.widgets,
   };
 }
 
@@ -322,6 +332,8 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   if (Array.isArray(obj.off)) out.off = cleanOff(obj.off);
   if (obj.privacy === "on" || obj.privacy === "off") out.privacy = obj.privacy;
   if (typeof obj.split === "number") out.split = parseSplit(obj.split, DEFAULT_SPLIT);
+  if (obj.layout === "classic" || obj.layout === "widgets") out.layout = obj.layout;
+  if (Array.isArray(obj.widgets)) out.widgets = parseLayout(obj.widgets);
   return out;
 }
 

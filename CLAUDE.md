@@ -113,6 +113,18 @@
 - **Source logos** (2026-12-03): `SourceMark.tsx` puts a 14px full-color Todoist / Google Calendar logo
   (`public/icons/todoist.svg`, `google-calendar.svg`) before the task and calendar headings; on by default,
   ⚙ Source logos (`settings.sourceLogos`, `?logos=off`) → `data-logos` on `.morning` hides them.
+- **Widgets layout (prototype, 2026-12-11):** ⚙ Layout (`settings.layout`, `?layout=widgets`, default classic)
+  swaps the Messages strip, `SplitColumns` and `WeekStrip` for `WidgetGrid.tsx`: a fixed 12-col grid, 72px
+  rows; each `Placement` has its own x/y/w/h and nothing reflows (`lib/widgets.ts`: `fits`, `moveTo`,
+  `resizeTo` stop at neighbours; `parseLayout` places old order-only layouts). Saved as `settings.widgets`.
+  Editing: sticky bar, blueprint cells + drop preview, pointer gestures measured from their start in page
+  coords (no feedback loop), edge handles, size menu, gallery, "−" with `offerUndo`. Messages is a widget
+  (`MessagesStrip widget`, needs comms). Phone width: reading order, 2 columns, no editing; widgets
+  with min width ≥3 always span both (`narrowSpan(w, id)`).
+  **Forms:** `widgetForm(id, w, h)` → `data-form` tokens + `useWidgetSize()` (`WidgetSize.tsx` context):
+  calendar agenda/row/day/ahead (`CalendarWidget.tsx`, `lib/calendar-agenda.ts`), tasks short/narrow/wide/list,
+  messages strip/compact/full/narrow; CSS in "WIDGET FORMS" at the end of `globals.css`. A new size rule
+  needs a form, not a squeeze.
 - **Hiding banners:** × on an all-day banner hides it from `DayCalendar` only (`lib/banner-state.ts`,
   localStorage `dashboard_hidden_banners`, 90 days, with undo). Never writes to Google.
 - **All-day events**: `getAllDayEvents()` → `DashboardData.allDay` (banners in `DayCalendar`), and

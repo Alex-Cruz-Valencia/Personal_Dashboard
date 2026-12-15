@@ -18,6 +18,129 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-11 — Widgets, round four: a design for every size
+
+**Problem / trigger** — Resizing worked, but the calendar, tasks and Messages were one layout squeezed or
+stretched: at three columns task names wrapped a word per line, at two rows a widget was mostly heading,
+a 12-column calendar was one empty day column, and Messages rows wrapped their buttons into stacks.
+
+**Decision** — Each of the three has named *forms*, chosen from its size (`widgetForm` in
+`lib/widgets.ts`, set as `data-form` and read by `useWidgetSize`), and every size it allows maps to one:
+- *Calendar*: under 5 rows or 4 columns it's an **agenda** — what's left today, with "Free until 12:00pm ·
+  2h" rows between events (free time to wind-down, like the day view's gaps); wide and short, those rows
+  run side by side as tiles. From 4×5 it's the hour grid; from 9 columns the grid gets a **Coming up**
+  panel with the next days that have events (from the week data already loaded).
+- *Tasks*: 2–3 rows → one line per task and "+ Add task" moves into the heading; 3 columns → no project
+  line or count, footer keeps Add and Clarify; 8+ columns → project on the task's own line, like Todoist.
+- *Messages*: 1 row → the channel tabs; 7+ columns and 5+ rows → full rows (text and AI line held to two
+  lines, actions beside); anything between → **compact** rows (who · subject · when, one line of text) whose
+  actions appear when you open the row, which already shows the whole message with its own buttons.
+- Minimums changed to match: calendar 3×2 (was 4×5, now usable as an agenda), tasks 3×2. On a phone,
+  where half a row is ~140px, the calendar, tasks, Messages and week always take the full width.
+
+**Reasoning** — Phone widgets don't scale one layout; small, medium and large are different designs of the
+same purpose (iOS Calendar's Up Next vs. its day list). The forms keep each widget's job — what's next,
+what to do, who's waiting — doable at every size, and the content decides, not the pixels.
+
+**Alternatives considered** — Forbid more sizes (simpler, but small calendars and short task lists are
+useful); a multi-day hour grid when wide (much larger change to `DayCalendar`); hover-only message
+actions (fail on touch).
+
+**Tradeoffs / open questions** — Compact Messages need one click before acting. The agenda doesn't
+support dragging tasks onto it (the hour grid does). Forms are by grid cells, so a very narrow window
+still uses the desktop form until the phone breakpoint.
+
+## 2026-12-11 — Widgets, round three: a fixed grid you can see
+
+**Problem / trigger** — Using round two: resizing glitched uncontrollably, especially while scrolling; the
+auto-reflow got in the way; there was no way to see where a widget could go; Messages wasn't a widget; and
+the wiggle didn't read well as "edit mode".
+
+**Decision** —
+- *Fixed positions.* Each widget has its own cell (x, y) on the 12-column grid. Moving or resizing one never
+  moves another: a drop on taken cells is refused (the preview turns red and the widget glides back), and
+  resizing stops at a neighbour or the grid's edge. Shrinking leaves the gap for you to fill.
+- *Blueprint.* Editing shows every cell as a dashed tile, plus four spare rows below to move or grow into;
+  while dragging, the landing spot is outlined in the accent (or red when blocked).
+- *No wiggle.* Editing is signalled by a sticky "Editing layout" bar with Add / Reset / Done, the blueprint
+  behind a lightly tinted grid, and widgets outlined with their content dimmed. Nothing moves on its own.
+- *Messages is a widget.* The Messages card lives on the grid (min 4×1): one row is the old strip of channel
+  tabs; from three rows the messages list shows and scrolls inside it; narrow widths stack each row.
+- *Glitch fix.* The resize was computed from the widget's live position, which dense packing kept changing as
+  it grew, so the size flip-flopped; the slide animation made it worse. Both gestures now work from where the
+  pointer started, in page coordinates (so scrolling mid-gesture, by wheel or by holding near the window's
+  edge, behaves), against the layout as it was when the gesture began.
+
+**Reasoning** — A fixed grid is what makes a blueprint meaningful: what you see is where it stays. It's
+Android's launcher model rather than iOS's flow, which suits a desktop dashboard where you arrange once.
+
+**Alternatives considered** — Keep reflow but slow it down (still surprising); push neighbours down on
+collision like react-grid-layout (the "auto adjusting" that was in the way); a subtler wiggle.
+
+**Tradeoffs / open questions** — Gaps stay until you fill them. Phone width ignores positions (reading order,
+two columns) and arranging is offered on the wide grid only. A size that doesn't fit where the widget sits is
+greyed out in the size menu; move it somewhere roomier first.
+
+## 2026-12-11 — Widgets, round two: editing them the way a phone does
+
+**Problem / trigger** — Feedback on the first prototype: copy how phones do widgets. Moving one should
+visibly push the others out of the way; each widget needs a smallest size that's still useful; and the edit
+UI felt unfriendly (a heavy sheet over every card, arrow buttons, a plain dropdown to add one).
+
+**Decision** — Borrowed from both phones:
+- *iOS:* press and hold any widget (or Edit widgets) to enter a jiggle mode where content stays visible; a
+  "−" badge removes one, with Undo; a chip names its size (Small / Medium / Large, or Custom) and opens a size
+  menu with those named sizes; a gallery shows a live preview of the widget at the picked size before adding
+  it; Done, Esc or a click on empty space ends editing. Small widgets are about square (2×2), Medium twice as
+  wide, Large twice as tall again. On a phone-width screen the grid has two columns, so small widgets pair up.
+- *Android:* each widget declares its smallest useful size and its largest (like `minResizeWidth` /
+  `maxResizeWidth`), and handles on the right edge, bottom edge and corner resize it one cell at a time
+  between them. The size menu also steps width and height and says the limits.
+- *Both:* dragging uses pointer events (so touch works too): the widget follows the finger, the one under it
+  gives up its place, and every other widget glides to its new spot (FLIP animation; none with reduced motion).
+
+Minimums, with the reason: calendar 4×5 (narrower cuts event names to a word; shorter shows about three
+hours), tasks 3×3 (heading plus two or three tasks), week 6×3 (seven day columns), small widgets 2×2.
+
+**Reasoning** — Order-based reflow is how iOS behaves and needs no collision engine: the grid fills in
+order, so moving one widget shifts the rest predictably. Ranges plus named sizes give Android's freedom
+without losing iOS's easy defaults.
+
+**Alternatives considered** — Free placement on cells with push-down compaction (Android's launcher,
+react-grid-layout): leaves the holes and overlaps to manage. Keeping HTML5 drag: no touch, and no live reflow.
+
+**Tradeoffs / open questions** — While editing on touch, the page scrolls only by dragging a widget near the
+top or bottom edge. Dense packing can still pull a small widget into a gap ahead of a big one. Per-widget
+options (which calendars Next up reads, how many Focus tasks) are the next step if this direction sticks.
+
+## 2026-12-11 — Prototype: cards as widgets (`?layout=widgets`)
+
+**Problem / trigger** — A PM Projects task: phone home-screen widgets make the home screen powerful; could the
+dashboard be a set of connections, each offering widgets that can be resized in height and width, within limits?
+
+**Decision** — An opt-in Layout → Widgets (⚙, ⌘K, `?layout=widgets`). Under the top card and Messages line, the
+cards become a 12-column grid of fixed 72px rows. Each widget lists the widths and heights it allows; Edit
+widgets lets you drag one to a new place (or use ← →), drag its corner to resize (it snaps to the nearest
+allowed size), step width and height with − / +, remove it, or add one from a tray that offers only widgets
+whose connection is on. Besides the calendar, tasks and week, four new small widgets: Next up, Focus (the same
+ranking as Claude's `get_focus`), Messages (counts by channel) and Weather. They show more lines as they get
+taller. The arrangement lives in the `dashboard_prefs` cookie, so the server draws it with no jump. Narrow
+screens stack every widget at its height. Classic stays the default.
+
+**Reasoning** — Allowed sizes per widget are how phone widgets work, and they keep content from breaking: a
+calendar can't be made two columns wide. Snapping over free resizing keeps the grid tidy without a collision
+engine; CSS grid's dense flow fills gaps the way a home screen reflows. Offering widgets by connection follows
+the task's "dashboard as a bunch of connections" idea and reuses the Connections switches.
+
+**Alternatives considered** — Free-form drag-anywhere canvases (react-grid-layout style): more power, a new
+dependency, and overlapping layouts to manage. Three fixed sizes (S/M/L) only: simpler, but the task asked for
+height and width separately. Saving per browser in localStorage: the page would draw the default first.
+
+**Tradeoffs / open questions** — Prototype. Dragging to reorder is mouse only (HTML5 drag); touch uses the
+arrows. The Messages line stays above the grid because it opens in place and doesn't fit a fixed cell. Dense
+flow can reorder visually around a big widget. Small widgets are read-only; whether they should act (complete
+the Focus task, open a message) is the next question.
+
 ## 2026-12-11 — Follow-up: Settings looks like the rest of the dashboard
 
 **Problem / trigger** — Reviewing the first Settings page, it read as a different product: a flat canvas with
