@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { shownTheme, use24Hour, type DashboardSettings, type ShownSettings } from "@/lib/settings";
 import { footLeft, footRight } from "@/lib/format";
 import { sceneSky, skyHour } from "@/lib/day-part";
@@ -29,6 +30,9 @@ import { WeatherCard } from "./WeatherCard";
 import { WeatherScene } from "./WeatherScene";
 import { WeekStrip } from "./WeekStrip";
 import { DashboardNav } from "./DashboardNav";
+import { WidgetGrid } from "./WidgetGrid";
+import { CalendarWidget } from "./CalendarWidget";
+import { FocusGlance, InboxGlance, NextUpGlance, WeatherGlance } from "./GlanceWidgets";
 import { PrivacyControl, PrivacyProvider } from "./Privacy";
 
 interface DashboardProps {
@@ -61,6 +65,32 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
   const pageScene = settings.motion === "on" && settings.background === "scene";
   // Privacy mode: `data` is already redacted on the server (page.tsx); here nothing opens details or writes a placeholder back.
   const privacy = chosen.privacy === "on";
+  const messageList = [
+    ...attachTriage([...data.messages, ...(data.sources.email === "live" ? fromReplies(data.replies) : [])], data.triage),
+    ...(!commsPreview || data.comms ? [] : privacy ? previewMessages().map(redactMessage) : previewMessages()),
+  ];
+  // A failed source shows why, never sample rows that look like yours.
+  const calendarCard = (
+    <DayCalendar
+      headExtra={comms && data.sources.calendar === "live" ? <CalendarAlerts agenda={data.agenda} okShared={data.okConflicts} nowHour={data.today.nowHour} todayIso={data.today.iso} theme={settings.theme} use24={use24} /> : null}
+      agenda={data.sources.calendar === "mock" ? [] : data.agenda}
+      error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
+      allDay={data.allDay}
+      arc={data.arc}
+      today={data.today}
+      settings={settings}
+      frozen={frozen || data.today.preview === true}
+      editable={data.sources.calendar === "live" && !privacy}
+      source={data.sources.calendar}
+      reconnect={data.googleReconnect}
+      tomorrow={tomorrow}
+      sunset={data.weather.sunset}
+      forecast={data.weather.tomorrow}
+    />
+  );
+  const taskCard = (
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
+  );
   return (
     <PrivacyProvider on={privacy}>
     <FocusProvider nowHour={data.today.nowHour} hideName={privacy}>
@@ -140,12 +170,9 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           ) : null}
 
           {/* Sample rows never count as things that need you; the notice above says what's missing. */}
-          {comms ? (
+          {settings.layout === "widgets" && comms ? null : comms ? (
             <MessagesStrip
-              messages={[
-                ...attachTriage([...data.messages, ...(data.sources.email === "live" ? fromReplies(data.replies) : [])], data.triage),
-                ...(data.comms ? [] : privacy ? previewMessages().map(redactMessage) : previewMessages()),
-              ]}
+              messages={messageList}
               canTask={data.canAddTasks && !privacy}
               todayIso={data.today.iso}
               waiting={data.waiting}
@@ -172,30 +199,69 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           />
           )}
 
+          {settings.layout === "widgets" ? (
+          <ClarifySwap ai={data.ai}>
+            <WidgetGrid
+              saved={settings.widgets}
+              have={{
+                calendar: data.sources.calendar !== "off",
+                tasks: data.sources.tasks !== "off",
+                week: data.week !== null,
+                messages: comms || data.sources.email === "live",
+                comms,
+                weather: true,
+              }}
+              widgets={{
+                messages: comms ? (
+                  <MessagesStrip
+                    key="messages"
+                    widget
+                    messages={messageList}
+                    canTask={data.canAddTasks && !privacy}
+                    todayIso={data.today.iso}
+                    waiting={data.waiting}
+                    nudges={data.nudges}
+                    aiDraft={data.ai && !privacy}
+                    theme={settings.theme}
+                  />
+                ) : null,
+                calendar: (
+                  <CalendarWidget
+                    key="calendar"
+                    day={calendarCard}
+                    agenda={data.sources.calendar === "mock" ? [] : data.agenda}
+                    allDay={data.allDay}
+                    today={data.today}
+                    windDown={settings.windDown}
+                    use24={use24}
+                    week={data.week}
+                    source={data.sources.calendar}
+                    reconnect={data.googleReconnect}
+                    error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
+                    frozen={frozen || data.today.preview === true}
+                  />
+                ),
+                tasks: <Fragment key="tasks">{taskCard}</Fragment>,
+                week: data.week ? <WeekStrip key="week" days={data.week} use24={use24} gcal={settings.calLook === "google"} /> : null,
+                next: <NextUpGlance key="next" agenda={data.sources.calendar === "mock" ? [] : data.agenda} nowHour={data.today.nowHour} use24={use24} />,
+                focus: <FocusGlance key="focus" tasks={data.sources.tasks === "mock" ? [] : data.tasks} todayIso={data.today.iso} nowHour={data.today.nowHour} />,
+                inbox: <InboxGlance key="inbox" messages={messageList} />,
+                weather: <WeatherGlance key="weather" weather={data.weather} />,
+              }}
+            />
+          </ClarifySwap>
+          ) : (
+          <>
           <ClarifySwap ai={data.ai}>
           <SplitColumns split={settings.split}>
-            {/* A failed source shows why, never sample rows that look like yours. */}
-            <DayCalendar
-              headExtra={comms && data.sources.calendar === "live" ? <CalendarAlerts agenda={data.agenda} okShared={data.okConflicts} nowHour={data.today.nowHour} todayIso={data.today.iso} theme={settings.theme} use24={use24} /> : null}
-              agenda={data.sources.calendar === "mock" ? [] : data.agenda}
-              error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
-              allDay={data.allDay}
-              arc={data.arc}
-              today={data.today}
-              settings={settings}
-              frozen={frozen || data.today.preview === true}
-              editable={data.sources.calendar === "live" && !privacy}
-              source={data.sources.calendar}
-              reconnect={data.googleReconnect}
-              tomorrow={tomorrow}
-              sunset={data.weather.sunset}
-              forecast={data.weather.tomorrow}
-            />
-            <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
+            {calendarCard}
+            {taskCard}
           </SplitColumns>
           </ClarifySwap>
 
           {data.week ? <WeekStrip days={data.week} use24={use24} gcal={settings.calLook === "google"} /> : null}
+          </>
+          )}
 
           <Footline
             left={footLeft(data.agenda, data.today.nowHour)}

@@ -3520,3 +3520,255 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
   .clarify__alt { transition: none; }
 }
 @media (max-width: 520px) { .ailearned { margin: 0 16px 12px; } .aiscore { margin-left: 0; } }
+
+/* ============================================================
+   WIDGETS LAYOUT (prototype, `?layout=widgets`, `WidgetGrid.tsx`, `lib/widgets.ts`)
+   A 12-column grid of fixed cells. Each widget sits at its own cell (inline grid-column / grid-row);
+   nothing reflows. Phone width ignores positions and pairs widgets in reading order. Token-only.
+   ============================================================ */
+.wgrid-wrap { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.wgrid__bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 28px; flex-wrap: wrap; }
+.wgrid__edit { font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-soft); background: none; border: 0; padding: 4px 6px; border-radius: var(--radius-sm); cursor: pointer; opacity: 0.7; }
+.wgrid__edit:hover, .wgrid__edit:focus-visible { opacity: 1; color: var(--ink); background: var(--row-hover); }
+
+.wgrid { --wunit: 72px; position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 1), var(--wunit)); grid-auto-rows: var(--wunit); gap: var(--gap); }
+.widget { position: relative; z-index: 1; min-width: 0; min-height: 0; container-type: size; }
+.widget > .card, .widget > .msgs { height: 100%; max-height: none; min-height: 0; display: flex; flex-direction: column; overflow: hidden; margin: 0; }
+.widget > .card .card__body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.widget > .vcal { height: 100% !important; }
+.widget > .week { overflow: auto; }
+/* Messages as a widget: one row is the strip; taller, the list scrolls inside it. */
+.widget > .msgs { justify-content: flex-start; align-items: stretch; flex-wrap: nowrap; }
+.widget > .msgs .msgs__body { flex: 1; min-height: 0; overflow-y: auto; }
+.widget[data-h="1"] > .msgs { justify-content: center; }
+.widget[data-form~="strip"] > .msgs .msgs__body { display: none; }
+
+/* Edit mode: a sticky bar says so, the grid shows as a blueprint, and widgets sit on it as outlined
+   tiles with their content still readable. No motion. */
+.wgrid-wrap--editing .wgrid__bar { position: sticky; top: 8px; z-index: 30; justify-content: flex-start; padding: 8px 10px 8px 16px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.wgrid__mode { margin-right: auto; display: flex; flex-direction: column; line-height: 1.25; }
+.wgrid__mode strong { font-size: 13px; color: var(--ink); }
+.wgrid__mode span { font-size: 12px; color: var(--ink-soft); }
+.wgrid-wrap--editing .wgrid { padding: 10px; margin: -10px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.wgrid__cell { z-index: 0; border-radius: 6px; border: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--surface) 35%, transparent); }
+.wgrid__drop { z-index: 0; border-radius: var(--radius); border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; }
+.wgrid__drop--blocked { border-color: var(--negative); background: color-mix(in srgb, var(--negative) 16%, transparent); }
+.wgrid-wrap--editing .widget { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.wgrid-wrap--editing .widget > :is(.card, .msgs) { pointer-events: none; outline: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -1.5px; }
+.wgrid-wrap--editing .widget > :is(.card, .msgs) > * { opacity: 0.72; }
+.wgrid-wrap--editing .widget:hover > :is(.card, .msgs) { outline-color: var(--accent); outline-width: 2px; }
+.widget--moving { z-index: 20; cursor: grabbing; opacity: 0.9; }
+.widget--moving > :is(.card, .msgs) { box-shadow: var(--shadow-pop); }
+.wgrid--moving, .wgrid--moving * { cursor: grabbing !important; }
+.wgrid--resizing, .wgrid--resizing * { user-select: none; }
+.widget--resizing > :is(.card, .msgs) { outline: 2px solid var(--accent) !important; }
+
+.widget__remove { position: absolute; top: -9px; left: -9px; z-index: 6; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; line-height: 1; cursor: pointer; box-shadow: var(--shadow-pop); }
+.widget__remove:hover, .widget__remove:focus-visible { background: var(--negative); border-color: var(--negative); color: var(--surface); }
+.widget__chip { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; box-shadow: var(--shadow-pop); font-variant-numeric: tabular-nums; }
+.widget__chip:hover, .widget__chip[aria-expanded="true"], .widget--resizing .widget__chip { border-color: var(--accent); }
+@container (max-height: 80px) { .widget__chip { left: auto; right: 22px; bottom: 50%; transform: translateY(50%); } }
+
+.widget__handle { position: absolute; z-index: 5; touch-action: none; }
+.widget__handle--w { top: 12px; bottom: 12px; right: -8px; width: 16px; cursor: ew-resize; }
+.widget__handle--h { left: 12px; right: 12px; bottom: -8px; height: 16px; cursor: ns-resize; }
+.widget__handle--both { right: -8px; bottom: -8px; width: 24px; height: 24px; cursor: nwse-resize; }
+.widget__handle--w::after, .widget__handle--h::after { content: ""; position: absolute; border-radius: 999px; background: var(--accent); }
+.widget__handle--w::after { top: 50%; left: 6px; width: 4px; height: 28px; margin-top: -14px; }
+.widget__handle--h::after { left: 50%; top: 6px; height: 4px; width: 28px; margin-left: -14px; }
+.widget__handle--both::after { content: ""; position: absolute; right: 8px; bottom: 8px; width: 10px; height: 10px; border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); border-bottom-right-radius: 3px; }
+@container (max-height: 80px) { .widget__handle--w::after { height: 18px; margin-top: -9px; } }
+
+.widget__menu { position: absolute; left: 50%; top: calc(100% - 4px); transform: translateX(-50%); z-index: 25; width: 270px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-pop); cursor: default; text-align: left; }
+.widget--menu { z-index: 22; }
+.widget__menu-head { display: flex; align-items: center; justify-content: space-between; }
+.widget__menu-head strong { font-size: 14px; }
+.widget__x { font: inherit; font-size: 18px; line-height: 1; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-soft); cursor: pointer; }
+.widget__x:hover { background: var(--row-hover); color: var(--ink); }
+.widget__presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.widget__preset { flex: 1 1 0; min-width: 64px; font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.widget__preset:hover:not(:disabled) { background: var(--row-hover); color: var(--ink); }
+.widget__preset:disabled { opacity: 0.4; cursor: not-allowed; }
+.widget__preset--on { border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.widget__preset-icon rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.widget__preset--on .widget__preset-icon rect { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) 15%, transparent); }
+.widget__stepper, .widget__nudge { display: grid; grid-template-columns: 1fr 28px 92px 28px; align-items: center; gap: 6px; font-size: 13px; }
+.widget__nudge { grid-template-columns: 1fr repeat(4, 28px); }
+.widget__stepper-label { color: var(--ink-soft); }
+.widget__stepper-value { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.widget__stepper-value small { font-weight: 400; color: var(--ink-soft); font-size: 11px; }
+.widget__btn { font: inherit; font-size: 15px; line-height: 1; width: 28px; height: 28px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.widget__btn:hover:not(:disabled) { background: var(--row-hover); }
+.widget__btn:disabled { opacity: 0.35; cursor: default; }
+.widget__note { margin: 0; font-size: 11px; color: var(--ink-soft); }
+
+.wgrid__empty { z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1.5px dashed var(--line); border-radius: var(--radius); color: var(--ink-soft); background: var(--surface); }
+.wgrid__empty p { margin: 0; }
+
+/* The gallery: pick a widget, see it at the chosen size, add it. */
+.wgal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--ink) 28%, transparent); }
+.wgal__sheet { width: min(760px, 100%); max-height: calc(100vh - 48px); overflow: auto; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow-pop); }
+.wgal__head { display: flex; align-items: center; justify-content: space-between; }
+.wgal__body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; }
+.wgal__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wgal__item { width: 100%; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--ink); cursor: pointer; }
+.wgal__item span { font-size: 12px; color: var(--ink-soft); }
+.wgal__item:hover { background: var(--row-hover); }
+.wgal__item--on { border-color: var(--accent); font-weight: 600; }
+.wgal__preview { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.wgal__stage { position: relative; }
+.wgal__widget { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.wgal__add { align-self: stretch; padding: 10px; font-size: 13px; }
+@media (max-width: 640px) { .wgal__body { grid-template-columns: minmax(0, 1fr); } }
+
+/* Glance widgets: more lines appear as the widget gets taller. */
+.glance { padding: 14px 16px; gap: 4px; justify-content: flex-start; }
+.glance__tag { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.glance__main { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.glance__main--big { font-size: 30px; font-weight: 600; line-height: 1.1; }
+.glance__main--quiet { color: var(--ink-soft); font-weight: 500; }
+/* Small (about square): the name may take three lines. */
+@container (max-width: 200px) { .glance__main { -webkit-line-clamp: 3; font-size: 15px; } }
+.glance__sub { margin: 0; font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.glance__more { display: none; min-height: 0; overflow: hidden; margin: 6px 0 0; padding: 8px 0 0; list-style: none; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink); }
+.glance__more li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
+.glance__more span { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+@container (min-height: 200px) { .glance__more { display: block; } }
+
+/* Phone width: two columns like a phone's widget grid, in reading order; small widgets pair up.
+   Arranging needs the wide grid, so editing is offered there only. */
+@media (max-width: 900px) {
+  .wgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .widget { grid-column: span var(--wn) !important; grid-row: span var(--h) !important; }
+  .wgrid__bar, .wgrid__cell, .wgrid__drop { display: none; }
+}
+
+/* ============================================================
+   WIDGET FORMS (`widgetForm` in lib/widgets.ts → `data-form` on .widget, `useWidgetSize`)
+   Each widget has a designed look at every size it allows, not a squeezed one. Small widgets
+   (two or three rows) tighten their headings; the forms below change what's shown.
+   ============================================================ */
+.widget:is([data-h="2"], [data-h="3"]) > .card .card__head { padding: 12px 16px 8px; }
+.widget:is([data-h="2"], [data-h="3"]) > .card .card__body { padding: 0 14px 10px; }
+.widget > .card .card__title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Calendar: "agenda" (short or narrow) — what's left of today, with free time ---- */
+.vagenda__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; }
+.vagenda__allday { list-style: none; margin: 0 4px 8px; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.vagenda__allday .vcal__banner { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.vagenda__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; align-content: start; }
+.vagenda__event, .vagenda__free { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; width: 100%; padding: 6px 8px; }
+.vagenda__event { --kind: var(--mark-meeting); text-align: left; border: 0; background: none; border-radius: var(--radius-sm); color: var(--ink); font: inherit; cursor: pointer; align-items: start; }
+.vagenda__event--focus { --kind: var(--mark-focus); }
+.vagenda__event--personal { --kind: var(--mark-personal); }
+.vagenda__event[data-color] { --kind: var(--ev); }
+.vagenda__event:hover, .vagenda__event--on { background: var(--row-hover); }
+.vagenda__event:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.vagenda__event--free { opacity: 0.72; }
+.vagenda__time { display: grid; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.35; }
+.vagenda__end { font-size: 11.5px; font-weight: 400; color: var(--ink-faint); }
+.vagenda__event--now .vagenda__time { color: var(--accent); }
+.vagenda__what { display: grid; gap: 1px; min-width: 0; padding-left: 10px; border-left: 3px solid var(--kind); }
+.vagenda__name, .vagenda__where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vagenda__name { font-size: 14px; font-weight: 500; line-height: 1.35; }
+.vagenda__where { font-size: 12px; color: var(--ink-soft); }
+.vagenda__free { font-size: 12.5px; color: var(--ink-faint); padding-top: 3px; padding-bottom: 3px; }
+.vagenda__free .vagenda__time { font-weight: 500; color: var(--ink-faint); font-size: 12px; }
+.vagenda__free-label { padding-left: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vagenda__none { padding: 8px; font-size: 13px; color: var(--ink-soft); }
+/* Two rows: the next thing or two, no end times or places. */
+.widget[data-h="2"] .vagenda__end, .widget[data-h="2"] .vagenda__where { display: none; }
+.widget[data-h="2"] .vagenda__allday { margin-bottom: 4px; }
+/* Narrow (3 columns): the time stacks above the name. */
+@container (max-width: 250px) {
+  .vagenda__event, .vagenda__free { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .vagenda__end { display: none; }
+  .vagenda__free-label { padding-left: 0; }
+  .vagenda__free .vagenda__time { display: none; }
+  .vagenda .card__count { display: none; }
+}
+/* Wide but short ("row"): the rows run side by side and scroll sideways. */
+.vagenda--row .vagenda__body { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.vagenda--row .vagenda__body { display: flex; flex-direction: column; }
+.vagenda--row .vagenda__rows { flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(190px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 6px; }
+.vagenda--row .vagenda__rows > li { min-height: 0; display: flex; }
+.vagenda--row .vagenda__event, .vagenda--row .vagenda__free { align-content: start; }
+.vagenda--row .vagenda__event, .vagenda--row .vagenda__free { grid-template-columns: minmax(0, 1fr); gap: 3px; height: 100%; }
+.vagenda--row .vagenda__event { border: 1px solid var(--line); }
+.vagenda--row .vagenda__free { border: 1px dashed var(--line); border-radius: var(--radius-sm); }
+.vagenda--row .vagenda__free .vagenda__time { display: none; }
+.vagenda--row .vagenda__free-label { padding-left: 0; white-space: normal; }
+.vagenda--row .vagenda__time { grid-auto-flow: column; justify-content: start; gap: 6px; }
+
+/* ---- Calendar: "ahead" (9+ columns) — the hour grid with the coming days beside it ---- */
+.widget > .card.calwide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 30%); }
+.calwide > .card.vcal { height: 100% !important; min-height: 0; max-height: none; margin: 0; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; backdrop-filter: none; }
+.calahead { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); padding: 18px 14px 14px; }
+.calahead__title { margin: 0 6px 12px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.calahead__none { margin: 0 6px; font-size: 13px; color: var(--ink-soft); }
+.calahead__day { margin-bottom: 14px; }
+.calahead__date { margin: 0 6px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.calahead__date span { color: var(--ink); }
+.calahead__day ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.calahead__ev { --kind: var(--mark-meeting); display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 8px; width: 100%; padding: 4px 6px; border: 0; background: none; border-radius: var(--radius-sm); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.calahead__ev[data-color] { --kind: var(--ev); }
+.calahead__ev:hover { background: var(--row-hover); }
+.calahead__ev:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.calahead__time { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.calahead__name { font-size: 13px; padding-left: 8px; border-left: 3px solid var(--kind); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Tasks ---- */
+.widget > .column--tasks { position: relative; }
+.widget > .column--tasks .tasks__add { white-space: nowrap; }
+/* Under ~4 columns the heading keeps its name; the count goes. */
+@container (max-width: 340px) { .column--tasks .card__count { display: none; } }
+/* "short" (2–3 rows): one line per task; adding moves into the heading. */
+.widget[data-form~="short"] .tasks .task { padding-top: 7px; padding-bottom: 7px; }
+.widget[data-form~="short"] .tasks .task__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.widget[data-form~="short"] .tasks .task__meta { display: none; }
+.widget[data-form~="short"] .column--tasks .card__count { display: none; }
+.widget[data-form~="short"] .column--tasks .card__head { padding-right: 190px; }
+.widget[data-form~="short"] .tasks__adds { position: absolute; top: 12px; right: 16px; padding: 0; border: 0; gap: 14px; }
+.widget[data-form~="short"] .tasks__adds .tasks__clarify { display: none; }
+/* "narrow" (3 columns): no project line or count; the footer keeps Add and Clarify. */
+.widget[data-form~="narrow"] .tasks .task__place { display: none; }
+.widget[data-form~="narrow"] .column--tasks .card__count { display: none; }
+.widget[data-form~="narrow"] .tasks__adds { gap: 12px; padding-left: 16px; padding-right: 16px; }
+.widget[data-form~="narrow"] .tasks__adds > :not(:first-child):not(.tasks__clarify) { display: none; }
+.widget[data-form~="narrow"] .tasks .task__meta:empty { display: none; }
+.widget[data-form~="short"][data-form~="narrow"] .column--tasks .card__head { padding-right: 46px; }
+.widget[data-form~="short"][data-form~="narrow"] .tasks__adds > :not(:first-child) { display: none; }
+.widget[data-form~="short"][data-form~="narrow"] .tasks__adds .tasks__add:first-child { font-size: 0; }
+.widget[data-form~="short"][data-form~="narrow"] .tasks__adds .tasks__add:first-child::before { content: "+"; font-size: 20px; line-height: 1; }
+/* "wide" (8+ columns): the project sits on the task's own line, like Todoist's list. */
+.widget[data-form~="wide"] .tasks .task__body { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 20px; }
+.widget[data-form~="wide"] .tasks .task__meta { margin-top: 0; flex-wrap: nowrap; }
+.widget[data-form~="wide"] .tasks .task__meta:empty { display: none; }
+
+/* ---- Messages ---- */
+/* Any size: the heading and channel tabs stay on one line; tabs scroll sideways if they run out of room. */
+.widget > .msgs .msgs__bar { flex-wrap: nowrap; min-width: 0; }
+.widget > .msgs .msgs__tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 0 1 auto; }
+.widget > .msgs .msgs__tab { flex: none; }
+/* The fade sits over spare padding when the tabs fit, and over the cut tab when they don't. */
+.widget > .msgs .msgs__tabs { padding-right: 22px; mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); }
+.widget > .msgs .msgs__bar .attn__title { flex: none; }
+.widget[data-form~="strip"][data-form~="narrow"] .msgs__bar .attn__title { display: none; }
+/* "compact": a line of who and when, a line of what; the actions open with the row. */
+.widget[data-form~="compact"] .msgs__body { margin-top: 6px; }
+.widget[data-form~="compact"] .msgs__row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 0 8px 12px; }
+.widget[data-form~="compact"] .msgs__row::before { top: 10px; bottom: 10px; }
+.widget > .msgs .msgs__meta { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.widget > .msgs .msgs__from { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 0 auto; max-width: 60%; }
+.widget > .msgs .msgs__where { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; }
+.widget > .msgs .msgs__ch, .widget > .msgs .msgs__age { flex: none; }
+.widget[data-form~="compact"] .msgs__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; font-size: 13.5px; }
+.widget[data-form~="compact"] .msgs__sug { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+/* Closed rows carry no buttons; opening one shows the message with its own actions under it. */
+.widget[data-form~="compact"] .msgs__row > .msgs__acts { display: none; }
+.widget[data-form~="compact"] .msgs__full .msgs__acts, .widget[data-form~="compact"] .msgs__full .rq__btn { justify-content: flex-start; }
+.widget[data-form~="compact"][data-h="2"] .msgs__sug { display: none; }
+.widget[data-form~="narrow"] .msgs__where { display: none; }
+/* "full" (7+ columns, 5+ rows): text and the AI line held to two lines each; actions beside. */
+.widget[data-form~="full"] .msgs__row:not(.msgs__row--read) .msgs__text, .widget[data-form~="full"] .msgs__sug { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@container (max-width: 760px) { .widget[data-form~="full"] .msgs__row { grid-template-columns: minmax(0, 1fr); } .widget[data-form~="full"] .msgs__acts { justify-content: flex-start; } }
