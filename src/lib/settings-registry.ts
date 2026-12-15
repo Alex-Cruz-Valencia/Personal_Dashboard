@@ -75,7 +75,7 @@ export interface HourDef extends Base {
 /** Rendered by its own component: event alerts (a browser permission) and the calendar width (dragged). */
 export interface CustomDef extends Base {
   kind: "custom";
-  id: "alerts" | "split";
+  id: "alerts" | "split" | "widgets";
   /** Cookie fields it owns, so a section reset clears them too. */
   keys: readonly (keyof DashboardSettings)[];
   params: readonly string[];
@@ -112,6 +112,12 @@ export const SETTINGS: readonly SettingDef[] = [
     when: (s) => s.surface === "glass",
   },
   { kind: "choice", section: "appearance", key: "sourceLogos", params: ["logos"], label: "Source logos", description: "The Todoist and Google Calendar marks before the task and calendar headings.", pages: DAY, options: [["color", "On"], ["off", "Off"]] },
+  { kind: "choice", section: "appearance", key: "layout", params: ["layout"], label: "Layout", description: "Preview: Widgets turns the cards under the top card into a grid you can rearrange and resize.", pages: DAY, quick: true, options: [["classic", "Classic"], ["widgets", "Widgets"]] },
+  {
+    kind: "custom", section: "appearance", id: "widgets", keys: ["widgets"], params: [], label: "Widgets", description: "Which widgets show, in what order and size. Change them with Edit widgets on My day.", pages: DAY,
+    when: (s) => s.layout === "widgets",
+    hiddenNote: () => "Widgets appears when Layout is Widgets.",
+  },
   { kind: "choice", section: "appearance", key: "calLook", params: ["cal"], label: "Calendar look", description: "The dashboard's own calendar blocks, or Google Calendar's.", pages: DAY, options: [["dashboard", "Dashboard"], ["google", "Google"]] },
 
   // Scenery

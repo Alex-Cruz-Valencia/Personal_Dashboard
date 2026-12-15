@@ -113,7 +113,10 @@ export function MessagesStrip({
   theme,
   canTask,
   todayIso,
+  widget = false,
 }: {
+  /** In the widgets layout: always the open card (the widget's size decides how much shows), no Collapse. */
+  widget?: boolean;
   messages: Message[];
   /** Todoist is connected: "Make task" is offered. */
   canTask: boolean;
@@ -226,7 +229,7 @@ export function MessagesStrip({
     );
   }
 
-  const open = expanded && live.length > 0 && !privacy;
+  const open = (widget || expanded) && live.length > 0 && !privacy;
   return (
     <section className={`attn msgs${open ? " msgs--open" : ""}`} aria-label="Messages">
       {open ? (
@@ -260,9 +263,11 @@ export function MessagesStrip({
             </span>
           </button>
         ) : null}
-          <button type="button" className="msgs__all" aria-expanded aria-controls="msgs-list" onClick={() => toggle(false)}>
-            Collapse
-          </button>
+          {widget ? null : (
+            <button type="button" className="msgs__all" aria-expanded aria-controls="msgs-list" onClick={() => toggle(false)}>
+              Collapse
+            </button>
+          )}
         </div>
       ) : (
         <div className="msgs__bar">

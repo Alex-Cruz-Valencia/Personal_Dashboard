@@ -1,5 +1,6 @@
 "use client";
 
+import { sameLayout } from "@/lib/widgets";
 import { useRouter } from "next/navigation";
 import { offerUndo } from "@/lib/undo";
 import { readPrefs, replacePrefs, writePrefs } from "@/lib/prefs-cookie";
@@ -154,6 +155,17 @@ function Control({
     );
   }
   if (def.id === "alerts") return <EventAlertsField bare />;
+  if (def.id === "widgets") {
+    const atDefault = sameLayout(settings.widgets, DEFAULT_SETTINGS.widgets);
+    return (
+      <div className="setp__inline">
+        <span className="setp__value">{settings.widgets.length} placed</span>
+        <button type="button" className="rq__btn" disabled={atDefault} onClick={() => update({ widgets: DEFAULT_SETTINGS.widgets })}>
+          {atDefault ? "Default widgets" : "Reset widgets"}
+        </button>
+      </div>
+    );
+  }
   // The calendar width is dragged on My day; here it can only be read and put back.
   const atDefault = settings.split === DEFAULT_SETTINGS.split;
   return (
