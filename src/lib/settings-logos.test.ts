@@ -22,3 +22,16 @@ describe("source logos setting", () => {
     expect(parseSettings({}, { sourceLogos: "off" }).sourceLogos).toBe("off");
   });
 });
+
+describe("tab title setting", () => {
+  it("defaults to counts only and reads ?tabtitle=", () => {
+    expect(parseSettings({}).tabTitle).toBe("counts");
+    expect(parseSettings({ tabtitle: "names" }).tabTitle).toBe("names");
+    expect(parseSettings({ tabtitle: "loud" }).tabTitle).toBe("counts");
+  });
+
+  it("keeps a valid stored value and drops a bad one", () => {
+    expect(readStoredSettings(JSON.stringify({ tabTitle: "off" })).tabTitle).toBe("off");
+    expect(readStoredSettings(JSON.stringify({ tabTitle: "x" })).tabTitle).toBeUndefined();
+  });
+});

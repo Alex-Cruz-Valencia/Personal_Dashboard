@@ -8,6 +8,7 @@ import { ClockCard } from "./ClockCard";
 import { TempCurve } from "./TempCurve";
 import { WeatherScene } from "./WeatherScene";
 import { AmbientClock } from "./Ambient";
+import { glanceSource } from "@/lib/ambient-glance";
 
 /**
  * EXPERIMENT. One card for the top row: the greeting and the clock across the top, the weather
@@ -49,7 +50,7 @@ export function TopUnified({ data, settings, theme, frozen }: { data: DashboardD
           </div>
         </div>
         <div className="hello__time">
-          <AmbientClock today={today} weather={weather} use24={use24Hour(settings)} theme={theme} frozen={frozen} settings={settings}>
+          <AmbientClock today={today} weather={weather} use24={use24Hour(settings)} theme={theme} frozen={frozen} settings={settings} glance={glanceSource(data, settings.ambientGlance)}>
             <ClockCard today={today} use24={use24Hour(settings)} frozen={frozen} />
           </AmbientClock>
         </div>

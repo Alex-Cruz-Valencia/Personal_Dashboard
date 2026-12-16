@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   gmailLink,
@@ -20,6 +20,8 @@ import type { Priority } from "@/lib/types";
 import type { Theme } from "@/lib/settings";
 import type { Reply } from "@/lib/types";
 import { NewTaskForm, type TaskDraft } from "./NewTaskForm";
+import { DraftGaps } from "./DraftGaps";
+import { findPlaceholders } from "@/lib/draft-placeholders";
 import { Popover } from "./Popover";
 
 /**
@@ -262,7 +264,7 @@ function Suggestion({
   return (
     <div className={`rq__ai rq__ai--${s.action}`}>
       <span className="rq__ai-text">
-        <span className="rq__ai-kicker">Suggested:</span> <strong>{name}</strong>
+        <span className="rq__ai-kicker" title="AI suggestion · may be wrong">Suggested:</span> <strong>{name}</strong>
         {s.action === "reply" && s.label ? <span className="rq__ai-then">, then file to {s.label}</span> : null}
         {s.reason ? <span className="rq__ai-why"> · {s.reason}</span> : null}
         {yourCall ? <span className="rq__ai-why"> · From a person, so it&apos;s your call: Archive is below.</span> : null}
@@ -296,6 +298,8 @@ export function DraftPanel({
   const [phase, setPhase] = useState<"idle" | "drafting" | "ready" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const spots = findPlaceholders(text);
 
   const generate = async () => {
     setError(null);
@@ -366,9 +370,12 @@ export function DraftPanel({
             rows={7}
             maxLength={8000}
             aria-label="Draft reply"
+            ref={area}
+            aria-invalid={spots.length ? true : undefined}
             onChange={(e) => setText(e.target.value)}
             disabled={phase === "saving" || phase === "saved"}
           />
+          {phase === "saved" ? null : <DraftGaps spots={spots} textarea={area} />}
           <p className="rq__hint">AI draft. Read it before you send; nothing is sent from here.</p>
           <div className="rq__actions">
             {phase === "saved" && url ? (
@@ -383,7 +390,7 @@ export function DraftPanel({
                 ) : null}
               </>
             ) : (
-              <button type="button" className="rq__btn rq__btn--primary" disabled={phase === "saving" || !text.trim()} onClick={save}>
+              <button type="button" className="rq__btn rq__btn--primary" disabled={phase === "saving" || !text.trim() || spots.length > 0} onClick={save}>
                 {phase === "saving" ? "Saving…" : "Save to Gmail drafts"}
               </button>
             )}
