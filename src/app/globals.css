@@ -3111,41 +3111,28 @@ a:hover { color: var(--ink); text-decoration: underline; }
    rest: no outline fill, the name in soft ink, and a check in the channel-tinted badge where its
    count was. "All clear" sits where "Show all" does. Same padding and 28px row as the full bar, so
    the page doesn't move when the last message goes. Token-only; the tint is each channel's --ev-*. */
-.msgs__zero { gap: 6px; }
-.msgs__zchip {
-  display: inline-flex; align-items: center; gap: 7px; padding: 4px 5px 4px 10px; border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; line-height: 1.3; box-sizing: border-box;
-}
-.msgs__zchip .msgs__chip-label { color: var(--ink-soft); }
-.msgs__zcheck {
-  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; flex: none;
-  color: var(--ink-soft); background: color-mix(in srgb, var(--bar) 16%, transparent);
-}
 .msgs__check { display: block; }
-.msgs__allclear { margin: 0 0 0 auto; padding: 5px 4px; font-size: 13px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+.msgs__allclear { margin: 0; padding: 5px 0; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+.msgs__allmark { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.msgs__allmark .msgs__check { width: 11px; height: 11px; }
+.msgs__who { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--ink-faint); }
+.msgs__allclear .msgs__who::before { content: "·"; margin-right: 8px; }
 .msgs__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.morning--clean .msgs__zero { gap: 6px; }
-@media (max-width: 600px) {
-  .morning--clean .msgs__zero { margin-left: 0; }
-  /* Phones: "All clear" stays beside the heading; the chips take the line below. */
-  .msgs--clear:not(.widget > *) .msgs__zero { order: 1; flex-basis: 100%; }
-}
 /* A taller widget's empty body: one quiet check and a line, centered in the space the rows would take. */
 .msgs__calm { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-top: 1px solid var(--line); color: var(--ink-soft); }
 .msgs__calm-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .msgs__calm-mark .msgs__check { width: 16px; height: 16px; }
 .msgs__calm-text { font-size: 13.5px; font-weight: 500; }
-/* The settle, once, when the last message is cleared in this tab: the chips ease back and their checks
-   draw in one after another, then "All clear" fades up. Nothing moves on a page that loads clear. */
+/* The settle, once, when the last message is cleared in this tab: "All clear" fades up and its check
+   draws in. Nothing moves on a page that loads clear. */
 @keyframes msgs-settle-in { from { opacity: 0; transform: translateY(2px); } }
 @keyframes msgs-check-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.msgs--settle .msgs__zchip { animation: msgs-settle-in 360ms cubic-bezier(.2, .7, .3, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.msgs--settle .msgs__zcheck path { stroke-dasharray: 1; animation: msgs-check-draw 320ms ease-out both; animation-delay: calc(var(--i, 0) * 70ms + 180ms); }
-.msgs--settle .msgs__allclear, .msgs--settle .msgs__calm { animation: msgs-settle-in 420ms ease-out both; animation-delay: 360ms; }
+.msgs--settle .msgs__allmark path { stroke-dasharray: 1; animation: msgs-check-draw 320ms ease-out both; animation-delay: 180ms; }
+.msgs--settle .msgs__allclear, .msgs--settle .msgs__calm { animation: msgs-settle-in 420ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .msgs--settle .msgs__zchip, .msgs--settle .msgs__zcheck path, .msgs--settle .msgs__allclear, .msgs--settle .msgs__calm { animation: none; }
+  .msgs--settle .msgs__allmark path, .msgs--settle .msgs__allclear, .msgs--settle .msgs__calm { animation: none; }
 }
-.morning--still .msgs--settle :is(.msgs__zchip, .msgs__zcheck path, .msgs__allclear, .msgs__calm) { animation: none; }
+.morning--still .msgs--settle :is(.msgs__allmark path, .msgs__allclear, .msgs__calm) { animation: none; }
 
 /* ============================================================
    CLAUDE CHAT ALLOW PAGE (/mcp/approve) — token-only
@@ -3920,14 +3907,7 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 /* All clear: one line at any width; the chips fade off the edge rather than wrap. A taller widget says it
    in its body, so the bar's own "All clear" steps aside there. Narrow ones have no room for the chips:
    the short names stand in as one line ("Work · School · Personal"), under the body's line or after "All clear". */
-.widget > .msgs .msgs__zero { flex-wrap: nowrap; overflow: hidden; min-width: 0; flex: 0 1 auto; padding-right: 22px; mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); }
-.widget > .msgs .msgs__zchip { flex: none; }
 .widget:not([data-form~="strip"]) > .msgs--clear .msgs__allclear { display: none; }
-.msgs__who { display: none; font-weight: 500; }
-.widget[data-form~="narrow"] > .msgs--clear .msgs__zero { display: none; }
-.widget[data-form~="narrow"] > .msgs--clear .msgs__who { display: block; }
-.widget[data-form~="strip"][data-form~="narrow"] > .msgs--clear .msgs__allclear { margin-left: 0; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-.widget[data-form~="strip"][data-form~="narrow"] > .msgs--clear .msgs__who { overflow: hidden; text-overflow: ellipsis; }
 .msgs__calm .msgs__who { font-size: 12.5px; }
 /* "compact": a line of who and when, a line of what; the actions open with the row. */
 .widget[data-form~="compact"] .msgs__body { margin-top: 6px; }
@@ -3965,6 +3945,7 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
   .vcal__event-title, .morning--clean .vcal__event-title { font-size: 13.5px; }
   .vcal__event-time, .vcal__event-where { font-size: 12.5px; }
   .vcal__hour-label { font-size: 12px; }
+  .vcal__body { grid-template-columns: 64px minmax(0, 1fr); }
   .vcal__upnext-go { font-size: 15px; }
   .week__meta { font-size: 12.5px; }
   .footline { font-size: 13px; }
@@ -4004,15 +3985,24 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
   .topuni .scene .scene__moon { right: 230px; top: 24px; }
 }
 
-/* ---- portrait tablets: calendar over tasks, each full width. The calendar takes a fixed share
-   of the screen (it scrolls inside and opens on now), so the task list starts on the first
-   screen; the tasks then run at their own height and the week strip follows. ---- */
+/* ---- portrait tablets (an iPad held upright, like a book): calendar and tasks side by side,
+   both as tall as the screen allows, each scrolling inside its own card. Under 900px the phone
+   rules would stack them; this undoes that. The split handle keeps working (touch drag too). ---- */
 @media (orientation: portrait) and (min-width: 700px) and (max-width: 1100px) {
-  .twocol { grid-template-columns: minmax(0, 1fr); --twocol-cap: clamp(380px, 44svh, 620px); }
-  .twocol__handle { display: none; }
-  .twocol > .vcal { height: var(--twocol-cap); }
-  .twocol > .column--tasks, .twocol > .column--tasks:has(.clarify) { max-height: none; }
-  .twocol > .column--tasks .card__body { overflow: visible; }
+  .twocol { grid-template-columns: var(--twocol-cols, minmax(0, 54fr) minmax(0, 46fr)); --twocol-cap: clamp(520px, calc(100svh - 350px), 1100px); }
+  .twocol__handle { display: block; }
+  .twocol > .card { height: var(--twocol-cap); max-height: var(--twocol-cap); }
+  .twocol > .column--tasks .card__body { overflow-y: auto; }
+  .twocol > .column--tasks:has(.clarify) { max-height: var(--twocol-cap); }
+  /* Narrow columns: tighter card padding, the "Next" line on its own row under the heading. */
+  .twocol > .card .card__head { padding: 16px 16px 10px; }
+  .twocol > .column--tasks .card__body { padding: 0 14px 12px; }
+  .twocol > .vcal .vcal__head { padding-left: 16px; padding-right: 16px; }
+  .twocol .card__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .twocol > .column--tasks .card__count { display: none; }
+  /* Tasks: the project goes under the name, left-aligned, so the name keeps the full width. */
+  .twocol .tasks .task__place { margin-left: 0; text-align: left; }
+  .twocol .tasks__adds { padding: 8px 16px 12px; gap: 14px; flex-wrap: wrap; }
   /* Seven days still fit side by side at these widths; keep the phone's squeeze off. */
   .week__days { padding: 0 22px; gap: 8px; }
   .week__day { padding: 10px 9px 12px; }

@@ -9,6 +9,33 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-15 — iPad upright: side by side, not stacked; "All clear" without logos
+
+**Problem / trigger** — On an upright iPad the owner wants calendar and tasks next to each other, like reading
+a page; the first tablet pass stacked them. Separately, the all-clear bar's channel chips with logos read as
+distracting when there's nothing to act on.
+
+**Decision** —
+- *Portrait tablets (700–1100px):* two columns at the user's saved split (default 54/46), both cards as tall as
+  the screen allows below the top card and Messages, each scrolling inside, so the day and the list are visible
+  at once and "+ Add task" stays on screen. Narrow-column tidying: tighter card padding, the task count hidden,
+  the project under the task name. The hour gutter widens to 64px on touch tablets so the larger labels
+  ("11:00am") aren't clipped.
+- *All clear:* one line beside the heading — a small check, "All clear", then the channels as muted text
+  ("Work · School · Personal"). No pills, no logos. Same bar height; the settle animation now just fades the
+  line in and draws the check.
+
+**Reasoning** — At 744–1032px each column is 330–480px: enough for event blocks and one-line task names, and
+the side-by-side view is the dashboard's core (time against to-dos). Tall cards use the portrait height the
+stack used to spend on scrolling. For the empty state, logos are a call to look; with nothing to do the bar
+should recede.
+
+**Alternatives considered** — Keep the stack (previous pass; rejected by the owner); a narrower agenda list in
+place of the hour grid (loses drag-to-plan); for all clear, "0" chips or logos-only rows (both still busy).
+
+**Tradeoffs / open questions** — At the iPad mini width the task column is ~330px, so long task names wrap to
+two or three lines. The channel names are text only, so Work/School/Personal are distinguished by word.
+
 ## YYYY-MM-DD — Short title
 
 **Problem / trigger** — what prompted this
