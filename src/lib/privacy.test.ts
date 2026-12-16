@@ -152,6 +152,7 @@ function data(extra: Partial<DashboardData> = {}): DashboardData {
     waiting: [{ id: "w1", to: "Sam Lee", subject: "Contract follow-up", days: 4, url: "https://mail.google.com/thread", lastId: "m9" }],
     messages,
     comms: true,
+    channels: [],
     okConflicts: [
       "conflict|2026-12-10|priya%40example.com:abc@9-10|priya%40example.com:def@9.5-10.5",
       "conflict|2026-12-10|Lunch with Morgan@12-13|Gym with Chris@12-13",

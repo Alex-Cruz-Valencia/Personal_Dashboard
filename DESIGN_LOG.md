@@ -18,6 +18,45 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-15 — Messages, all clear: the channel chips at rest
+
+**Problem / trigger** — With nothing waiting, the Messages bar became one sentence: "No messages waiting on
+you. Slack and all three inboxes are clear." It read as a tagline, broke the bar's visual language (heading,
+logo chips, a link on the right), changed the bar's height, and claimed every channel was clear even when one
+wasn't connected or its read had just failed.
+
+**Decision** — The empty bar keeps the full bar's shape. The heading stays; each channel that was *read this
+render* keeps its pill with its logo and name, at rest (name in soft ink), and a small check sits in the
+channel-tinted badge where its count was; "All clear" sits where "Show all N" does. Same padding and 28px chips,
+so the page doesn't move when the last message goes. The chips aren't buttons (nothing to open); screen readers
+hear one status line ("Nothing waiting in Slack, work mail, school mail or personal mail."). When the last
+message is cleared in this tab, the bar settles once: chips ease in, checks draw one after another, "All clear"
+fades up (off under reduced motion or Motion → Still; a page that loads clear doesn't animate).
+- *Which channels*: `DashboardData.channels`, set in `dashboard-data.ts` from each Composio read (a failed read
+  is `null`, so that channel is left out rather than shown clear) and the personal inbox when Gmail answered.
+- *Widgets*: the 1-row strip is the same bar on one line. Taller sizes keep the bar and fill the empty body with
+  one centered check and "Nothing waiting on you" (the bar's "All clear" steps aside, so it's said once).
+  Narrow widths drop the chips, which can't fit four, and show "Work · School · Personal" as a quiet line,
+  after "All clear" in a strip or under the body's line.
+- *Phones*: "All clear" stays beside the heading, chips on the line below.
+- *Preview*: `?comms=clear` renders Messages with nothing waiting, leaving every real message untouched (they're
+  only left out of that render), so the state can be checked without archiving or marking anything read.
+
+**Reasoning** — An empty state should confirm *what* is clear, not just *that* it is; the chips already name the
+channels, so showing them at zero answers "is Slack even connected?" at a glance, in the same place the counts
+live. Keeping geometry identical avoids a layout jump at the very moment of satisfaction. A check is calmer
+than a "0" (zero reads like a metric; a check reads like done) and the tint keeps each inbox's identity.
+
+**Alternatives considered** — (1) A single "All clear" with the channel logos in a row: calmer still, but three
+identical Gmail logos can't tell work, school and personal apart without names, and it no longer looks like the
+bar it replaces. (2) Chips with "0": consistent, but reads as a scoreboard. (3) A friendlier sentence: still a
+tagline, still a height change, and it can't honestly list channels it doesn't know about. (4) Hiding the bar:
+saves space but makes "nothing waiting" indistinguishable from "not loaded".
+
+**Tradeoffs / open questions** — A channel that failed to read disappears from the chips rather than showing a
+warning there; the existing source notice already says what failed. The settle is triggered by this tab's own
+clears (and snoozes); a message cleared elsewhere simply arrives clear on the next refresh, without animation.
+
 ## 2026-12-11 — Widgets, round four: a design for every size
 
 **Problem / trigger** — Resizing worked, but the calendar, tasks and Messages were one layout squeezed or

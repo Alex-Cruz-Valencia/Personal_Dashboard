@@ -17,6 +17,7 @@ function data(over: Partial<DashboardData> = {}): DashboardData {
     waiting: [],
     messages: [],
     comms: false,
+    channels: [],
     okConflicts: [],
     arc: MOCK_ARC,
     weatherArc: MOCK_ARC,

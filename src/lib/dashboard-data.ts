@@ -19,7 +19,7 @@ import { readOkConflicts } from "./conflict-ok-store";
 import { mergeAgendas } from "./calendar-merge";
 import { getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, getWorkMail, type ExtraCalendar } from "./composio/data";
 import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents } from "./google/calendar";
-import type { Message } from "./messages";
+import { readChannels, type Channel, type Message } from "./messages";
 import { getReplies, getTodoCount, getWaiting } from "./google/gmail";
 import { messageTriageInputs, storedTriage } from "./llm/background-triage";
 import { GoogleAuthError } from "./google/oauth";
@@ -151,6 +151,7 @@ export async function getDashboardData(
       waiting: [],
       messages: [],
       comms: false,
+      channels: [],
       okConflicts: [],
       arc: MOCK_ARC,
       weatherArc: MOCK_ARC,
@@ -215,13 +216,16 @@ export async function getDashboardData(
 
   // Work and school, through Composio: Slack, two inboxes, two calendars. Each channel fails
   // on its own and says so; the rest still show.
-  const composioMessages: Promise<Message[]> = comms
+  // `null` means the read failed: that channel isn't shown as clear when it's only unknown.
+  const channelRead = (what: string, run: Promise<Message[]>) => soft("composio", what, run, null);
+  const composioLists: Promise<(Message[] | null)[]> = comms
     ? Promise.all([
-        use.slack ? soft("composio", "Slack messages", getSlackMessages(), [] as Message[]) : [],
-        use.workMail ? soft("composio", "Work mail", getWorkMail(), [] as Message[]) : [],
-        use.schoolMail ? soft("composio", "School mail", getSchoolMail(), [] as Message[]) : [],
-      ]).then((lists) => lists.flat())
+        use.slack ? channelRead("Slack messages", getSlackMessages()) : null,
+        use.workMail ? channelRead("Work mail", getWorkMail()) : null,
+        use.schoolMail ? channelRead("School mail", getSchoolMail()) : null,
+      ])
     : Promise.resolve([]);
+  const composioMessages: Promise<Message[]> = composioLists.then((lists) => lists.flatMap((l) => l ?? []));
   const lastDay = addDays(today.iso, 6);
   const extraCalendars: Promise<ExtraCalendar[]> =
     use.workCalendar || use.schoolCalendar
@@ -347,6 +351,13 @@ export async function getDashboardData(
   // Triage already done in the background; no model call here (see page.tsx for the rest).
   const noTriage = { triage: {}, nudges: {} };
   const messages = await composioMessages;
+  const [slackList, workList, schoolList] = await composioLists;
+  const channels: Channel[] = readChannels({
+    slack: Boolean(slackList),
+    work: Boolean(workList),
+    school: Boolean(schoolList),
+    personal: replies.live && use.gmail,
+  });
   const { triage, nudges } = replies.live || messages.length
     ? await soft(
         "store",
@@ -368,6 +379,7 @@ export async function getDashboardData(
     waiting: waitingLive,
     messages,
     comms,
+    channels,
     okConflicts: await okConflicts,
     arc,
     weatherArc,

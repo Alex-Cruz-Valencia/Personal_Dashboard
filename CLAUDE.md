@@ -199,6 +199,11 @@
     (`linkify`), never provider HTML. Background triage covers Composio
     rows too (`messageTriageInputs`: preview text only, keyed by `Message.key`) and returns a `summary`;
     `attachTriage` puts it on rows as the "AI" line. `llm/client.ts` reports redirects/HTML as unavailable.
+    **All clear** (2026-12-15, `MessagesClear`): nothing waiting keeps the bar's shape — a chip per channel in
+    `DashboardData.channels` (read this render; a failed Composio read is left out) with a check for its count,
+    "All clear" on the right, a one-time settle when the last row clears in the tab. Taller widgets add a
+    centered check; narrow ones swap chips for "Work · School · Personal". `?comms=clear` previews it without
+    touching real messages.
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.
