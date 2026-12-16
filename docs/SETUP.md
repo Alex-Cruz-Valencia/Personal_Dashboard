@@ -118,7 +118,8 @@ from Google to your dashboard and nobody else's app is involved.
    click **Get started**.
 2. App name: anything, e.g. "My dashboard". Support email: your own.
 3. Audience: **External**. (Internal is only for Google Workspace organizations.)
-4. Finish the wizard. Leave the app in **Testing**; don't publish it.
+4. Finish the wizard. Leave the app in **Testing** for now; 5.6 covers the 7-day sign-in this
+   brings and how to avoid it.
 5. Under **Audience → Test users**, add the Google address whose calendar and mail you want.
 
 **5.3 Create the credentials**
@@ -156,10 +157,30 @@ neither is an error:
 
 Your calendar and messages now appear on My day.
 
-**About the 7-day sign-in.** While your Google app is in Testing, Google ends its sign-in after 7
-days. The dashboard then shows **Reconnect Google**; click it and sign in again. To stop that, you can
-publish the app (**Audience → Publish app**), but Google may then ask you to verify it because it
-reads Gmail. For a dashboard only you use, reconnecting once a week is the simpler path.
+### 5.6 Stop the weekly sign-in
+
+While your Google app is External and in **Testing**, Google ends its sign-in 7 days after you
+connect ([Google's docs](https://developers.google.com/identity/protocols/oauth2#expiration)). The
+dashboard counts those days: from day 6, My day shows a quiet **Google sign-in ends tomorrow ·
+Reconnect** line, and **Settings → Connections** shows how old the sign-in is. Reconnecting takes a
+few seconds and starts a new 7 days. If you miss it, the cards say **Reconnect Google** instead.
+
+To stop it ending at all, you have two options. Neither is required.
+
+- **A Personal project (new apps only).** When you set up the sign-in screen (5.2), Google may offer
+  a **Personal** audience for apps only you use. Google says Personal apps aren't subject to the
+  7-day test-user expiry and don't show the unverified-app screen
+  ([Manage app audience](https://support.google.com/cloud/answer/15549945)). Only the Google account
+  that created the project can sign in, and an existing External app can't be switched to
+  Personal, so you'd create a new project and client. We haven't checked that every account type
+  (for example a Google Workspace account whose admin restricts Gmail) offers it.
+- **Publish the app** (**Audience → Publish app**). Google's 7-day rule is for Testing only. Because
+  the dashboard reads Gmail, an unverified published app still shows the "Google hasn't verified
+  this app" screen, and Google may ask you to verify it.
+
+Once the sign-in no longer ends weekly, add `GOOGLE_OAUTH_PUBLISHED=true` to turn the day-6 warning
+off. Without it the dashboard notices on its own after day 7 (the sign-in still works) and stops
+warning until your next reconnect.
 
 ## 6. Todoist
 
@@ -200,9 +221,16 @@ Keys for AI services are billed by those services, to you.
   it's a mistyped key or a redeploy that hasn't happened yet.
 - **Google: "redirect_uri_mismatch".** The redirect URI in Google Cloud must match exactly,
   including `https` and no trailing slash. Check `DASHBOARD_BASE_URL` too.
-- **Google: "Access blocked" or "not a test user".** Add your address under **Audience → Test users**.
-- **Google worked, then stopped after a week.** That's the Testing-mode limit; click **Reconnect
-  Google**.
+- **Google: "Access blocked", "access_denied" or "not a test user".** Add your address under
+  **Audience → Test users**.
+- **Google: "invalid_client".** The client ID or secret is wrong or from another project. Copy both
+  again from **Clients** into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart or redeploy.
+- **Google: an API "isn't turned on" (SERVICE_DISABLED).** Enable **Google Calendar API** and **Gmail
+  API** under **APIs & Services → Library** (5.1), wait a few minutes, and reload.
+- **Google worked, then stopped after a week ("invalid_grant").** That's the Testing-mode limit;
+  click **Reconnect Google**, and see 5.6 to stop it.
+- **Is a source working right now?** **Settings → Connections** has a **Test** button on each row: one
+  small read, nothing written.
 - **Google keeps asking to connect on Vercel.** Redis isn't set up (step 3), so the sign-in can't be
   saved.
 - **"Not allowed." on your computer.** You opened it by a network address; use `localhost`, or add

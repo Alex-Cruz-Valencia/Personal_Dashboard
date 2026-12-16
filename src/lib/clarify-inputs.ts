@@ -2,6 +2,7 @@ import "server-only";
 import { getAccountTodo } from "@/lib/composio/data";
 import { config, features } from "@/lib/config";
 import { clashWith } from "@/lib/clarify-batch";
+import { takesTime } from "@/lib/event-status";
 import { getAgenda, listWritableCalendars } from "@/lib/google/calendar";
 import { getMessageForDraft, listGmailLabels } from "@/lib/google/gmail";
 import type { ClarifyAnswer, ClarifyChoices, ClarifyInput, ClarifySuggestion, NoteChoices, WritableCalendar } from "@/lib/llm/clarify-parse";
@@ -114,7 +115,7 @@ export async function markClashes(suggestions: ClarifySuggestion[], timezone: st
     const r = byDay.get(e.date as string);
     if (r?.status !== "fulfilled") continue;
     e.clash = clashWith(
-      r.value.filter((x) => !x.allDay && !x.free).map((x) => ({ name: x.name.slice(0, 80), start: x.start, end: x.end })),
+      r.value.filter((x) => !x.allDay && takesTime(x)).map((x) => ({ name: x.name.slice(0, 80), start: x.start, end: x.end })),
       e.start as string,
       e.end as string,
     );
