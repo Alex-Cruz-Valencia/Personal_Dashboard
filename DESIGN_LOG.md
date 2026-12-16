@@ -46,6 +46,14 @@ the task card (takes room on the first screen for something a key can summon).
 exists where Todoist is set up and privacy mode is off, like every other way of adding a task. Health gained
 the undo toast so Q works there too.
 
+## 2026-12-16 — The theme default follows the device (System), not Daylight
+
+**Problem.** #148 made Daylight (light from sunrise to sunset) the default, but what the owner meant by "auto" was the device's own light/dark setting.
+
+**Decision.** `DEFAULT_SETTINGS.theme` is "system" again. Daylight stays one click away in ⚙ Theme. A saved cookie choice still wins, so anyone who picked Daylight keeps it.
+
+**Tradeoff.** A device that stays light all evening keeps the page light; Daylight remains the choice for people who want the page to follow the sun.
+
 ## 2026-12-16 — Quick fixes from the research sweep
 
 **Problem.** The research sweep (`research-2026-12-16.md`, not committed) found small bugs that quietly cost trust: "+ Add task" saved tasks with no date, so they vanished from the Today card; "Later" said "until tomorrow" but meant 24 hours; Focused view's count left out the tasks it hid; Ambient lost its wake lock after the tab was hidden; countdowns were read aloud every tick; undo timed out under keyboard focus; the task ring and × buttons were under 24px; `/privacy` still named Anthropic and missed Composio and MCP.
