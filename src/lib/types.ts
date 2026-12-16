@@ -270,6 +270,8 @@ export interface TriageSuggestion {
   reason: string;
   /** What the message is about, in a line. */
   summary?: string;
+  /** The model wrote a summary but it failed the screen (`summary-guard`): don't ask again. */
+  summaryHeld?: boolean;
 }
 
 /** For a sent email nobody answered: follow up, or let it go. */

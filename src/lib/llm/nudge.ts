@@ -20,7 +20,7 @@ export interface NudgeInput {
 
 export async function suggestNudge(input: NudgeInput): Promise<Nudge | null> {
   const { system, user } = buildNudgePrompt(input);
-  return parseNudge(await chat({ system, user, maxTokens: 1500 }));
+  return parseNudge(await chat({ system, user, maxTokens: 1500 }), input.body);
 }
 
 /** The prompt, shared by the dashboard's own model call and Claude through the MCP. */
