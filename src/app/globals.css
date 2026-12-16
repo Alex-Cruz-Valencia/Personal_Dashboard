@@ -4109,6 +4109,26 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .firstrun__todo a { color: var(--accent); font-weight: 600; }
 .firstrun__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* ===== READY-TO-RESUME NOTE + DONE TODAY (2026-12-16) — tokens only ===== */
+.task__resume { margin-top: 2px; font-size: 12.5px; line-height: 1.35; color: var(--ink-soft); overflow-wrap: anywhere; }
+.task__resume span { color: var(--accent); }
+.resume { display: grid; gap: 6px; padding: 10px 24px 12px; border-bottom: 1px solid var(--line); }
+.resume__label { font-size: 13px; color: var(--ink-soft); }
+.resume__label strong { color: var(--ink); font-weight: 600; }
+.resume__row { display: flex; gap: 8px; align-items: center; }
+.resume__input { flex: 1; min-width: 0; }
+.tasks__adds .tasks__done { margin-left: auto; color: var(--ink-faint); font-weight: 500; }
+.tasks__adds .tasks__done + .tasks__clarify { margin-left: 0; }
+.tasks__donelist, .review__today-list { list-style: none; margin: 4px 0 0; padding: 8px 24px 4px; display: grid; gap: 4px; }
+.tasks__donelist { border-top: 1px solid var(--line); }
+.tasks__doneitem, .review__today-list li { display: flex; gap: 12px; justify-content: space-between; font-size: 13px; color: var(--ink-soft); }
+.tasks__donename { text-decoration: line-through; text-decoration-color: var(--ink-faint); overflow-wrap: anywhere; }
+.tasks__donewhen { flex: none; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.review__today { padding: 4px 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.review__today-title { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.review__today-list { padding: 4px 0 0; }
+.review__today-list .review__today-more { color: var(--ink-faint); justify-content: flex-start; }
+
 /* ── TODAY'S ONE THING (2026-12-16) ─────────────────────────────────────────
    Above the task list: the Highlight picked in the Day review or the task menu,
    or, with none, a rule-based "Next up" and why. Tokens only: the accent bar is a
