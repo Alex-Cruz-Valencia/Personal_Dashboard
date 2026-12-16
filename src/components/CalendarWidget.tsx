@@ -9,6 +9,7 @@ import type { AgendaEvent, SliceSource, TodayInfo, WeekDay } from "@/lib/types";
 import { useNowSeconds } from "@/lib/use-now";
 import { useEventDetail } from "./EventDetail";
 import { SourceMark } from "./SourceMark";
+import { unanswered } from "@/lib/event-status";
 import { StaleTag } from "./StaleTag";
 import { useWidgetSize } from "./WidgetSize";
 
@@ -31,6 +32,7 @@ export function CalendarWidget({
   source,
   reconnect = false,
   error = null,
+  asOf = null,
   frozen = false,
 }: {
   day: ReactNode;
@@ -43,6 +45,7 @@ export function CalendarWidget({
   source: SliceSource;
   reconnect?: boolean;
   error?: string | null;
+  asOf?: number | null;
   frozen?: boolean;
 }) {
   const size = useWidgetSize();
@@ -58,6 +61,7 @@ export function CalendarWidget({
         source={source}
         reconnect={reconnect}
         error={error}
+        asOf={asOf}
         frozen={frozen}
         row={size.form.includes("row")}
       />
@@ -83,6 +87,7 @@ function CalendarAgenda({
   source,
   reconnect,
   error,
+  asOf,
   frozen,
   row,
 }: {
@@ -94,6 +99,7 @@ function CalendarAgenda({
   source: SliceSource;
   reconnect: boolean;
   error: string | null;
+  asOf: number | null;
   frozen: boolean;
   row: boolean;
 }) {
@@ -105,18 +111,20 @@ function CalendarAgenda({
   const rows = agendaRows(agenda, nowHour, Math.max(windDown, Math.min(24, nowHour)));
   const events = rows.filter((r) => r.kind === "event").length;
   const t = (h: number) => formatHour(h, use24);
+  // With a last good read the rows still show, under "As of …".
+  const failed = source === "mock" && !asOf;
 
   return (
-    <section className={`card vagenda${row ? " vagenda--row" : ""}`} aria-label="Today's calendar">
+    <section className={`card vagenda${row ? " vagenda--row" : ""}${asOf ? " vagenda--stale" : ""}`} aria-label="Today's calendar">
       <div className="card__head vagenda__head">
         <h2 className="card__title">
           <SourceMark source="gcal" />
           Today
-          <StaleTag source={source} reconnect={reconnect} />
+          <StaleTag source={source} reconnect={reconnect} asOf={asOf} timezone={today.timezone} use24={use24} />
         </h2>
-        {source === "mock" ? null : <div className="card__count">{events ? `${events} left` : "Nothing left"}</div>}
+        {failed ? null : <div className="card__count">{events ? `${events} left` : "Nothing left"}</div>}
       </div>
-      {source === "mock" ? (
+      {failed ? (
         <p className="card__error" role="alert">
           Couldn&rsquo;t load today&rsquo;s events. {error ?? "See the notice above."}
         </p>
@@ -147,7 +155,7 @@ function CalendarAgenda({
                 <li key={r.event.id ?? `${r.event.name}@${r.event.start}`}>
                   <button
                     type="button"
-                    className={`vagenda__event vagenda__event--${r.event.kind}${r.now ? " vagenda__event--now" : ""}${r.event.free ? " vagenda__event--free" : ""}${isSelected(r.event) ? " vagenda__event--on" : ""}`}
+                    className={`vagenda__event vagenda__event--${r.event.kind}${r.now ? " vagenda__event--now" : ""}${r.event.free ? " vagenda__event--free" : ""}${unanswered(r.event) ? " vagenda__event--invite" : ""}${isSelected(r.event) ? " vagenda__event--on" : ""}`}
                     data-color={r.event.color}
                     onClick={(ev) => open(r.event, ev.currentTarget)}
                   >

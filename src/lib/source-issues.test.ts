@@ -23,6 +23,28 @@ describe("classifyError", () => {
     const i = classifyError("google", "Emails", err);
     expect(i.kind).toBe("auth");
     expect(i.fix?.href).toBe("/api/auth/google?return=settings");
+    expect(i.reason).toMatch(/Testing-mode sign-ins last 7 days/);
+    expect(i.fix?.guide).toMatch(/#76-stop-the-weekly-sign-in$/);
+  });
+
+  it("names a Google API that isn't enabled instead of asking to reconnect", () => {
+    const err = Object.assign(new Error("Google API not enabled: gmail.googleapis.com"), { name: "GoogleApiDisabledError" });
+    const i = classifyError("google", "Emails", err);
+    expect(i.reason).toMatch(/isn't turned on/);
+    expect(i.fix?.text).toMatch(/APIs & Services → Library/);
+    expect(i.fix?.href).toMatch(/SETUP\.md#7-google-calendar-and-gmail$/);
+  });
+
+  it("a refused app credential names the exact fix, not Google's text", () => {
+    const i = classifyError("google", "Emails", new Error("Google token endpoint: invalid_client The OAuth client was not found."));
+    expect(i.reason).toBe("Google didn't accept the app's client ID or secret (invalid_client)");
+    expect(i.fix?.text).toMatch(/GOOGLE_CLIENT_SECRET/);
+  });
+
+  it("quiet answers never carry the raw error text", () => {
+    const err = new Error("secret-looking body {token: abc}");
+    expect(classifyError("todoist", "Test", err).reason).toMatch(/secret-looking/);
+    expect(classifyError("todoist", "Test", err, { quiet: true }).reason).toBe("Todoist failed");
   });
 
   it("tells outages, rate limits and timeouts apart from auth", () => {

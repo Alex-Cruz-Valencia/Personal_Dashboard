@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { useRefreshHold } from "./useRefreshHold";
 import type { Theme } from "@/lib/settings";
 
 /**
@@ -61,6 +62,8 @@ export function Popover({
   children,
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // The page's auto-refresh waits while any popover is open, and runs once it closes.
+  useRefreshHold("popover");
   const holdRef = useRef(hold);
   useEffect(() => {
     holdRef.current = hold;

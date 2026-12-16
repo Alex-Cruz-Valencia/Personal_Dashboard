@@ -291,7 +291,14 @@ reconcile the count.
 expired after 7 days while the OAuth consent screen is in *Testing* — publish
 the app to avoid that), the Plan and Needs-a-reply cards show a **Reconnect
 Google** link instead of the plain "Sample" marker; it goes to
-`/api/auth/google`.
+`/api/auth/google`. The token store keeps `connectedAt` (the consent time; a refresh
+carries it over, older records lack it), so from day 6 My day shows a quiet "Google
+sign-in ends tomorrow · Reconnect" line and Settings → Connections shows the sign-in's
+age. `GOOGLE_OAUTH_PUBLISHED=true` turns that off for a published or Personal app
+(SETUP.md 5.6). Sign-in errors come back as a code only (`?google=error:<code>`) and
+are shown with their exact fix (`lib/google/sign-in-help.ts`); a 403
+`SERVICE_DISABLED` from Calendar or Gmail says which API to enable rather than
+asking to reconnect.
 
 Sources: [`src/lib/google/`](../src/lib/google/).
 

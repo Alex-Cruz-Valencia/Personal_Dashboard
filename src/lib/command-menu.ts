@@ -7,7 +7,7 @@ import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId
  * a new setting shows up here on its own. Pure; the menu (`CommandMenu.tsx`) renders and runs it.
  */
 
-export type CommandKind = "page" | "section" | "setting" | "option";
+export type CommandKind = "action" | "page" | "section" | "setting" | "option";
 
 export interface Command {
   id: string;
@@ -23,14 +23,17 @@ export interface Command {
   patch?: Partial<DashboardSettings>;
   /** For an option: the value in use now. */
   current?: boolean;
+  /** …or something to open on this page ("quick-add"). */
+  action?: "quick-add";
 }
 
 /** The page a menu is opened on, for "from" links and which page entries to list. */
 export type MenuPage = PageId | "settings";
 
-export function buildCommands(settings: DashboardSettings, query: Query, from: PageId, healthPage = true): Command[] {
+export function buildCommands(settings: DashboardSettings, query: Query, from: PageId, healthPage = true, quickAdd = false): Command[] {
   const carried = carriedQuery(query);
   const out: Command[] = [
+    ...(quickAdd ? [{ id: "action:quick-add", kind: "action" as const, title: "Add a task", hint: "Q", keywords: "quick add new task todo todoist capture", action: "quick-add" as const }] : []),
     { id: "page:day", kind: "page", title: "My day", hint: "Page", keywords: "home today calendar tasks", href: `/${carried}` },
     ...(healthPage ? [{ id: "page:health", kind: "page" as const, title: "Health", hint: "Page", keywords: "training workouts nutrition water", href: `/health${carried}` }] : []),
     { id: "page:settings", kind: "page", title: "All settings", hint: "Page", keywords: "preferences options", href: settingsHref(null, query, from) },
@@ -69,7 +72,7 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-const RANK: Record<CommandKind, number> = { page: 0, section: 1, setting: 2, option: 3 };
+const RANK: Record<CommandKind, number> = { action: 0, page: 1, section: 2, setting: 3, option: 4 };
 
 function score(c: Command, tokens: string[]): number {
   const title = norm(c.title);
@@ -88,12 +91,12 @@ function score(c: Command, tokens: string[]): number {
 
 /**
  * Commands matching what's typed: every word must match somewhere; title starts beat word starts
- * beat anywhere; then pages, sections, settings, options. With nothing typed: pages and sections
- * only (options would swamp the list).
+ * beat anywhere; then actions, pages, sections, settings, options. With nothing typed: actions,
+ * pages and sections only (options would swamp the list).
  */
 export function searchCommands(all: readonly Command[], text: string, limit = 12): Command[] {
   const tokens = norm(text).split(/\s+/).filter(Boolean);
-  if (!tokens.length) return all.filter((c) => c.kind === "page" || c.kind === "section").slice(0, limit);
+  if (!tokens.length) return all.filter((c) => c.kind === "action" || c.kind === "page" || c.kind === "section").slice(0, limit);
   return all
     .map((c, i) => ({ c, i, s: score(c, tokens) }))
     .filter((x) => x.s > 0)

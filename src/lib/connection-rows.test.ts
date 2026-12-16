@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRows, envTemplate, googleAccount, recordsFromLoad, rowsIn, SOURCE_IDS, SOURCES, type RowsInput, type SourceId } from "./connection-rows";
+import { buildRows, envTemplate, googleAccount, mergeRecord, parseTestRequest, recordsFromLoad, rowsIn, SOURCE_IDS, testable, SOURCES, type RowsInput, type SourceId } from "./connection-rows";
 
 const NOW = Date.UTC(2026, 11, 11, 15);
 const all = (v: boolean) => Object.fromEntries(SOURCE_IDS.map((id) => [id, v])) as Record<SourceId, boolean>;
@@ -82,5 +82,27 @@ describe("connection rows", () => {
     expect(grouped.length).toBe(rows.length);
     expect(rowsIn(rows, "google").map((r) => r.id)).toEqual(["calendar", "gmail"]);
     expect(rowsIn(rows, "links").map((r) => r.id)).toEqual(["ical"]);
+  });
+
+  it("a failure keeps when the source last worked", () => {
+    const worked = mergeRecord(undefined, { at: NOW - 3_600_000, ok: true });
+    expect(worked.lastOkAt).toBe(NOW - 3_600_000);
+    const failed = mergeRecord(worked, { at: NOW - 60_000, ok: false, detail: "Todoist rejected the API token (401)" });
+    expect(failed.lastOkAt).toBe(NOW - 3_600_000);
+    expect(mergeRecord(failed, { at: NOW, ok: false }).lastOkAt).toBe(NOW - 3_600_000);
+    expect(mergeRecord(undefined, { at: NOW, ok: false }).lastOkAt).toBeUndefined();
+    const rows = buildRows(input({ records: { todoist: failed } }));
+    expect(row(rows, "todoist").lastRead).toBe("Checked 1 min ago · last worked 1 h ago");
+  });
+
+  it("Test takes one known source id and runs only where something can be read", () => {
+    expect(parseTestRequest({ id: "todoist" })).toBe("todoist");
+    expect(parseTestRequest({ id: "../etc" })).toBeNull();
+    expect(parseTestRequest({ id: 3 })).toBeNull();
+    expect(parseTestRequest(null)).toBeNull();
+    expect(testable({ state: "problem" })).toBe(true);
+    expect(testable({ state: "missing" })).toBe(false);
+    expect(testable({ state: "off" })).toBe(false);
+    expect(testable({ state: "signin" })).toBe(false);
   });
 });

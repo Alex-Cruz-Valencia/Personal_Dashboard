@@ -33,9 +33,9 @@ function scrubbed(err: unknown): Error {
   return new Error("The calendar link fetch failed");
 }
 
-async function fetchIcs(raw: string): Promise<string> {
+async function fetchIcs(raw: string, fresh = false): Promise<string> {
   const hit = cache.get(raw);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.text;
+  if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit.text;
   const url = fetchableUrl(raw);
   let text: string;
   try {
@@ -57,9 +57,12 @@ async function fetchIcs(raw: string): Promise<string> {
   return text;
 }
 
-/** One link's events that touch `fromIso` … `toIso` (local days in `timezone`, inclusive). */
-export async function readIcalLink(raw: string, fromIso: string, toIso: string, timezone: string): Promise<GCalEvent[]> {
-  const text = await fetchIcs(raw);
+/**
+ * One link's events that touch `fromIso` … `toIso` (local days in `timezone`, inclusive). `fresh`
+ * skips the 5-minute copy (Settings → Connections' Test).
+ */
+export async function readIcalLink(raw: string, fromIso: string, toIso: string, timezone: string, fresh = false): Promise<GCalEvent[]> {
+  const text = await fetchIcs(raw, fresh);
   const from = Date.parse(dayBoundsUtc(fromIso, timezone).timeMin);
   const to = Date.parse(dayBoundsUtc(toIso, timezone).timeMax);
   return eventsFromIcs(text, { fromIso, toIso, fromMs: from, toMs: to }, timezone);

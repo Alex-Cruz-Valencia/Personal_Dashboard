@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { envTemplate, GROUPS, rowsIn, type RowState, type SetupKind, type SourceRow } from "@/lib/connection-rows";
+import { helpFromParam, setupLink } from "@/lib/google/sign-in-help";
+import { envTemplate, GROUPS, rowsIn, testable, type RowState, type SetupKind, type SourceRow } from "@/lib/connection-rows";
 import type { ConnectionKey } from "@/lib/connections";
 import { writePrefs } from "@/lib/prefs-cookie";
 import type { ConnectionsSettings, KeysView } from "@/lib/settings-connections";
@@ -15,19 +16,19 @@ const STATE_TEXT: Record<RowState, string> = {
   working: "Working",
   ready: "Ready",
   signin: "Not connected",
-  problem: "Problem",
+  problem: "Needs attention",
   off: "Off",
   missing: "Not set up",
   demo: "Sample",
 };
 
-/** The `?google=` the sign-in and disconnect leave behind, in words. */
-function googleNote(raw: string | null): string | null {
+/** The `?google=` the sign-in and disconnect leave behind, in words: an error names its exact fix. */
+function googleNote(raw: string | null): { text: string; guide?: string } | null {
   if (!raw) return null;
-  if (raw === "connected") return "Google is connected. Calendar and Gmail load on My day.";
-  if (raw === "disconnected") return "Google is disconnected. Calendar and Gmail stay off until you connect again.";
-  if (raw.startsWith("error:")) return `Google didn't connect: ${raw.slice(6).slice(0, 160)}. Try again.`;
-  return null;
+  if (raw === "connected") return { text: "Google is connected. Calendar and Gmail load on My day." };
+  if (raw === "disconnected") return { text: "Google is disconnected. Calendar and Gmail stay off until you connect again." };
+  const help = helpFromParam(raw);
+  return help ? { text: `Google didn't connect: ${help.reason}. ${help.fix}`, guide: help.guide } : null;
 }
 
 /**
@@ -62,7 +63,15 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
       {showFirstRun(data.firstRun) && !(data.demo && !data.keys.enabled) ? <FirstRun steps={data.firstRun} /> : null}
       {note ? (
         <p className="setp__banner" role="status">
-          {note}
+          {note.text}
+          {note.guide ? (
+            <>
+              {" "}
+              <a href={note.guide} target="_blank" rel="noreferrer">
+                Setup guide
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
       {GROUPS.map((g) => {
@@ -74,12 +83,20 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
               <div>
                 <h3 id={`grp-${g.id}`}>{g.title}</h3>
                 {g.blurb ? <p className="setp__desc">{g.blurb}</p> : null}
+                {g.id === "google" && data.googleSignIn ? (
+                  <p className={`setp__desc${data.googleSignIn.ending ? " setp__signin--ending" : ""}`}>
+                    {data.googleSignIn.text}{" "}
+                    <a href={setupLink("expiry")} target="_blank" rel="noreferrer">
+                      {data.googleSignIn.ending ? "Reconnect now, or stop it ending weekly" : "Why?"}
+                    </a>
+                  </p>
+                ) : null}
               </div>
               {g.id === "google" ? <GoogleAccount state={data.google} returnTo={returnTo} /> : null}
             </div>
             <ul className="setp__conns">
               {rows.map((r) => (
-                <ConnRow key={r.id} row={r} keys={data.keys} isOff={r.switchable && shownOff.includes(r.id as ConnectionKey)} onFlip={flip} />
+                <ConnRow key={r.id} row={r} keys={data.keys} isOff={r.switchable && shownOff.includes(r.id as ConnectionKey)} onFlip={flip} canTest={!data.demo} />
               ))}
             </ul>
           </section>
@@ -93,7 +110,7 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
   );
 }
 
-function ConnRow({ row, keys, isOff, onFlip }: { row: SourceRow; keys: KeysView; isOff: boolean; onFlip: (key: ConnectionKey) => void }) {
+function ConnRow({ row, keys, isOff, onFlip, canTest }: { row: SourceRow; keys: KeysView; isOff: boolean; onFlip: (key: ConnectionKey) => void; canTest: boolean }) {
   // A flipped switch shows its new state until the refresh lands.
   const state: RowState = isOff ? "off" : row.state === "off" ? "ready" : row.state;
   const changing = state !== row.state;
@@ -120,8 +137,17 @@ function ConnRow({ row, keys, isOff, onFlip }: { row: SourceRow; keys: KeysView;
             ) : (
               row.fix.text
             )}
+            {row.fix.guide ? (
+              <>
+                {" · "}
+                <a href={row.fix.guide} target="_blank" rel="noreferrer">
+                  Setup guide
+                </a>
+              </>
+            ) : null}
           </span>
         ) : null}
+        {canTest && !changing && testable({ state }) ? <TestButton row={row} /> : null}
         <Setup row={row} keys={keys} />
       </div>
       {row.switchable && row.state !== "missing" && row.state !== "signin" && row.state !== "demo" ? (
@@ -137,6 +163,39 @@ function ConnRow({ row, keys, isOff, onFlip }: { row: SourceRow; keys: KeysView;
         </button>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * "Test": one read-only call to this source now (`POST /api/connections/test`). The answer is in
+ * words; the refresh that follows brings the row's new state and "last worked".
+ */
+function TestButton({ row }: { row: SourceRow }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setSaid(null);
+    try {
+      const res = await fetch("/api/connections/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: row.id }) });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; detail?: string; error?: string };
+      setSaid(res.ok ? (body.ok ? "Works: it answered just now." : `Didn't work: ${body.detail ?? "the read failed"}.`) : (body.error ?? "Couldn't run the test; try again."));
+      router.refresh();
+    } catch {
+      setSaid("Couldn't run the test; try again.");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="setp__inline">
+      <button type="button" className="rq__btn" onClick={run} disabled={busy} aria-label={`Test ${row.name}`}>
+        {busy ? "Testing…" : "Test"}
+      </button>
+      <span className="setp__hint" role="status">
+        {said ?? ""}
+      </span>
+    </div>
   );
 }
 
