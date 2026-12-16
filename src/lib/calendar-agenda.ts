@@ -1,3 +1,4 @@
+import { takesTime } from "./event-status";
 import type { AgendaEvent, WeekDay } from "./types";
 
 /**
@@ -14,8 +15,8 @@ const MIN_FREE = 0.5;
 
 /**
  * Today's remaining timed events (ongoing first), in start order, with a "free" row for each gap of
- * half an hour or more between now and `endHour` (wind-down). Events marked free in Google are listed
- * but don't fill time, matching the day view's free gaps.
+ * half an hour or more between now and `endHour` (wind-down). Events marked free in Google and invitations
+ * not answered yet are listed but don't fill time, matching the day view's free gaps.
  */
 export function agendaRows(agenda: AgendaEvent[], nowHour: number, endHour: number): AgendaRow[] {
   const left = agenda
@@ -25,9 +26,9 @@ export function agendaRows(agenda: AgendaEvent[], nowHour: number, endHour: numb
   let cursor = nowHour;
   for (const e of left) {
     const gapEnd = Math.min(e.start, endHour);
-    if (!e.free && gapEnd - cursor >= MIN_FREE) rows.push({ kind: "free", start: cursor, end: gapEnd });
+    if (takesTime(e) && gapEnd - cursor >= MIN_FREE) rows.push({ kind: "free", start: cursor, end: gapEnd });
     rows.push({ kind: "event", event: e, now: e.start <= nowHour });
-    if (!e.free) cursor = Math.max(cursor, e.end);
+    if (takesTime(e)) cursor = Math.max(cursor, e.end);
   }
   if (endHour - cursor >= MIN_FREE) rows.push({ kind: "free", start: cursor, end: endHour });
   return rows;

@@ -8,6 +8,7 @@ import "server-only";
 import { getDaySummary } from "./anthropic/summary";
 import { sampleClarifyItems } from "./clarify-sample";
 import { config, features, forceMock, isDemoMode } from "./config";
+import { LastGood, lastGoodScope, withLastGood } from "./last-good";
 import { syncKeys } from "./keys/store";
 import { recordLoad } from "./connection-record";
 import { buildConnections, connectionsHealth, issueConnection, mcpStatus, versionInfo, type ConnectionKey, type ConnectionsView, type McpCall } from "./connections";
@@ -76,6 +77,9 @@ function issueLog() {
     });
   return { issues, record, soft };
 }
+
+/** Each slice's last live read, in this instance's memory only (`lib/last-good.ts`). */
+const lastGood = new LastGood();
 
 async function settle<T>(
   log: ReturnType<typeof issueLog>,
@@ -283,6 +287,13 @@ export async function getDashboardData(
 
   // A service that isn't set up reads as nothing, never as sample rows (only the demo has those).
 
+  // A read that failed now but answered within the last few hours keeps its rows, labeled
+  // "As of …" on the card. The slice stays `mock`, so nothing that needs live data (conflicts,
+  // alerts, edits, AI, the MCP) treats them as current, and the issue is still listed.
+  const scope = lastGoodScope(today.iso, location.timezone);
+  const readAt = Date.now();
+  const keptTasks = use.todoist ? withLastGood(lastGood, "tasks", scope, tasks, readAt) : null;
+
   // Work and school events join the dashboard's own calendar, each meeting once. Only onto a
   // live agenda: never mixed into sample events.
   const extras = agenda.live ? await extraCalendars : [];
@@ -290,6 +301,8 @@ export async function getDashboardData(
   if (extras.length) {
     agenda.value = mergeAgendas(agenda.value, ...extras.map((c) => timedEvents(sourced(c), today.iso, location.timezone)));
   }
+  // Kept after the merge, so a fallback shows work and school events too.
+  const keptAgenda = use.calendar ? withLastGood(lastGood, "calendar", scope, agenda, readAt) : null;
   const allDay = agenda.live
     ? mergeAgendas(await allDayEvents, ...extras.map((c) => allDayFrom(sourced(c), today.iso)))
     : [];
@@ -382,8 +395,9 @@ export async function getDashboardData(
     today,
     weather: { ...weather.value, place },
     dayNote: summary.value,
-    tasks: tasks.live ? attachDeferrals(tasks.value, await deferrals) : tasks.value,
-    agenda: agenda.value,
+    tasks: attachDeferrals(keptTasks ? keptTasks.value : tasks.value, await deferrals),
+    agenda: keptAgenda ? keptAgenda.value : agenda.value,
+    asOf: keptTasks || keptAgenda ? { tasks: keptTasks?.at, calendar: keptAgenda?.at } : undefined,
     replies: replies.value,
     // No sample data stands in for it; a failure is in `issues`.
     waiting: waitingLive,

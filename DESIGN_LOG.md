@@ -52,6 +52,61 @@ urgent; the task card is where the evening's guilt lives).
 task broken down in the review still counts its old moves, so it stays "moved 4×" until it's done or parked:
 the count is history, not a judgment. The closed state is per browser, so the iPad doesn't know the laptop
 closed the day.
+## 2026-12-16 — Last good data "as of", and the auto-refresh waits while you're mid-action
+
+**Problem / trigger** — Two ways the page let the user down at the moment they looked at it. (1) A single
+failed read (Todoist or Google timing out for one refresh) blanked the task or calendar card into an error,
+even though the same data had loaded a minute earlier. (2) The 60-second `router.refresh()` fired whenever
+it came due, so a row could move under the cursor between aiming and clicking, or the list could re-sort
+behind an open task editor. Research candidates C64 and C43.
+
+**Decision** —
+- **Last good data.** Each instance keeps the newest live read of today's tasks and today's calendar in
+  server memory (`lib/last-good.ts`, one copy per slice, scoped to the day and timezone). When a later read
+  fails, the card shows that copy, dimmed, with the tag "As of 9:12am" in place of "Not loading". The
+  source notice at the top still names the failure. The slice stays `mock`, so everything that needs
+  current data (conflict chips, event alerts, editing and dragging, AI, the MCP) still treats it as
+  missing. The task rows are `inert`, so nothing can be checked off or moved from an old copy. After 3
+  hours the copy is dropped and the card shows its error, as before.
+- **Refresh hold.** `AutoRefresh` asks `lib/refresh-hold.ts` before each refresh. It waits while a popover,
+  confirm dialog or opened message is up (explicit holds through `useRefreshHold`), while the pointer is
+  pressed, during an HTML drag, while focus is in a text field, and for 2 seconds after any input. When
+  that clears, the waiting refresh runs within half a second. If nobody has touched the page for 5
+  minutes, a hold is treated as forgotten and the refresh runs anyway.
+
+**Reasoning** — A morning glance is worth more with nine-minute-old tasks clearly labeled than with an
+empty card. "Nothing fails quietly" still holds: the label, the dimming and the notice all say the data
+is old. RAM only, like the Hevy cache, because mail, tasks and events must never be persisted. The demo
+returns before any of this runs, so it never shows. For the refresh, waiting for the user follows WCAG
+2.2.2 (content that updates on its own shouldn't move while someone is using it). Holding until the user
+is done is simpler and more predictable than diffing rows.
+
+**Alternatives considered** — Redis or disk for the last good copy (rejected: it would persist personal
+data). Showing old rows without a label (rejected: they would look current). Keeping the data but leaving
+writes on (rejected: you could act on a task that has changed since). A fixed cap that forces the refresh
+after N minutes even while you're typing (rejected: it brings back the shuffle; the idle release covers a
+forgotten hold). A "3 new · show" pill and a ⚙ live-updates setting (deferred: the hold fixes the shuffle
+on its own).
+
+**Tradeoffs** — The copy is per server instance, so on Vercel a failure on a cold instance still shows the
+error. Week-ahead, all-day banners and mail don't fall back. A page left with a popover open refreshes only
+after 5 idle minutes.
+
+## 2026-12-16 — The theme default follows the device (System), not Daylight
+
+**Problem.** #148 made Daylight (light from sunrise to sunset) the default, but what the owner meant by "auto" was the device's own light/dark setting.
+
+**Decision.** `DEFAULT_SETTINGS.theme` is "system" again. Daylight stays one click away in ⚙ Theme. A saved cookie choice still wins, so anyone who picked Daylight keeps it.
+
+**Tradeoff.** A device that stays light all evening keeps the page light; Daylight remains the choice for people who want the page to follow the sun.
+
+## 2026-12-16 — Quick fixes from the research sweep
+
+**Problem.** The research sweep (`research-2026-12-16.md`, not committed) found small bugs that quietly cost trust: "+ Add task" saved tasks with no date, so they vanished from the Today card; "Later" said "until tomorrow" but meant 24 hours; Focused view's count left out the tasks it hid; Ambient lost its wake lock after the tab was hidden; countdowns were read aloud every tick; undo timed out under keyboard focus; the task ring and × buttons were under 24px; `/privacy` still named Anthropic and missed Composio and MCP.
+
+**Decision.** Fix each at its root, smallest change: Add task starts on Today as a clearable chip; the copy says "Hidden for 24 hours" (true today; real snooze presets are separate work, C28); the count reads "2 shown of 5"; the wake lock is re-requested on `visibilitychange`; countdowns are `role="timer"` with `aria-live="off"`, like the clock; undo pauses on hover, focus and a hidden tab; hit areas grow invisibly to 24px; `/privacy` is rewritten from the verified `docs/PRIVACY.md`.
+
+**Alternatives.** Changing Later to "until tomorrow morning" instead of the copy: better, but it needs presets and cross-device sync, so it waits for that work.
 
 ## 2026-12-16 — Going public: the owner's settings become everyone's defaults; Health only where it's set up
 
@@ -5188,3 +5243,34 @@ touch); moving Health into the ⌘K menu only (already there, but not a visible 
 
 **Tradeoffs.** Health and Settings are one click deeper from My day (⚙ → Health) and no longer visible at a glance;
 My day has no on-screen sign that a Health page exists until the ⚙ menu is opened.
+
+## 2026-12-16 — Join from the calendar's readout; unanswered invites hold no time
+
+**Problem.** Joining a call meant opening the event card and finding its link, several times a day; the Join pill
+lived only on the archived `PlanCard`. Separately, an invitation not yet answered counted exactly like an accepted
+meeting: it raised conflicts against meetings already accepted, turned turnarounds "tight", ate the free gaps and
+pushed days to "heavy". Google itself treats invitations needing a response separately.
+
+**Decision.** Join: the Now/Next readout gets a filled Join pill from ten minutes before a meeting with a call link
+until it ends, and `j` opens it (ignored in fields, dialogs and with modifiers). If the readout shows a different
+event (back to back: "Now Deep work", the Standup starting in 9 minutes) the pill names the call: "Join Standup".
+Only https links on known meeting hosts are used (`lib/meeting-link.ts`: Google's Meet link, its conference entry,
+then a Zoom/Teams/Meet/… URL in the location or description), since the key opens it in one press. Invites:
+`AgendaEvent.response` carries your own answer; `needsAction` is handled like `free` (`takesTime` in
+`lib/event-status.ts`): out of conflicts, tight turnarounds, free gaps, booked hours and the Clarify clash checks.
+It's drawn with a dashed edge and a faint ink hatch (tokens only, every palette, no blue), still gets the readout
+and Join, and the event card says "Not answered yet. Going?" above Yes / No / Maybe (`sendUpdates=none`), now with
+Undo that restores the previous answer.
+
+**Reasoning.** Function first: Join is the most frequent calendar action and costs nothing to show near the time.
+An unanswered invite is a question, not a commitment, so it shouldn't produce false conflicts; answering it is one
+click from the block. Maybe stays busy: it's a soft yes, and hiding it would hide real clashes.
+
+**Alternatives.** Join on every block (noise all day); a separate "Invites N" chip (deferred; the hatch already
+marks them in place); a setting to count tentative as free (deferred until it's asked for); outlined vs hatched
+for different answers (one look is easier to learn).
+
+**Tradeoffs.** A link on an unknown host (a company's own video tool) gets no Join pill or key, and no "Join call"
+row in the card; the event still opens in Google Calendar. An unanswered invite that overlaps an accepted meeting
+shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
+hatched too but can't be answered here.

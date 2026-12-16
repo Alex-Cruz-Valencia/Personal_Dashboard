@@ -36,6 +36,7 @@ function event(e: AgendaEvent) {
     name: e.name,
     ...(e.where ? { where: e.where } : {}),
     ...(e.free ? { free: true } : {}),
+    ...(e.response === "needsAction" ? { unanswered: true } : {}),
     ...(e.meetingLink ? { meetingLink: e.meetingLink } : {}),
   };
 }
