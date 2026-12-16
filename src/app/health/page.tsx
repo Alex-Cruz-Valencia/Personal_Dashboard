@@ -5,6 +5,7 @@ import { HealthDashboard } from "@/components/health/HealthDashboard";
 import { HealthPrivate } from "@/components/health/HealthPrivate";
 import { PrivacyControl } from "@/components/Privacy";
 import { Footline } from "@/components/Footline";
+import { UndoToast } from "@/components/UndoToast";
 import { WeatherScene } from "@/components/WeatherScene";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { config, features } from "@/lib/config";
@@ -54,6 +55,7 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
     {privacy ? <HealthPrivate today={today} summary={healthPrivateSummary(training, nutrition, today)} /> : <HealthDashboard key={today} today={today} timezone={location.timezone} training={training} nutrition={nutrition} />}
     <Footline left={healthDate(today, { weekday: "long", month: "long", day: "numeric" })} page="health" settings={settings} shownTheme={theme} />
     <AutoRefresh />
+    <UndoToast />
     <PrivacyControl on={privacy} />
     </div>
     </div>
