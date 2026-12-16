@@ -1,7 +1,7 @@
-/* Labels float over the content so revealing them never shifts the layout. */
-.dashboard-shell { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 22px; align-items: start; min-width: 0; }
-.dashboard-content { display: grid; gap: var(--gap); min-width: 0; align-content: start; }
-.dashboard-content > * { min-width: 0; }
+/* ARCHIVED with DashboardNav.tsx (2026-12-15): nothing renders the rail. The page shell now lives in
+   page-shell.css; to bring the rail back, render <DashboardNav> first inside .dashboard-shell and give
+   the shell `display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 22px` (10px under 600px).
+   Labels float over the content so revealing them never shifts the layout. */
 .dashboard-nav { position: sticky; top: 30px; z-index: 10; display: grid; align-content: start; gap: 6px; padding-top: 3px; font-size: 13px; }
 .dashboard-nav a { position: relative; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 7px; text-decoration: none; color: var(--ink-soft); border: 1px solid transparent; }
 .dashboard-nav a:hover { background: color-mix(in srgb, var(--surface) 65%, transparent); color: var(--ink); text-decoration: none; }
@@ -10,10 +10,4 @@
 .dashboard-nav__label::before { content: ""; position: absolute; top: 0; bottom: 0; left: -10px; width: 10px; }
 .dashboard-nav a:is(:hover, :focus-visible):not([data-label-hidden]) .dashboard-nav__label { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(0, -50%); }
 @media (prefers-reduced-motion: reduce) { .dashboard-nav__label { transition: none; } }
-@media (max-width: 600px) {
-  .dashboard-shell { gap: 10px; }
-  .dashboard-nav { top: 16px; }
-  .dashboard-content .topuni { padding: 22px 18px 18px; }
-  .dashboard-content .topuni__head { flex-direction: column; }
-  .dashboard-content .topuni__head .hello__time { justify-items: start; text-align: left; }
-}
+@media (max-width: 600px) { .dashboard-nav { top: 16px; } }

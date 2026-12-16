@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { DashboardNav } from "@/components/DashboardNav";
 import { HealthDashboard } from "@/components/health/HealthDashboard";
 import { HealthPrivate } from "@/components/health/HealthPrivate";
 import { PrivacyControl } from "@/components/Privacy";
@@ -48,7 +47,6 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
   return <div className={`morning morning--health${settings.look === "clean" ? " morning--clean" : ""}${settings.surface === "glass" ? " morning--glass" : ""}${settings.motion === "off" ? " morning--still" : ""}${pageScene ? " morning--scene" : ""}`} data-theme={theme === "system" ? undefined : theme} data-palette={settings.lightPalette} data-lightsky={settings.lightSky}>
     {pageScene ? <WeatherScene variant="page" sky={weather.sky} {...sceneSky(hour, weather, settings)} /> : null}
     <div className="dashboard-shell">
-    <DashboardNav active="health" />
     <div className="dashboard-content">
     {/* Privacy mode: only counts reach the browser, never the workouts, meals or check-ins. */}
     {privacy ? <HealthPrivate today={today} summary={healthPrivateSummary(training, nutrition, today)} /> : <HealthDashboard key={today} today={today} timezone={location.timezone} training={training} nutrition={nutrition} />}

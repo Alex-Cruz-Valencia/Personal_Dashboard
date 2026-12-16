@@ -4897,3 +4897,29 @@ and navigation menu).
 
 **Tradeoffs.** ⌘K takes over the browser's own shortcut on these pages (Ctrl+K focuses the address bar's search in
 some browsers). Hour settings and the custom ones (alerts, split) only navigate; they need their own controls.
+
+## 2026-12-15 — The icon rail is archived; the footer's ⚙ leads to the other pages
+
+**Problem.** The left icon rail (`DashboardNav`: My day, Health, Settings) sat beside every page and took ~66px of
+width on desktop and ~54px on a phone, every visit, for three links used a few times a week. The owner found it in
+the way. Settings was already reachable twice (the rail's gear and the footer's ⚙).
+
+**Decision.** Stop rendering the rail on My day, Health and Settings; keep `DashboardNav.tsx` in the repo as
+archived, like `DayArc` and `PlanCard`. The content takes the full width at every size. The footer's ⚙ (now
+"Pages and settings") opens with the other pages at the top: My day, Health and Settings minus the one you're on
+(`placeLinks` in `settings-registry.ts`, tested), as 44px rows, then the quick settings as before. Links keep the
+presentation and location overrides the rail kept (`CARRIED_PARAMS`), and Settings still remembers it came from
+Health. Opening the menu moves focus to its first link; Esc closes it and returns focus to the ⚙, whose hit area is
+44px while it still looks like a small circle. Health gets a quiet "← My day" above its title, the same link Settings
+already had, so the way back is at the top of the page, not only in the footer.
+
+**Reasoning.** Function first: the day's content is what the screen is for, and moving between pages is rare.
+The ⚙ was already where people go for "the rest"; putting the pages there makes one place for navigation instead
+of two. A back link at the top covers the common trip (Health → My day) without scrolling.
+
+**Alternatives.** A collapsible rail (still a gutter, plus a toggle to learn); a top bar or tabs (costs vertical
+space on the first screen, which matters more than width); keyboard shortcuts only (not discoverable, nothing on
+touch); moving Health into the ⌘K menu only (already there, but not a visible path).
+
+**Tradeoffs.** Health and Settings are one click deeper from My day (⚙ → Health) and no longer visible at a glance;
+My day has no on-screen sign that a Health page exists until the ⚙ menu is opened.

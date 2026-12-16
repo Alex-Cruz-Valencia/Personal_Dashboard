@@ -1,5 +1,6 @@
 "use client";
 
+import { PageBack } from "../PageBack";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   dayOffset, healthDate, HEALTH_STORAGE_KEY, hoursLabel, readHealthJournal,
@@ -171,7 +172,7 @@ export function HealthDashboard({ today, timezone, training, nutrition }: { toda
     <span className="health-workout__name"><strong>{workout.title}</strong><small>{workout.exercises.length} exercises · {workoutSets(workout)} sets · {workout.minutes} min</small></span><Icon name="arrow" />
   </button>;
   return <main className="health" id="health-main">
-    <header className="health-titlebar"><div><h1>Health</h1><p>{healthDate(today, { weekday: "long", month: "long", day: "numeric" })}</p></div><div className="health-header__actions"><button className="health-btn health-btn--quiet" type="button" onClick={() => setDialog("goals")}>Edit targets</button><button className="health-btn health-btn--primary" type="button" onClick={() => setDialog("checkin")}>{checkin ? "Edit check-in" : "Daily check-in"}</button></div></header>
+    <header className="health-titlebar"><div><PageBack /><h1>Health</h1><p>{healthDate(today, { weekday: "long", month: "long", day: "numeric" })}</p></div><div className="health-header__actions"><button className="health-btn health-btn--quiet" type="button" onClick={() => setDialog("goals")}>Edit targets</button><button className="health-btn health-btn--primary" type="button" onClick={() => setDialog("checkin")}>{checkin ? "Edit check-in" : "Daily check-in"}</button></div></header>
 
     {training.message ? <p className="source-notice" role="status">{training.message}</p> : null}
 

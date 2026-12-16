@@ -15,6 +15,9 @@ const ICONS: Record<NavId, React.ReactNode> = {
 };
 
 /**
+ * ARCHIVED (2026-12-15): not rendered anywhere. The footer's ⚙ menu (`SettingsPanel`, `placeLinks`)
+ * and Health's "← My day" replaced it; see DESIGN_LOG. Its CSS keeps how to bring it back.
+ *
  * The page rail: My day, Health and Settings. Links carry presentation overrides (the same
  * list Settings carries, `CARRIED_PARAMS`), never day-preview or auth parameters. Settings
  * remembers which page you came from, so its back link returns there.

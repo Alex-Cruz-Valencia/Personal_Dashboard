@@ -1,3 +1,4 @@
+import { PageBack } from "../PageBack";
 import { healthDate } from "@/lib/health";
 import type { HealthPrivateSummary } from "@/lib/privacy";
 
@@ -18,6 +19,7 @@ export function HealthPrivate({ today, summary }: { today: string; summary: Heal
     <main className="health" id="health-main">
       <header className="health-titlebar">
         <div>
+          <PageBack />
           <h1>Health</h1>
           <p>{healthDate(today, { weekday: "long", month: "long", day: "numeric" })}</p>
         </div>

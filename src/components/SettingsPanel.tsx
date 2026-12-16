@@ -1,26 +1,44 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DashboardSettings, Theme } from "@/lib/settings";
-import { quickSettings, settingsHref, type ChoiceDef, type PageId } from "@/lib/settings-registry";
+import { placeLinks, quickSettings, settingsHref, type ChoiceDef, type PageId, type PlaceId } from "@/lib/settings-registry";
 import { writePrefs } from "@/lib/prefs-cookie";
 import { Popover } from "./Popover";
 import { Segmented } from "./settings/controls";
 import { openCommandMenu } from "./CommandMenu";
 
 /**
- * The footer's ⚙: a quick menu with the few settings people change often (privacy, theme,
- * palette, and density on My day), plus "All settings…" for the full page at /settings. Each
- * change writes the `dashboard_prefs` cookie and re-renders (URL query params still win; see
- * `settings.ts`). What it lists comes from `quickSettings` in `settings-registry.ts`.
+ * The footer's ⚙, the way between pages since the icon rail was archived (2026-12-15): first the
+ * other pages (My day, Health, Settings minus the one you're on, `placeLinks`), then the few settings
+ * people change often (privacy, theme, palette, and density on My day), plus "All settings…" and the
+ * ⌘K search. Each change writes the `dashboard_prefs` cookie and re-renders (URL query params still
+ * win; see `settings.ts`). What it lists comes from `quickSettings` in `settings-registry.ts`.
+ * `page` is the dashboard the menu's settings apply to (Settings passes where it was opened from);
+ * `here` is the page actually showing, left out of the page links.
  */
-export function SettingsPanel({ settings, shownTheme, page }: { settings: DashboardSettings; shownTheme: Theme; page: PageId }) {
+export function SettingsPanel({ settings, shownTheme, page, here = page }: { settings: DashboardSettings; shownTheme: Theme; page: PageId; here?: PlaceId }) {
   const router = useRouter();
   const query = Object.fromEntries(useSearchParams());
   const btnRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
+
+  const pagesRef = useRef<HTMLElement>(null);
+  const open = anchor != null;
+
+  // The card is portalled to the end of <body>: move focus into it on open, so Tab and screen
+  // readers land on its first link, and give it back to the ⚙ when Esc or a close leaves it nowhere.
+  useEffect(() => {
+    if (open) pagesRef.current?.querySelector<HTMLElement>("a")?.focus();
+  }, [open]);
+
+  const close = () => {
+    setAnchor(null);
+    const active = document.activeElement;
+    if (!active || active === document.body) btnRef.current?.focus();
+  };
 
   const toggle = () => {
     setAnchor((a) => (a ? null : (btnRef.current?.getBoundingClientRect() ?? null)));
@@ -39,7 +57,8 @@ export function SettingsPanel({ settings, shownTheme, page }: { settings: Dashbo
         ref={btnRef}
         type="button"
         className="settings__trigger"
-        aria-label="Quick settings"
+        aria-label="Pages and settings"
+        aria-haspopup="dialog"
         aria-expanded={anchor != null}
         onClick={toggle}
       >
@@ -52,7 +71,14 @@ export function SettingsPanel({ settings, shownTheme, page }: { settings: Dashbo
       </button>
 
       {anchor ? (
-        <Popover anchor={anchor} theme={shownTheme} onClose={() => setAnchor(null)} className="settings" ariaLabel="Quick settings">
+        <Popover anchor={anchor} theme={shownTheme} onClose={close} className="settings" ariaLabel="Pages and settings">
+          <nav ref={pagesRef} className="settings__pages" aria-label="Pages">
+            {placeLinks(here, query, page).map((l) => (
+              <Link key={l.id} className="settings__page" href={l.href} onClick={() => setAnchor(null)}>
+                {l.label}
+              </Link>
+            ))}
+          </nav>
           {quick.map((def) => (
             <div key={def.key} className="settings__field">
               <div className="settings__label">{def.key === "privacy" ? "Privacy (⇧P)" : def.label}</div>
