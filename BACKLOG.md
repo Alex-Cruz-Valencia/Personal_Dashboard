@@ -23,11 +23,6 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
-### B-19. Add the Docker release workflow
-- **Status:** the workflow is in (`.github/workflows/release-image.yml`). Left: cut `v0.1.0`
-  (SETUP.md → Run with Docker → Releases) and make the GHCR package public, a one-time click.
-- **Effort:** S.
-
 ### B-20. Clarify: what the Saturday session left
 - **Open decisions:** drafts and trash on work/school mail (the hard no-send rule keeps Composio drafts out;
   those inboxes archive only), whether the to-do label has the same name in every inbox, and whether
@@ -121,7 +116,7 @@ activity sources remains future work.
 
 | ID | Item | PR | Date |
 | --- | --- | --- | --- |
-| B-19 (part) | Docker release workflow (`release-image.yml`); first release and public package still to do | #169 | 2026-12-16 |
+| B-19 | Docker release workflow (`release-image.yml`); `v0.1.0` published to GHCR, pullable without sign-in | #169 | 2026-12-16 |
 | — | Docker image and Compose; Deploy button sets up Redis (release workflow came in #169) | #168 | 2026-12-16 |
 | — | Connect Google only behind a sign-in; optional built-in login | #167 | 2026-12-16 |
 | B-6 (part) | Meeting prep without AI; back-to-back runs; deadlines at risk | #166 | 2026-12-16 |

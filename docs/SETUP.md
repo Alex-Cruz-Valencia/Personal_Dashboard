@@ -112,9 +112,9 @@ git push origin v1.2.0
 ```
 
 Then write the release notes on GitHub (**Releases → Draft a new release**, pick the tag), starting
-with anything a self-hoster must do: new settings, or reconnecting Google. The first time, make the
-package public: **your profile → Packages → personal_dashboard → Package settings → Change
-visibility**. A tag with a hyphen (`v1.3.0-rc.1`) is published without moving `latest`.
+with anything a self-hoster must do: new settings, or reconnecting Google. The package is public
+(it follows the repository), so anyone can pull it without signing in; a fork's first release may
+need **your profile → Packages → personal_dashboard → Package settings → Change visibility**. A tag with a hyphen (`v1.3.0-rc.1`) is published without moving `latest`.
 
 ## 2. Lock it down (hosted only)
 
