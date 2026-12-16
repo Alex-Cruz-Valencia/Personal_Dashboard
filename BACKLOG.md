@@ -37,6 +37,12 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
+### B-17. Weekly review: the rest of the GTD pass
+The thin weekly review (DESIGN_LOG 2026-12-16) has Done, Slipped, Week ahead and Inbox. Left out on purpose until
+it proves it gets used: deferral counts on Slipped (from `lib/deferrals.ts` once merged), Waiting on threads,
+undated tasks and Someday items older than 30 days, projects with no dated next action, and 1–3 weekly
+objectives shown above the week strip. Effort M. Rank: after a few weeks of real use show whether the pass is run.
+
 ### B-16. Settings → Connections: what phase 1 left
 - **Problem:** Hevy, FatSecret and Notion have no per-browser switch (they aren't read through
   `dashboard-data`'s `use` map); "last read" lives in one server's memory, so a fresh Vercel instance says

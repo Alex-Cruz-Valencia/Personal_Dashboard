@@ -2,6 +2,7 @@ import { cleanOff, type ConnectionKey } from "./connections";
 import { DAY_PARTS, type DayPart } from "./day-part";
 import { DEFAULT_SPLIT, parseSplit } from "./split";
 import { DEFAULT_LAYOUT, parseLayout, type Placement } from "./widgets";
+import { WEEKLY_REVIEW_DAYS, type WeeklyReviewDay } from "./weekly-review";
 
 /** The weathers ⚙ Sky weather offers: sky themes never draw cloud cover or fog. */
 const SKY_PICKS = ["clear", "drizzle", "rain", "storm", "snow"] as const;
@@ -110,6 +111,8 @@ export interface DashboardSettings {
    * winding down and the Plan card stops suggesting tasks. 24 = never.
    */
   windDown: number;
+  /** The day the weekly review is offered (`lib/weekly-review.ts`): Friday or Sunday afternoon, or never. */
+  weeklyReview: WeeklyReviewDay;
   /** Connections turned off in this browser: the page doesn't read them (⚙ → Connections window). */
   off: ConnectionKey[];
   /** Privacy mode: the page redacts every name and preview on the server (⇧P, `?privacy=on`). */
@@ -151,6 +154,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   dayEnd: 22,
   weatherStart: 6,
   windDown: 21,
+  weeklyReview: "fri",
   off: [],
   privacy: "off",
   split: DEFAULT_SPLIT,
@@ -240,6 +244,7 @@ export function parseSettings(
       safeEnd - 1,
     ),
     windDown: pickHour(searchParams.windDown, base.windDown),
+    weeklyReview: pick(searchParams.weekly, WEEKLY_REVIEW_DAYS, base.weeklyReview),
     // Only ever from the cookie: a shared link shouldn't switch sources off.
     off: cleanOff(base.off),
     privacy: pick(searchParams.privacy, ["on", "off"], base.privacy),
@@ -313,6 +318,9 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   }
   if (obj.topRow === "classic" || obj.topRow === "unified" || obj.topRow === "simple" || obj.topRow === "brief") {
     out.topRow = obj.topRow;
+  }
+  if (typeof obj.weeklyReview === "string" && (WEEKLY_REVIEW_DAYS as readonly string[]).includes(obj.weeklyReview)) {
+    out.weeklyReview = obj.weeklyReview as WeeklyReviewDay;
   }
   if (obj.noteStyle === "timely" || obj.noteStyle === "gentle" || obj.noteStyle === "plain") {
     out.noteStyle = obj.noteStyle;

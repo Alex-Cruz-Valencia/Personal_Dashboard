@@ -4041,3 +4041,39 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .firstrun__todo { color: var(--ink-soft); }
 .firstrun__todo a { color: var(--accent); font-weight: 600; }
 .firstrun__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ==========================================================================
+   WEEKLY REVIEW (2026-12-16, `WeeklyReview.tsx`): four steps in the task card, like the day review.
+   Token-only; the prompt reuses `.review-prompt` with the accent bar.
+   ========================================================================== */
+.review-prompt--week { --bar: var(--accent); }
+.weekly__steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0 24px 10px; list-style: none; border-bottom: 1px solid var(--line); }
+.weekly__step {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px;
+  border: 1px solid transparent; border-radius: 6px; background: none; color: var(--ink-soft);
+  font: inherit; font-size: 13.5px; cursor: pointer;
+}
+.weekly__step:hover { background: var(--row-hover); }
+.weekly__step[aria-current="step"] { border-color: var(--line); color: var(--ink); font-weight: 700; }
+.weekly__num { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.weekly__count { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.weekly__panel { display: grid; gap: 10px; padding-top: 12px; }
+.weekly__list, .weekly__days, .weekly__done, .weekly__projects { margin: 0; padding: 0; list-style: none; }
+.weekly__row { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.weekly__row:first-child { border-top: 0; }
+.weekly__what { display: grid; gap: 2px; }
+.weekly__name { font-weight: 600; }
+.weekly__projects { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+.weekly__hash { font-weight: 700; margin-right: 2px; color: var(--ink-soft); }
+.weekly__n { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.weekly__done li { padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.weekly__done li:first-child { border-top: 0; }
+.weekly__day { display: grid; grid-template-columns: 64px 1fr auto auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.weekly__dayname { font-weight: 600; }
+.weekly__bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.weekly__bar > span { display: block; height: 100%; background: var(--mark-neutral); }
+.weekly__day--heavy .weekly__bar > span { background: var(--mark-warning); }
+.weekly__load { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.weekly__heavy { font-size: 12px; font-weight: 700; color: var(--ink); padding-left: 8px; border-left: 3px solid var(--mark-warning); }
+.weekly__go { justify-self: start; }
+.weekly__nav { margin-top: 14px; justify-content: flex-end; }

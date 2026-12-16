@@ -394,6 +394,14 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Weekly review** (2026-12-16, `WeeklyReview.tsx`, pure `lib/weekly-review.ts`, state `lib/weekly-review-state.ts`):
+  takes over the task card like the day review. Steps: Done (`GET /api/review/week` → `getCompletedSince`, read-only,
+  loaded on open, privacy-guarded), Slipped (`slippedTasks`: overdue, oldest first; Tomorrow / next Monday / Pick a
+  day / Someday / Delete with confirm, undo on all but delete), Week ahead (`aheadDays` + `weekShapeLine` from
+  `data.week`; suggests, never books), Inbox (Clarify count → `setClarifyOpen`). `WeeklyPrompt` shows on
+  `settings.weeklyReview` ("fri" default: Fri ≥15:00 through Sunday; "sun": Sun ≥15:00; "off", `?weekly=`) until
+  Later/finish (localStorage `dashboard_weekly_review`, slot = the week's Monday). ⌘K "Weekly review" (kind
+  `action`, `event` on My day, else `/?review=week`). Deferral counts wait for `lib/deferrals.ts`.
 - **Planning:** task rows are draggable onto `DayCalendar` while the calendar is live (`lib/task-drag.ts`
   holds the task, since drag data is hidden until drop). A drop is `POST /api/events` with `taskId`,
   which tags the event `[todoist:<id>]`; `blockedTasks()` reads that back for the row's "on calendar".

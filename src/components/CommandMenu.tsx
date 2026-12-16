@@ -94,6 +94,10 @@ function Menu({ settings, page, healthPage, onClose }: { settings: DashboardSett
       if (hash) flashRow(hash);
       return;
     }
+    if (c.event) {
+      window.dispatchEvent(new Event(c.event));
+      return;
+    }
     if (c.patch) {
       const before = readPrefs();
       writePrefs(c.patch);

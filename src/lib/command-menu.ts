@@ -1,4 +1,5 @@
 import type { DashboardSettings } from "./settings";
+import { WEEKLY_EVENT } from "./weekly-review";
 import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId, type Query } from "./settings-registry";
 
 /**
@@ -7,7 +8,7 @@ import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId
  * a new setting shows up here on its own. Pure; the menu (`CommandMenu.tsx`) renders and runs it.
  */
 
-export type CommandKind = "page" | "section" | "setting" | "option";
+export type CommandKind = "page" | "action" | "section" | "setting" | "option";
 
 export interface Command {
   id: string;
@@ -19,6 +20,8 @@ export interface Command {
   keywords: string;
   /** Navigation target, or… */
   href?: string;
+  /** …a window event to dispatch on this page (an action like the weekly review), or… */
+  event?: string;
   /** …a cookie change to apply in place. */
   patch?: Partial<DashboardSettings>;
   /** For an option: the value in use now. */
@@ -34,6 +37,15 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
     { id: "page:day", kind: "page", title: "My day", hint: "Page", keywords: "home today calendar tasks", href: `/${carried}` },
     ...(healthPage ? [{ id: "page:health", kind: "page" as const, title: "Health", hint: "Page", keywords: "training workouts nutrition water", href: `/health${carried}` }] : []),
     { id: "page:settings", kind: "page", title: "All settings", hint: "Page", keywords: "preferences options", href: settingsHref(null, query, from) },
+    // On My day it opens in place; elsewhere it goes to My day, which opens it from the link.
+    {
+      id: "action:weekly-review",
+      kind: "action",
+      title: "Weekly review",
+      hint: "My day",
+      keywords: "week close out slipped overdue next week done completed clarify inbox",
+      ...(from === "day" ? { event: WEEKLY_EVENT } : { href: `/${carriedQuery(query, { review: "week" })}` }),
+    },
   ];
   for (const s of SECTIONS) {
     out.push({ id: `section:${s.id}`, kind: "section", title: s.title, hint: "Settings", keywords: s.blurb, href: settingsHref(s.id, query, from) });
@@ -69,7 +81,7 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-const RANK: Record<CommandKind, number> = { page: 0, section: 1, setting: 2, option: 3 };
+const RANK: Record<CommandKind, number> = { page: 0, action: 1, section: 2, setting: 3, option: 4 };
 
 function score(c: Command, tokens: string[]): number {
   const title = norm(c.title);
@@ -93,7 +105,7 @@ function score(c: Command, tokens: string[]): number {
  */
 export function searchCommands(all: readonly Command[], text: string, limit = 12): Command[] {
   const tokens = norm(text).split(/\s+/).filter(Boolean);
-  if (!tokens.length) return all.filter((c) => c.kind === "page" || c.kind === "section").slice(0, limit);
+  if (!tokens.length) return all.filter((c) => c.kind === "page" || c.kind === "action" || c.kind === "section").slice(0, limit);
   return all
     .map((c, i) => ({ c, i, s: score(c, tokens) }))
     .filter((x) => x.s > 0)
@@ -101,3 +113,4 @@ export function searchCommands(all: readonly Command[], text: string, limit = 12
     .slice(0, limit)
     .map((x) => x.c);
 }
+

@@ -93,6 +93,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { kind: "hour", section: "general", key: "dayEnd", params: ["dayEnd"], label: "Day ends", description: "The last hour they cover. 24 is midnight.", pages: DAY, min: (s) => s.dayStart + 1, max: () => 24 },
   { kind: "hour", section: "general", key: "weatherStart", params: ["weatherStart"], label: "Weather starts", description: "Where the hourly weather curve begins; early hours are rarely worth showing.", pages: DAY, min: () => 0, max: () => 24 },
   { kind: "hour", section: "general", key: "windDown", params: ["windDown"], label: "Wind down at", description: "From this hour the day note suggests winding down and nothing points at work. 24 is never.", pages: DAY, min: () => 0, max: () => 24 },
+  { kind: "choice", section: "general", key: "weeklyReview", params: ["weekly"], label: "Weekly review", description: "When a quiet prompt offers to close out the week: done, slipped, next week, Inbox. ⌘K opens it any time.", pages: DAY, options: [["fri", "Friday afternoon"], ["sun", "Sunday afternoon"], ["off", "Off"]] },
   { kind: "choice", section: "general", key: "density", params: ["density"], label: "Density", description: "Focused hides lower-priority tasks so the list stays short.", pages: DAY, quick: true, options: [["comfortable", "Comfortable"], ["focused", "Focused"]] },
 
   // Appearance
