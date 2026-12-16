@@ -1,12 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ambientGlance, needsYouCount, type GlanceSource } from "@/lib/ambient-glance";
+import { buildAttention } from "@/lib/attention";
+import { useDismissedConflicts } from "@/lib/conflict-state";
+import { useHiddenReplyIds } from "@/lib/reply-state";
 import { sceneSky } from "@/lib/day-part";
 import { dateLineFor } from "@/lib/format";
 import type { DashboardSettings, Theme } from "@/lib/settings";
-import type { TodayInfo, Weather } from "@/lib/types";
+import type { AgendaEvent, TodayInfo, Weather } from "@/lib/types";
 import { useNowSeconds } from "@/lib/use-now";
+import { useEventDetail } from "./EventDetail";
 import { WeatherScene } from "./WeatherScene";
 
 /**
@@ -14,6 +19,8 @@ import { WeatherScene } from "./WeatherScene";
  * meteors at night, sun and slow beams by day), full screen, with the cursor hidden when idle
  * and the display kept awake. Any key, click or tap goes back to the dashboard.
  */
+const NO_KEYS: readonly string[] = [];
+
 /** The ⚙ choices the ambient screen shares with the page. */
 type AmbientSky = Pick<DashboardSettings, "lightPalette" | "lightSky" | "skyTheme" | "skyPart">;
 
@@ -21,11 +28,44 @@ type AmbientSky = Pick<DashboardSettings, "lightPalette" | "lightSky" | "skyThem
 export function AmbientClock({
   children,
   ...props
-}: { children: ReactNode; today: TodayInfo; weather: Weather; use24: boolean; theme: Theme; frozen: boolean; settings: AmbientSky }) {
+}: {
+  children: ReactNode;
+  today: TodayInfo;
+  weather: Weather;
+  use24: boolean;
+  theme: Theme;
+  frozen: boolean;
+  settings: AmbientSky;
+  /** The glance line's data (lib/ambient-glance.ts); null leaves the clock alone. */
+  glance?: GlanceSource | null;
+}) {
   const [on, setOn] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const detail = useEventDetail();
+  // Leaving full screen reflows the page, so the card opens once it has settled, beside the clock.
+  const openEvent = useCallback(
+    (e: AgendaEvent) => {
+      setOn(false);
+      setTimeout(() => {
+        if (wrap.current) detail.open(e, wrap.current);
+      }, 200);
+    },
+    [detail],
+  );
+  const openNeeds = useCallback(() => {
+    setOn(false);
+    setTimeout(() => {
+      const strip = document.querySelector<HTMLElement>("section.attn");
+      if (!strip) return;
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      strip.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+      strip.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    }, 200);
+  }, []);
   return (
     <>
       <div
+        ref={wrap}
         role="button"
         tabIndex={0}
         className="ambient-open"
@@ -40,7 +80,7 @@ export function AmbientClock({
       >
         {children}
       </div>
-      {on ? <AmbientScreen {...props} onExit={() => setOn(false)} /> : null}
+      {on ? <AmbientScreen {...props} onExit={() => setOn(false)} onEvent={openEvent} onNeeds={openNeeds} /> : null}
     </>
   );
 }
@@ -52,7 +92,10 @@ function AmbientScreen({
   theme,
   frozen,
   settings,
+  glance: source = null,
   onExit,
+  onEvent,
+  onNeeds,
 }: {
   today: TodayInfo;
   weather: Weather;
@@ -60,20 +103,51 @@ function AmbientScreen({
   theme: Theme;
   frozen: boolean;
   settings: AmbientSky;
+  glance?: GlanceSource | null;
   onExit: () => void;
+  onEvent: (e: AgendaEvent) => void;
+  onNeeds: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
-  const secs = useNowSeconds(today, frozen);
+  // A `?now=` preview holds Ambient at that hour too, so the glance line can be previewed.
+  const secs = useNowSeconds(today, frozen || today.preview === true);
   const hh = Math.floor(secs / 3600) % 24;
   const mm = Math.floor((secs % 3600) / 60);
   const hour = secs / 3600;
   const { isDay, time } = sceneSky(hour, weather, settings);
+  // The same count as the attention strip: its "It's fine" conflicts and snoozed replies are left out here too.
+  const hidden = useHiddenReplyIds();
+  const okConflicts = useDismissedConflicts(source?.needs?.okShared ?? NO_KEYS);
+  const minute = Math.floor(secs / 60);
+  const glance = useMemo(() => {
+    if (!source) return null;
+    const nowHour = minute / 60;
+    const n = source.needs;
+    const needs = n
+      ? needsYouCount(
+          buildAttention({
+            agenda: source.agenda ?? [],
+            tasks: n.tasks,
+            replies: n.replies.filter((r) => !r.id || !hidden.has(r.id)),
+            waiting: n.waiting.filter((w) => !hidden.has(w.id)),
+            nowHour,
+            todayIso: today.iso,
+          }).filter((it) => !it.okKey || !okConflicts.has(it.okKey)),
+        )
+      : null;
+    return ambientGlance({ agenda: source.agenda, needs, nowHour, choice: source.choice });
+  }, [source, minute, hidden, okConflicts, today.iso]);
 
   const exit = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     onExit();
   }, [onExit]);
+  /** Out of full screen, then on to what was tapped (which closes Ambient itself). */
+  const leave = (then: () => void) => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    then();
+  };
 
   useEffect(() => {
     // Full screen and an awake display where the browser allows; it works without either.
@@ -96,7 +170,12 @@ function AmbientScreen({
     const onFs = () => {
       if (!document.fullscreenElement) onExit();
     };
-    const onKey = () => exit();
+    // Enter or Space on a glance item opens it; every other key goes back.
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if ((e.key === "Enter" || e.key === " ") && t?.closest(".ambient__glance")) return;
+      exit();
+    };
     // The cursor fades after a few still seconds.
     let t: ReturnType<typeof setTimeout>;
     const onMove = () => {
@@ -142,6 +221,37 @@ function AmbientScreen({
           {use24 ? null : <span className="ambient__ampm">{hh >= 12 ? "pm" : "am"}</span>}
         </div>
         <div className="ambient__date">{dateLineFor(today.iso)}</div>
+        {glance ? (
+          // Steps up (accent, larger) under ten minutes to a start. Statically: no animation, no sound.
+          <p className={`ambient__glance${glance.event?.near ? " ambient__glance--near" : ""}`}>
+            {glance.event ? (
+              <button
+                type="button"
+                className="ambient__glance-item ambient__glance-event"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const ev = glance.event!.event;
+                  leave(() => onEvent(ev));
+                }}
+              >
+                {glance.event.text}
+              </button>
+            ) : null}
+            {glance.event && glance.needs ? <span className="ambient__glance-sep" aria-hidden="true">·</span> : null}
+            {glance.needs ? (
+              <button
+                type="button"
+                className="ambient__glance-item"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  leave(onNeeds);
+                }}
+              >
+                {glance.needs.text}
+              </button>
+            ) : null}
+          </p>
+        ) : null}
       </div>
       <p className="ambient__hint">Press any key or click to go back</p>
     </div>,

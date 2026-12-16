@@ -74,6 +74,11 @@ describe("mcpStatus", () => {
     expect(s.detail).toBe("On, read-only, not used yet");
     expect(mcpStatus({ token: false, remote: false, onVercel: true, writes: false, last: null, now, chat: { configured: true, since: null } }).chat?.state).toBe("waiting");
   });
+  it("counts the read-only token as on, and never lets it carry writes", () => {
+    expect(mcpStatus({ token: false, readToken: true, remote: false, onVercel: false, writes: true, last: null, now })).toMatchObject({ state: "on", writes: false, detail: "On, read-only, not used yet" });
+    const last = { at: now - 60_000, tool: "get_today", via: "read" as const };
+    expect(mcpStatus({ token: true, readToken: true, remote: false, onVercel: false, writes: true, last, now }).detail).toBe("On, task writes on (main token only; the read token reads), last used 1 min ago (get_today)");
+  });
   it("reads time short", () => {
     expect(ago(now, now)).toBe("just now");
     expect(ago(now - 3 * 3_600_000, now)).toBe("3 h ago");

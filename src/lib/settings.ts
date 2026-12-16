@@ -78,6 +78,9 @@ export type SkyWeather = (typeof SKY_PICKS)[number] | "auto";
 export type NoteStyle = "timely" | "gentle" | "plain";
 /** "on" hides names, senders, subjects and previews for screen sharing (src/lib/privacy.ts). */
 export type Privacy = "on" | "off";
+/** Ambient's glance line (src/lib/ambient-glance.ts): names and times, times only (no event names), or off. */
+export type AmbientGlanceChoice = "names" | "times" | "off";
+export const AMBIENT_GLANCE_CHOICES: readonly AmbientGlanceChoice[] = ["names", "times", "off"];
 
 export interface DashboardSettings {
   theme: ThemeChoice;
@@ -95,6 +98,8 @@ export interface DashboardSettings {
   lightSky: LightSky;
   sourceLogos: SourceLogos;
   tabTitle: TabTitle;
+  /** The line under Ambient's clock: the next event and the needs-you count, times only, or off. */
+  ambientGlance: AmbientGlanceChoice;
   skyPart: SkyPart;
   skyWeather: SkyWeather;
   pastEvents: PastEvents;
@@ -147,6 +152,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   lightSky: "blue",
   sourceLogos: "color",
   tabTitle: "counts",
+  ambientGlance: "names",
   skyPart: "auto",
   skyWeather: "auto",
   pastEvents: "hide",
@@ -234,6 +240,7 @@ export function parseSettings(
     lightSky: pick(searchParams.lightsky, ["cream", "blue"], base.lightSky),
     sourceLogos: pick(searchParams.logos, SOURCE_LOGOS, base.sourceLogos),
     tabTitle: pick(searchParams.tabtitle, TAB_TITLES, base.tabTitle),
+    ambientGlance: pick(searchParams.glance, AMBIENT_GLANCE_CHOICES, base.ambientGlance),
     skyPart: pick(searchParams.skypart, ["auto", ...DAY_PARTS], base.skyPart),
     skyWeather: pick(searchParams.skyweather, ["auto", ...SKY_PICKS], base.skyWeather),
     pastEvents: pick(searchParams.past, ["hide", "show"], base.pastEvents),
@@ -310,6 +317,9 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   }
   if (TAB_TITLES.includes(obj.tabTitle as TabTitle)) {
     out.tabTitle = obj.tabTitle as TabTitle;
+  }
+  if (AMBIENT_GLANCE_CHOICES.includes(obj.ambientGlance as AmbientGlanceChoice)) {
+    out.ambientGlance = obj.ambientGlance as AmbientGlanceChoice;
   }
   if (obj.skyPart === "auto" || DAY_PARTS.includes(obj.skyPart as DayPart)) {
     out.skyPart = obj.skyPart as SkyPart;
