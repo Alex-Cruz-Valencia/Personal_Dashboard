@@ -25,6 +25,39 @@ Newest first. Each entry:
 **Alternatives.** OIDC sign-in (more code and secrets for a solo maintainer; proxies already provide it). Probing only once at deploy time (domains get added later). Blocking the whole dashboard when unprotected (would break the keyless public demo, which has nothing to protect; it has no Google keys, so it never runs the check).
 
 **Tradeoffs.** The probe costs one request per address per 10 minutes on the Connections page. A host that can't reach its own address reads "couldn't verify" until the override or a login is set. The rate limit is per server instance. The proxy header trusts that the proxy is the only way in, which the docs spell out. The owner's private deployment needs nothing new: Vercel Authentication answers the probe with a sign-in.
+## 2026-12-16 — Today's one thing: a picked Highlight, and an explained "Next up" without one
+
+**Problem / trigger** — The task card listed everything due today with nothing saying where to start, and the day
+note quietly chose its own task (the first P1). The Day review cleared the list but ended without a direction for
+the next day. Research (Make Time's daily Highlight; Sunsama and Akiflow open planning with the day's focus;
+Amershi et al.: make clear why the system did what it did) pointed at one chosen focus plus a visible reason
+whenever the page picks for you.
+
+**Decision** —
+- The Day review's last screen asks "What's tomorrow's one thing?" (night) or "today's" (morning) and offers up to
+  five tasks: in the morning today's open tasks ranked by `rankTasks`; at night what was just moved to tomorrow, then
+  tomorrow's own tasks by priority. One click picks; "Change" and "None" follow. It's one question, never a step.
+- The pick is stored server-side per date (`POST /api/highlight`, Redis or `.data/`, three days), so the phone and
+  the laptop agree. Only the task id and name are kept, nothing is written to Todoist, and every change has Undo.
+- It's pinned above the task list ("Today's one thing", an accent bar), the day note names it ("focus on your one
+  thing, **X**", the AI note is told to as well), and MCP `get_today` returns it. The task menu has "Make it today's
+  one thing" / "Clear today's one thing".
+- With no pick, the pin is a rule-based "Next up": the top of `rankTasks` with its reason, e.g. "Overdue 2 days" or
+  "Deadline today · fits the 45-min gap". After wind-down it's gone, like the day note's work suggestions.
+
+**Reasoning** — A single chosen task is a sharper first screen than a sorted list, and it's a nudge, not a time
+block (the owner dislikes blocks): the gap is named, never booked. Showing the rule's reason makes the automatic
+pick checkable. Server storage costs one small key but removes the "different answer on the iPad" problem that a
+browser-only pick would have.
+
+**Alternatives** — localStorage per browser (simpler, but devices disagree); booking the Highlight as a calendar
+block (rejected: no time-blocking); letting the AI choose the Next up (rejected: not explainable, and it must work
+without a model); asking "did it happen?" at the next review (left for the Day closed work, to keep one prompt).
+
+**Tradeoffs** — A pick that leaves today's list (done or moved) still shows, greyed, as "Not on today's list: done
+or moved" with Clear, because the page can't tell which. Gaps over three hours aren't named ("fits the 6h 58m gap"
+read as noise). The pin repeats a row that's also in the list; it's a pointer, not a second copy to act on.
+
 ## 2026-12-16 — Messages: Later that says when, "Add task and archive", and no one-click AI archive for people
 
 **Problem / trigger** — Three gaps from the research sweep (C28, C31, C72), all on a Messages row:

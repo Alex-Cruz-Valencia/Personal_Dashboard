@@ -9,7 +9,7 @@ import { buildAttention, freeSpans, upNext } from "../attention";
 import { formatHour } from "../format";
 import { attachTriage, channelLabel, fromReplies, sortByUrgency } from "../messages";
 import type { AgendaEvent, DashboardData, Task } from "../types";
-import { THIRD_PARTY_NOTE } from "./views";
+import { THIRD_PARTY_NOTE } from "./note";
 
 const t = (h: number) => formatHour(h, false);
 /** A task with no planned time is counted as half an hour. */
@@ -75,6 +75,44 @@ export function rankTasks(tasks: Task[], todayIso: string, nowHour: number): Ran
       };
     })
     .sort((a, b) => b.score - a.score);
+}
+
+/** A free stretch on today's calendar, in decimal hours. */
+export interface Gap {
+  start: number;
+  minutes: number;
+}
+
+/** A stretch longer than this is just a free afternoon, not a gap worth naming. */
+export const MAX_NAMED_GAP = 180;
+
+const gapSize = (m: number) => (m < 60 ? `${m}-min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`);
+
+/** "overdue 2 days" → "Overdue 2 days"; a bare "P1" reads as "Priority 1". */
+const sentence = (why: string) => (/^P\d$/.test(why) ? `Priority ${why.slice(1)}` : why[0].toUpperCase() + why.slice(1));
+
+/**
+ * Why a task is the one to do next, in a few words: its strongest reason from `rankTasks`, then
+ * whether it fits the next free stretch ("Deadline today · fits the 45-min gap"). The gap is
+ * only ever named, never booked.
+ */
+export function nextUpReason(task: Task, todayIso: string, nowHour: number, gap: Gap | null = null, use24 = false): string {
+  const [ranked] = rankTasks([task], todayIso, nowHour);
+  const parts = [sentence(ranked.why[0])];
+  if (gap && ranked.minutes <= gap.minutes && gap.minutes <= MAX_NAMED_GAP) {
+    // A gap that starts later says when; the one you're in doesn't need to.
+    const later = gap.start - nowHour > 1 / 60;
+    parts.push(`fits the ${gapSize(gap.minutes)} gap${later ? ` at ${formatHour(gap.start, use24)}` : ""}`);
+  }
+  return parts.join(" · ");
+}
+
+/** The single "Next up" task when no Highlight is picked: the top of `rankTasks`, with its reason. */
+export function pickNextUp(tasks: Task[], todayIso: string, nowHour: number, gap: Gap | null = null, use24 = false): { task: Task; reason: string } | null {
+  const withId = tasks.filter((x) => x.id);
+  const [top] = rankTasks(withId, todayIso, nowHour);
+  const task = top && withId.find((x) => x.id === top.id);
+  return task ? { task, reason: nextUpReason(task, todayIso, nowHour, gap, use24) } : null;
 }
 
 /** The highest-ranked tasks that fit, in order, within `minutes`. Skips one too long and keeps looking. */

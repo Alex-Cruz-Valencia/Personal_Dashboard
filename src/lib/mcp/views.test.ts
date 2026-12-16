@@ -61,6 +61,28 @@ describe("todayView", () => {
     expect(v.notes.join(" ")).toContain("Weather: not connected");
   });
 
+  it("returns today's one thing, or a reasoned Next up without one", () => {
+    const tasks = [
+      { id: "a", name: "Write report", priority: 2 as const, meta: "Work", due: "Today", dueHour: null, overdueDays: 2 },
+      { id: "b", name: "Call back", priority: 1 as const, meta: "Home", due: "Today", dueHour: null },
+    ];
+    const today = { ...MOCK_TODAY, iso: "2026-12-04", nowHour: 9 };
+    const none = todayView(data({ tasks, today, agenda: [] }), 21);
+    expect(none.highlight).toBeNull();
+    expect(none.nextUp).toMatchObject({ id: "a", name: "Write report", why: expect.stringMatching(/^Overdue 2 days/) });
+
+    const picked = todayView(data({ tasks, today, agenda: [], highlights: { today: { taskId: "b", name: "Old name" }, tomorrow: null } }), 21);
+    expect(picked.highlight).toMatchObject({ id: "b", name: "Call back", onTodaysList: true });
+    expect(picked.nextUp).toBeNull();
+
+    const gone = todayView(data({ tasks, today, highlights: { today: { taskId: "z", name: "Done already" }, tomorrow: null } }), 21);
+    expect(gone.highlight).toEqual({ id: "z", name: "Done already", onTodaysList: false });
+
+    // After wind-down there's no Next up, and sample tasks never get one.
+    expect(todayView(data({ tasks, today: { ...today, nowHour: 22 } }), 21).nextUp).toBeNull();
+    expect(todayView(data({ tasks, today, sources: { weather: "live", tasks: "mock", calendar: "live", email: "live", summary: "live" } }), 21).nextUp).toBeNull();
+  });
+
   it("flags a conflict until it's marked fine", () => {
     const agenda = [
       { id: "a", name: "Standup", where: "", start: 10, end: 11, kind: "meeting" as const },
