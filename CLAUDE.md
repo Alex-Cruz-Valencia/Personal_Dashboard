@@ -474,6 +474,16 @@
 - **Ambient** (`Ambient.tsx`): a full-screen clock over the sky (`WeatherScene` page variant with
   `fenced={false}` so meteors aren't cut out), opened by clicking the clock (`AmbientClock`, Enter/Space
   too; no button on the page); any key/click exits.
+  **Glance line** (2026-12-16, pure `lib/ambient-glance.ts`, `glanceSource(data, choice)` → `AmbientClock glance`): next
+  event as relative time + the `attentionChips()` total ("3 need you", minus "It's fine"/snoozed, as the strip counts).
+  Each half only from live data, never the demo. ≤`NEAR_MINUTES` (10) to a start it steps up statically (bold, larger,
+  accent bar; no motion or sound). Tapping the event opens `EventDetail` at the clock; the count focuses `section.attn`;
+  elsewhere exits. ⚙ Privacy → Ambient glance (`settings.ambientGlance`, `?glance=names|times|off`). `?now=` freezes Ambient.
+- **Since you last looked** (2026-12-16, pure `lib/since-last-look.ts`, `SinceLastLook.tsx` under `SourceNotice`):
+  localStorage `dashboard_last_look` holds the last-visible time and FNV hashes of message keys, event keys with
+  start/end, and open task ids — never content. Back after ≥30 min (≤3 days): one dismissible line, "Since 2:10pm:
+  2 new messages, 1 event moved, 3 tasks done or moved." (or "nothing new"). Live slices only; events/tasks same day
+  only; on tab return it waits for the refresh (8s max). Off in privacy mode and the demo.
 - **Top row (2026-10-30):** `settings.topRow` — "simple" is the default since 2026-12-16; "unified" (`TopUnified`: one
   scenic card with greeting, clock, a one-line weather summary and the day's temperature
   curve as a full-width band, sun/moon included) or "classic" (`HelloCard` + `WeatherCard`),
