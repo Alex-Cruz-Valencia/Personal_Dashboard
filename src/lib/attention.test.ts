@@ -27,6 +27,25 @@ describe("conflicts", () => {
     expect(freeSpans([ev("Hold", 10, 11, { free: true })], 10, 11)).toHaveLength(1);
   });
 
+  it("ignores an invitation not answered yet, but not a maybe", () => {
+    const invite = ev("Invite", 10, 11, { response: "needsAction" });
+    expect(build([ev("A", 10, 11), invite])).toEqual([]);
+    expect(conflictSpans([ev("A", 10, 11), invite])).toEqual([]);
+    expect(freeSpans([invite], 10, 11)).toHaveLength(1);
+    expect(build([ev("A", 10, 11), ev("Maybe", 10.5, 11, { response: "tentative" })]).map((i) => i.kind)).toEqual(["conflict"]);
+    expect(build([ev("A", 10, 11), ev("Yes", 10.5, 11, { response: "accepted" })]).map((i) => i.kind)).toEqual(["conflict"]);
+  });
+
+  it("doesn't call a turnaround tight because of an unanswered invitation", () => {
+    expect(build([ev("A", 10, 11), ev("Invite", 11.05, 12, { response: "needsAction" })])).toEqual([]);
+    expect(build([ev("A", 10, 11), ev("B", 11.05, 12)]).map((i) => i.kind)).toEqual(["tight"]);
+  });
+
+  it("still gives an unanswered invitation the Now/Next readout, unlike a free event", () => {
+    expect(upNext([ev("Invite", 10, 11, { response: "needsAction" })], 9.9)?.name).toBe("Invite");
+    expect(upNext([ev("Hold", 10, 11, { free: true })], 9.9)).toBeNull();
+  });
+
   it("ignores what's already over", () => {
     expect(build([ev("A", 7, 8), ev("B", 7.5, 8.5)])).toEqual([]);
   });

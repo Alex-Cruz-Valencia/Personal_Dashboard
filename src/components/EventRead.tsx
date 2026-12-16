@@ -268,8 +268,9 @@ export function EventRead({
       ) : null}
 
       {rsvp && canWrite ? (
-        <div className="gevent__going">
-          <span>Going?</span>
+        <div className={`gevent__going${rsvp === "needsAction" ? " gevent__going--ask" : ""}`}>
+          {/* Not answered yet: say so, since until then it's drawn hatched and holds no time. */}
+          <span>{rsvp === "needsAction" ? "Not answered yet. Going?" : "Going?"}</span>
           <span className="gevent__answers" role="group" aria-label="Going?">
             {([["accepted", "Yes"], ["declined", "No"], ["tentative", "Maybe"]] as const).map(([value, label]) => (
               <button

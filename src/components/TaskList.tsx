@@ -33,6 +33,9 @@ interface TaskListProps {
   source: SliceSource;
   /** Why the tasks couldn't load, shown in place of the list. */
   error?: string | null;
+  /** The read failed, and these are the rows from its last good read at this time (epoch ms). */
+  asOf?: number | null;
+  timezone?: string;
   /** The AI model is set up, so Ramble (talk → tasks) is offered. */
   ai?: boolean;
   /** What's waiting in Clarify; null hides it (nothing connected). */
@@ -48,7 +51,7 @@ interface TaskListProps {
   canPlan: boolean;
 }
 
-export function TaskList({ headExtra = null, tasks, error: loadError = null, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
+export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -59,6 +62,9 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
 
   // Sample tasks keep their reference labels ("EOD"); live ones follow ⚙ Time.
   const use24 = use24Hour(settings); // a plain function, but named like a hook: call it unconditionally
+  // A failed read with no last good copy shows the error; with one, its rows, read-only.
+  const stale = source === "mock" && Boolean(asOf);
+  const failed = source === "mock" && !stale;
   const rows = buildTasks(tasks, settings.density, source === "live" ? use24 : undefined);
   const taskIds = new Set(tasks.map((t) => t.id));
   const doneVisible = new Set([...done].filter((id) => taskIds.has(id)));
@@ -251,11 +257,11 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
           Today&rsquo;s tasks
         </h2>
         {headExtra}
-        {source === "mock" ? null : <div className="card__count">{taskCountLabel(rows, tasks.length)}</div>}
-        <StaleTag source={source} />
+        {failed ? null : <div className="card__count">{taskCountLabel(rows, tasks.length)}</div>}
+        <StaleTag source={source} asOf={asOf} timezone={timezone} use24={use24} />
       </div>
       <div className="card__body">
-        {source === "mock" ? (
+        {failed ? (
           <p className="card__error" role="alert">
             Couldn&rsquo;t load your tasks from Todoist. {loadError ?? "See the notice above."}
           </p>
@@ -291,12 +297,13 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
                 </span>
               ) : null}
             </div>
-            <ul className="tasks" id="tasks-late" hidden={!lateOpen}>
+            <ul className={`tasks${stale ? " tasks--stale" : ""}`} id="tasks-late" hidden={!lateOpen} inert={stale || undefined}>
               {lateRows.map(row)}
             </ul>
           </div>
         ) : null}
-        <ul className="tasks">
+        {/* Last good rows are for reading: no checking, menus or dragging until Todoist answers. */}
+        <ul className={`tasks${stale ? " tasks--stale" : ""}`} inert={stale || undefined}>
           {todayRows.map(row)}
         </ul>
         {error ? <p className="tasks__error">{error}</p> : null}
