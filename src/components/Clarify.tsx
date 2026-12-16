@@ -14,7 +14,8 @@ import { addLater, dropLater, isLater, LATER_KEY, readLater, sessionSummary, typ
 import { offerUndo, write } from "@/lib/undo";
 import type { ClarifyItem, Project, Section } from "@/lib/types";
 import { DraftPanel } from "./ReplyQueue";
-import { TaskFieldsMenu, type TaskFields } from "./TaskMenu";
+import { type TaskFields } from "./TaskMenu";
+import { TaskComposer, type ComposerTask } from "./TaskComposer";
 
 /**
  * Clarify: go through rough Inbox tasks, to-do emails and Notion in-tray notes one at a time and decide what each one
@@ -354,7 +355,6 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const [nowHour, setNowHour] = useState(9);
   const [labels, setLabels] = useState<LabelInfo[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
-  const [taskLabels, setTaskLabels] = useState<string[]>([]);
   const [calendars, setCalendars] = useState<WritableCalendar[]>([]);
   /** What a Notion note can be kept as: the in-tray's types and open projects. */
   const [noteChoices, setNoteChoices] = useState<NoteChoices | null>(null);
@@ -387,7 +387,6 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       setProjects(m.projects.filter((p) => !p.inbox));
       setInboxId(m.projects.find((p) => p.inbox)?.id ?? "");
       setSections(m.sections ?? []);
-      setTaskLabels(m.labels);
     });
     return () => {
       alive = false;
@@ -795,7 +794,6 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                 projects={projects}
                 sections={sections}
                 labels={labels}
-                taskLabels={taskLabels}
                 calendars={calendars}
                 noteChoices={noteChoices}
                 todayIso={todayIso}
@@ -826,7 +824,6 @@ function ClarifyCard({
   projects,
   sections,
   labels,
-  taskLabels,
   calendars,
   noteChoices,
   todayIso,
@@ -861,7 +858,6 @@ function ClarifyCard({
   sections: Section[];
   labels: LabelInfo[];
   /** Todoist labels a task can carry. */
-  taskLabels: string[];
   /** Calendars an event can go on; empty means the main one only. */
   calendars: WritableCalendar[];
   /** What a Notion note can be kept as; null when there are none, or they didn't load. */
@@ -892,6 +888,8 @@ function ClarifyCard({
   /** Labels to add (those already on the task stay). */
   const [addLabels, setAddLabels] = useState<string[]>([]);
   const [duration, setDuration] = useState<number | null>(item.durationMinutes ?? null);
+  /** The task's description: its own notes for an Inbox task; for a new task, written above the source link. */
+  const [desc, setDesc] = useState(item.kind === "task" ? (item.detail ?? "") : "");
   const [calendarId, setCalendarId] = useState("");
   /** What's booked on the event's date, for the clash warning; null while unknown. */
   const [slots, setSlots] = useState<BusySlot[] | null>(null);
@@ -1070,8 +1068,10 @@ function ClarifyCard({
   // A link in the rough title would vanish with the rewrite, so it moves to the notes.
   const notes = item.detail ?? "";
   const keptNotes = () => {
-    const lost = linksIn(item.title).filter((u) => !notes.includes(u) && !title.includes(u));
-    return lost.length ? [notes, ...lost].filter(Boolean).join("\n") : null;
+    const base = desc.trim() !== notes.trim() ? desc.trim() : notes;
+    const lost = linksIn(item.title).filter((u) => !base.includes(u) && !title.includes(u));
+    if (base === notes && !lost.length) return null;
+    return [base, ...lost].filter(Boolean).join("\n");
   };
 
   const source = elsewhere ? sourceNote(item) : "";
@@ -1102,7 +1102,12 @@ function ClarifyCard({
           const { task } = await send(
             "/api/tasks",
             "POST",
-            newTaskBody(title, { projectId, sectionId: sectionId || null, priority, deadline: deadline || null, taskLabels: addLabels, duration }, source, due),
+            newTaskBody(
+              title,
+              { projectId, sectionId: sectionId || null, priority, deadline: deadline || null, taskLabels: addLabels, duration },
+              [desc.trim(), source].filter(Boolean).join("\n\n"),
+              due,
+            ),
           );
           return task?.id ? () => write(`/api/tasks/${task.id}`, "DELETE") : undefined;
         });
@@ -1192,6 +1197,45 @@ function ClarifyCard({
   const formOpen = editing || !s || asking;
   // A long email or note shows its first lines; the rest is a click away, not a scroll box.
   const long = Boolean(body && (body.length > 600 || body.split("\n").length > 9));
+
+  /** The task as the Todoist-style composer shows it, from the same state the save reads. */
+  const composed: ComposerTask = {
+    content: title,
+    description: desc,
+    due: fields.due,
+    deadline: fields.deadline,
+    priority: fields.priority,
+    projectId: fields.projectId,
+    sectionId: fields.sectionId,
+    labels: addLabels,
+    duration,
+  };
+  const compose = (p: Partial<ComposerTask>) => {
+    touch();
+    if (p.content !== undefined) setTitle(p.content);
+    if (p.description !== undefined) setDesc(p.description);
+    if (p.labels !== undefined) setAddLabels(p.labels);
+    if (p.duration !== undefined) setDuration(p.duration);
+    const f: Partial<TaskFields> = {};
+    for (const k of ["due", "deadline", "priority", "projectId", "sectionId"] as const) if (p[k] !== undefined) Object.assign(f, { [k]: p[k] });
+    if (Object.keys(f).length) setFields((x) => ({ ...x, ...f }));
+    // Typed words ("fri 3pm") aren't a date the event form can use.
+    if (p.due !== undefined) setDate(/^\d{4}-\d{2}-\d{2}/.exec(p.due)?.[0] ?? "");
+  };
+  const taskSave = isEmail ? "Add task, clear email" : isNote ? "Add task, sort note" : "Save task";
+  const composer = (label: string) => (
+    <TaskComposer
+      value={composed}
+      onChange={compose}
+      todayIso={todayIso}
+      needsProject
+      fixedLabels={item.labels ?? []}
+      disabled={busy}
+      busy={busy}
+      submitLabel={label}
+      onSubmit={saveTask}
+    />
+  );
 
   /** Do what the suggestion says, with the form as the suggestion filled it. */
   const accept = () => {
@@ -1359,9 +1403,15 @@ function ClarifyCard({
               <span className="oc__tag">{OC_NAME[ocKey(s.outcome, item.kind)]}</span>
               {s.ask ? "Best guess so far" : "Suggested"}
             </p>
-            <p className="clarify__suggest-head">{view.headline}</p>
-            {view.title ? <p className="clarify__suggest-title">“{view.title}”</p> : null}
-            {view.details.length ? (
+            {s.outcome === "task" && !blocked ? (
+              composer(acceptLabel(item, s))
+            ) : (
+              <>
+                <p className="clarify__suggest-head">{view.headline}</p>
+                {view.title ? <p className="clarify__suggest-title">“{view.title}”</p> : null}
+              </>
+            )}
+            {s.outcome !== "task" && view.details.length ? (
               <ul className="clarify__facts">
                 {view.details.map((d) => (
                   <li key={d}>{d}</li>
@@ -1388,7 +1438,7 @@ function ClarifyCard({
                   Cancel
                 </button>
               </div>
-            ) : (
+            ) : s.outcome === "task" && !blocked ? null : (
               <div className="clarify__actions">
                 {blocked ? (
                   <button type="button" className="rq__btn rq__btn--primary clarify__go" disabled={busy} onClick={() => setEditing(true)}>
@@ -1468,13 +1518,13 @@ function ClarifyCard({
               ))}
             </div>
 
-            {outcome === "task" || outcome === "event" ? (
+            {outcome === "event" ? (
               <input
                 className="taskedit__name"
                 value={title}
                 maxLength={140}
-                aria-label={outcome === "task" ? "Next action" : "Event name"}
-                placeholder={outcome === "task" ? "What's the next action?" : "Event name"}
+                aria-label="Event name"
+                placeholder="Event name"
                 disabled={busy}
                 onChange={(e) => {
                   touch();
@@ -1483,70 +1533,7 @@ function ClarifyCard({
               />
             ) : null}
 
-            {outcome === "task" ? (
-              <>
-                <TaskFieldsMenu
-                  value={fields}
-                  needsProject
-                  todayIso={todayIso}
-                  disabled={busy}
-                  onChange={(patch) => {
-                    touch();
-                    setFields((f) => ({ ...f, ...patch }));
-                    // Typed words ("fri 3pm") aren't a date the event form can use.
-                    if (patch.due) setDate(/^\d{4}-\d{2}-\d{2}/.exec(patch.due)?.[0] ?? "");
-                  }}
-                />
-                <details className="clarify__details" open={Boolean(duration || addLabels.length) || undefined}>
-                  <summary>Time estimate and labels</summary>
-                  <div className="clarify__details-body">
-                    <label className="taskedit__field">
-                      <span className="taskedit__label">Takes</span>
-                      <select
-                        className="taskedit__text"
-                        value={duration ?? ""}
-                        disabled={busy}
-                        onChange={(e) => {
-                          touch();
-                          setDuration(e.target.value ? Number(e.target.value) : null);
-                        }}
-                      >
-                        <option value="">No estimate</option>
-                        {[...new Set([5, 10, 15, 30, 45, 60, 90, 120, 180, 240, ...(duration ? [duration] : [])])].sort((a, b) => a - b).map((m) => (
-                          <option key={m} value={m}>
-                            {m < 60 ? `${m} min` : `${m / 60} h`}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {taskLabels.length ? (
-                      <div className="clarify__labels" role="group" aria-label="Labels">
-                        {taskLabels.map((l) => {
-                          const had = (item.labels ?? []).includes(l);
-                          const on = had || addLabels.includes(l);
-                          return (
-                            <button
-                              key={l}
-                              type="button"
-                              className={`rq__chip${on ? " is-on" : ""}`}
-                              aria-pressed={on}
-                              disabled={busy || had}
-                              title={had ? "Already on this task" : undefined}
-                              onClick={() => {
-                                touch();
-                                setAddLabels((xs) => (xs.includes(l) ? xs.filter((x) => x !== l) : [...xs, l]));
-                              }}
-                            >
-                              @{l}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-                  </div>
-                </details>
-              </>
-            ) : null}
+            {outcome === "task" ? composer(taskSave) : null}
 
             {outcome === "event" ? (
               <>
@@ -1708,11 +1695,7 @@ function ClarifyCard({
 
             {error ? <p className="taskedit__error">{error}</p> : null}
 
-            {outcome === "task" ? (
-              <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !fields.projectId} onClick={saveTask}>
-                {busy ? "Saving…" : isEmail ? "Add task, clear email" : isNote ? "Add task, sort note" : "Save task"}
-              </button>
-            ) : outcome === "event" ? (
+            {outcome === "task" ? null : outcome === "event" ? (
               <button type="button" className="taskedit__done" disabled={busy || !title.trim() || !date || !start || !end} onClick={saveEvent}>
                 {busy ? "Saving…" : isEmail ? "Add to calendar, clear email" : isNote ? "Add to calendar, sort note" : "Add to calendar, finish task"}
               </button>

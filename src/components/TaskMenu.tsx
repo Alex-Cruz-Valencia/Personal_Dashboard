@@ -839,28 +839,28 @@ const IconEdit = () => (
 const IconProject = () => (
   <svg {...S}><circle cx="5" cy="7" r="0.8" fill="currentColor" /><circle cx="5" cy="12" r="0.8" fill="currentColor" /><circle cx="5" cy="17" r="0.8" fill="currentColor" /><path d="M9 7h11M9 12h11M9 17h11" /></svg>
 );
-const IconToday = ({ day }: { day: number }) => (
+export const IconToday = ({ day }: { day: number }) => (
   <svg {...S}><rect x="4" y="4.5" width="16" height="15" rx="2.5" /><path d="M4 9h16" /><text x="12" y="17.2" textAnchor="middle" fontSize="7" fontWeight="700" fill="currentColor" stroke="none">{day}</text></svg>
 );
-const IconSun = () => (
+export const IconSun = () => (
   <svg {...S}><circle cx="12" cy="12" r="3.6" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></svg>
 );
-const IconCouch = () => (
+export const IconCouch = () => (
   <svg {...S}><path d="M6 11V8.5A2.5 2.5 0 0 1 8.5 6h7A2.5 2.5 0 0 1 18 8.5V11" /><path d="M4 18v-5a2 2 0 0 1 4 0v1h8v-1a2 2 0 0 1 4 0v5z" /><path d="M6 18v1.5M18 18v1.5" /></svg>
 );
-const IconNextWeek = () => (
+export const IconNextWeek = () => (
   <svg {...S}><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M8 4v16" /><path d="M11.5 12h5M14.5 9.5L17 12l-2.5 2.5" /></svg>
 );
-const IconNoDate = () => (
+export const IconNoDate = () => (
   <svg {...S}><circle cx="12" cy="12" r="8" /><path d="M16 8l-8 8" /></svg>
 );
 const IconMore = () => (
   <svg {...S}><circle cx="6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="18" cy="12" r="1.6" /></svg>
 );
-const IconFlag = ({ filled }: { filled: boolean }) => (
+export const IconFlag = ({ filled }: { filled: boolean }) => (
   <svg {...S}><path d="M6 21V4" /><path d="M6 4.5h11.5l-2.4 4 2.4 4H6" fill={filled ? "currentColor" : "none"} /></svg>
 );
-const IconDeadline = () => (
+export const IconDeadline = () => (
   <svg {...S}><circle cx="11" cy="13" r="7" /><circle cx="11" cy="13" r="2.6" /><path d="M13 11l5-5M16 4.5V6h1.5M19.5 7.5H18" /></svg>
 );
 const IconAlarm = () => (
@@ -881,6 +881,6 @@ const IconTrash = () => (
 const IconSparkle = () => (
   <svg {...S}><path d="M10 3.5l1.6 4.4L16 9.5l-4.4 1.6L10 15.5l-1.6-4.4L4 9.5l4.4-1.6z" fill="currentColor" stroke="none" /><path d="M17.5 13.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="currentColor" stroke="none" /></svg>
 );
-const IconSection = () => (
+export const IconSection = () => (
   <svg {...S}><path d="M5 8h14M5 12h14M5 16h9" /></svg>
 );

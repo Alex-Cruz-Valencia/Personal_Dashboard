@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { loadTaskMeta, type TaskMeta } from "@/lib/task-meta";
-import { TaskFieldsMenu, type TaskFields } from "./TaskMenu";
+import { type TaskFields } from "./TaskMenu";
+import { TaskComposer } from "./TaskComposer";
 
 /** The Todoist menu's fields plus the rest of the task, so a new task is built the way one is edited. */
 export interface TaskDraft extends TaskFields {
@@ -24,8 +24,6 @@ export const EMPTY_DRAFT: TaskDraft = {
   description: "",
 };
 
-const HAS_TIME = /\d\s?(am|pm)\b|\d:\d\d|\bat\s+\d|\b(noon|midnight)\b|T\d\d:/i;
-
 interface Props {
   initial?: Partial<TaskDraft>;
   /** The dashboard's day, for the menu's date shortcuts. */
@@ -46,32 +44,16 @@ interface Props {
 /** Fill in a task the way Todoist does, then add it. Nothing is written until Add. */
 export function NewTaskForm({ initial, todayIso, submitLabel = "Add task", onFill, autoFill, extra, onCancel, onDirty, onAdded }: Props) {
   const [d, setD] = useState<TaskDraft>({ ...EMPTY_DRAFT, ...initial });
-  const [meta, setMeta] = useState<TaskMeta | null>(null);
-  const [labelDraft, setLabelDraft] = useState("");
   const [phase, setPhase] = useState<"edit" | "reading" | "saving">(autoFill && onFill ? "reading" : "edit");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    loadTaskMeta().then((m) => alive && setMeta(m));
-    return () => {
-      alive = false;
-    };
-  }, []);
 
-  const set = <K extends keyof TaskDraft>(k: K, v: TaskDraft[K]) => setD((s) => ({ ...s, [k]: v }));
   const busy = phase !== "edit";
 
   const dirty = Boolean(d.content.trim() || d.description.trim());
   useEffect(() => {
     onDirty?.(dirty);
   }, [dirty, onDirty]);
-
-  const addLabel = (raw: string) => {
-    const l = raw.trim().replace(/^@/, "");
-    setLabelDraft("");
-    if (l && !d.labels.includes(l)) set("labels", [...d.labels, l]);
-  };
 
   const fill = async () => {
     if (!onFill) return;
@@ -137,96 +119,35 @@ export function NewTaskForm({ initial, todayIso, submitLabel = "Add task", onFil
         </button>
       ) : null}
 
-      <input
+      <TaskComposer
         autoFocus
-        className="taskedit__name"
-        value={d.content}
-        maxLength={140}
-        placeholder="Task name"
-        aria-label="Task name"
-        disabled={busy}
-        onChange={(e) => set("content", e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") submit();
+        value={{
+          content: d.content,
+          description: d.description,
+          due: d.due,
+          deadline: d.deadline,
+          priority: d.priority,
+          projectId: d.projectId,
+          sectionId: d.sectionId,
+          labels: d.labels,
+          duration: Number(d.durationMinutes) > 0 ? Number(d.durationMinutes) : null,
         }}
+        onChange={(p) => {
+          const { duration, ...rest } = p;
+          setD((s) => ({ ...s, ...rest, ...(duration !== undefined ? { durationMinutes: duration ? String(duration) : "" } : {}) }));
+        }}
+        todayIso={todayIso}
+        busy={busy}
+        submitLabel={phase === "saving" ? "Adding…" : submitLabel}
+        onSubmit={submit}
+        onCancel={onCancel}
+        footer={
+          <>
+            {extra}
+            {error ? <p className="taskedit__error">{error}</p> : null}
+          </>
+        }
       />
-
-      <TaskFieldsMenu value={d} onChange={(patch) => setD((s) => ({ ...s, ...patch }))} todayIso={todayIso} disabled={busy} />
-
-      <div className="taskedit__field">
-        <span className="taskedit__label">Labels</span>
-        <div className="taskedit__labels">
-          {d.labels.map((l) => (
-            <button key={l} type="button" className="taskedit__label-chip" title="Remove" onClick={() => set("labels", d.labels.filter((x) => x !== l))}>
-              {l} ×
-            </button>
-          ))}
-          <input
-            className="taskedit__label-input"
-            list="newtask-labels"
-            value={labelDraft}
-            disabled={busy}
-            placeholder="add…"
-            onChange={(e) => setLabelDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addLabel(e.currentTarget.value);
-              }
-            }}
-            onBlur={(e) => addLabel(e.currentTarget.value)}
-          />
-          <datalist id="newtask-labels">
-            {(meta?.labels ?? []).map((l) => (
-              <option key={l} value={l} />
-            ))}
-          </datalist>
-        </div>
-      </div>
-
-      <label className="taskedit__field">
-        <span className="taskedit__label">Duration</span>
-        <input
-          type="number"
-          min={0}
-          step={5}
-          className="taskedit__text"
-          value={d.durationMinutes}
-          disabled={busy}
-          placeholder="min"
-          onChange={(e) => set("durationMinutes", e.target.value)}
-        />
-      </label>
-      {d.durationMinutes && !HAS_TIME.test(d.due) ? (
-        <p className="taskedit__hint">Todoist only keeps a duration on tasks with a due time (e.g. “tomorrow 9am”).</p>
-      ) : null}
-
-      <div className="taskedit__field">
-        <span className="taskedit__label">Notes</span>
-        <textarea
-          className="taskedit__textarea"
-          value={d.description}
-          rows={2}
-          disabled={busy}
-          maxLength={2000}
-          placeholder="Add detail…"
-          onChange={(e) => set("description", e.target.value)}
-        />
-      </div>
-
-      {extra}
-      {error ? <p className="taskedit__error">{error}</p> : null}
-
-      <div className="newtask__actions">
-        {onCancel ? (
-          <button type="button" className="taskedit__cancel" disabled={busy} onClick={onCancel}>
-            Cancel
-          </button>
-        ) : null}
-        <button type="button" className="taskedit__done" disabled={busy || !d.content.trim()} onClick={submit}>
-          {phase === "saving" ? "Adding…" : submitLabel}
-        </button>
-      </div>
     </div>
   );
 }
