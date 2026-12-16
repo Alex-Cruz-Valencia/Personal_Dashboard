@@ -39,4 +39,22 @@ describe("mcpAccess", () => {
     expect(mcpAccess(h({ authorization: "Bearer abc" }), { ...chat, oauth: false })).toMatchObject({ ok: false, status: 404 });
     expect(mcpAccess(h({ authorization: "Bearer abc", origin: "https://evil.example" }), chat)).toMatchObject({ ok: false, status: 403 });
   });
+
+  it("lets the read-only token in as a reader, separate from the main token", () => {
+    const both = { ...local, readToken: "read-only-token" };
+    expect(mcpAccess(h({ authorization: "Bearer read-only-token" }), both)).toEqual({ ok: true, via: "read" });
+    expect(mcpAccess(h({ authorization: "Bearer s3cret-token" }), both)).toEqual({ ok: true, via: "token" });
+    expect(mcpAccess(h({ authorization: "Bearer other" }), both)).toMatchObject({ ok: false, status: 401 });
+  });
+
+  it("opens with only a read token, and keeps its fail-closed rules", () => {
+    const readOnly = { token: undefined, readToken: "r", remote: false, onVercel: false };
+    expect(mcpAccess(h({ authorization: "Bearer r" }), readOnly)).toEqual({ ok: true, via: "read" });
+    expect(mcpAccess(h({ authorization: "Bearer r" }), { ...readOnly, onVercel: true })).toMatchObject({ ok: false, status: 404 });
+    expect(mcpAccess(h({ authorization: "Bearer r", origin: "https://evil.example" }), readOnly)).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("reads only when both tokens are set to the same value", () => {
+    expect(mcpAccess(h({ authorization: "Bearer same" }), { ...local, token: "same", readToken: "same" })).toEqual({ ok: true, via: "read" });
+  });
 });
