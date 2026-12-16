@@ -482,6 +482,7 @@ are stored. Disconnect deletes the grant, and every token stops working on its n
 npm run dev     # dev server
 npm run build   # production build
 npm run lint    # eslint
+npm run -s login:hash  # DASHBOARD_PASSWORD_HASH for the built-in login (reads the password from stdin)
 npx tsc --noEmit  # typecheck
 ```
 
@@ -528,6 +529,21 @@ Setup:
    Fly.io, Render, a VPS, a home server) — the file store just works there.
 5. Visit `/api/auth/google` on the **private** deployment once, after
    Redis is wired up, to (re)connect.
+
+**Protection check and the built-in login.** On a hosted address (Vercel, or a
+Host from `ALLOWED_HOSTS`) `/api/auth/google` and Settings → Connections first
+ask the deployment's own production and current addresses for
+`/api/protection/ping` with no cookies (`lib/protection.ts`,
+`lib/protection-check.ts`). A 401/403 or a redirect elsewhere passes; the
+dashboard's own answer, or anything unclear, keeps Connect Google locked.
+Not needed (and not probed) when the built-in login is on. Variables:
+`DASHBOARD_PASSWORD_HASH` (from `npm run -s login:hash`) or
+`DASHBOARD_PASSWORD`, plus `DASHBOARD_SESSION_SECRET` (32+ characters) for the
+login; `DASHBOARD_TRUST_PROXY_HEADER` for an auth proxy;
+`DASHBOARD_ALLOW_PUBLIC=true` skips the check (dangerous). With a login set,
+`src/proxy.ts` refuses every page and API route without a valid session
+cookie or the proxy header, except `/login`, `/api/login*` and the MCP
+endpoints (they keep their own bearer/OAuth guards). See docs/SETUP.md §2.
 
 ### FatSecret application and food diary connections
 

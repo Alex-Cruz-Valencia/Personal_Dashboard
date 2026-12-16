@@ -38,8 +38,9 @@ Each service is independent: connect only what you use, and the rest stays out o
   and delete calls, and the build fails if anyone adds one.
 - **Nothing to leak by default.** With nothing configured it shows sample data, and every write route
   refuses to run. That's exactly what the public demo is.
-- **Lock it before you connect it.** The dashboard has no login of its own, so the setup guide has you
-  turn on your host's sign-in (Vercel Authentication) first.
+- **Lock it before you connect it.** On a hosted address, Connect Google stays locked until the
+  dashboard checks that a sign-in stands in front of it: your host's (Vercel Authentication), an auth
+  proxy, or the optional built-in password login.
 
 The [privacy page](docs/PRIVACY.md) lists exactly what your copy reads, stores and sends.
 

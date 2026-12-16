@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { hostAllowed } from "@/lib/allowed-hosts";
+import { gate, loginConfig, SESSION_COOKIE } from "@/lib/login";
 import { mcpOnlyPath } from "@/lib/mcp/oauth";
 
 /**
@@ -18,14 +19,34 @@ function publicHost(url: string | undefined): string | null {
   }
 }
 
+/** The optional built-in login, read once: env changes need a redeploy anyway. */
+const login = loginConfig(process.env);
+
 const extra = (process.env.ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 
 /** Every page and route, reads included: the same trick could otherwise read the dashboard. */
 export function proxy(request: NextRequest) {
   const onMcpHost = mcpHost !== null && request.headers.get("host")?.toLowerCase() === mcpHost;
   if ((mcpOnly || onMcpHost) && !mcpOnlyPath(request.nextUrl.pathname)) return new NextResponse("Not found.", { status: 404 });
-  if (process.env.VERCEL || hostAllowed(request.headers.get("host"), extra)) return NextResponse.next();
-  return new NextResponse("Not allowed.", { status: 403 });
+  if (!process.env.VERCEL && !hostAllowed(request.headers.get("host"), extra)) return new NextResponse("Not allowed.", { status: 403 });
+  const { pathname, search } = request.nextUrl;
+  const verdict = gate(
+    login,
+    {
+      pathname,
+      search,
+      cookie: request.cookies.get(SESSION_COOKIE)?.value,
+      headerValue: login.mode === "on" && login.header ? request.headers.get(login.header) : null,
+    },
+    mcpOnlyPath,
+    Date.now(),
+  );
+  if (verdict.kind === "pass") return NextResponse.next();
+  if (verdict.kind === "login") return NextResponse.redirect(new URL(verdict.to, request.url));
+  const headers = { "cache-control": "no-store" };
+  return pathname.startsWith("/api/")
+    ? NextResponse.json({ error: verdict.message }, { status: verdict.status, headers })
+    : new NextResponse(verdict.message, { status: verdict.status, headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
 }
 
 export const config = { matcher: "/((?!_next/static|_next/image|favicon.ico).*)" };

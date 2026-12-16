@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { config, features } from "@/lib/config";
 import { sceneSky, skyHour } from "@/lib/day-part";
 import { healthDate } from "@/lib/health";
@@ -52,7 +52,7 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
   const body =
     open.id === "connections" ? (
       <ConnectionsSection
-        data={await loadConnectionsSettings(settings.off)}
+        data={await loadConnectionsSettings(settings.off, await connectionsRequest(query))}
         off={settings.off}
         googleParam={typeof query.google === "string" ? query.google : null}
         returnTo={settingsHref("connections", query, from)}
@@ -142,4 +142,10 @@ async function lookFor(settings: DashboardSettings, query: Query) {
     : MOCK_WEATHER;
   const theme: Theme = settings.skyTheme === "time" && settings.skyPart === "night" ? "dark" : shownTheme(settings.theme, skyHour(hour, weather, settings), weather);
   return { weather, hour, today, theme };
+}
+
+/** What the protection check needs from this request: its address, and whether Check again was clicked. */
+async function connectionsRequest(query: Query) {
+  const h = await headers();
+  return { host: h.get("host"), headers: h, recheck: query.protection === "recheck" };
 }
