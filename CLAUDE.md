@@ -442,6 +442,14 @@
   (`lib/calendar-slots.ts`: `freeSpans` from now, rounded to the quarter hour, until `slotWindowEnd` = wind down or
   midnight) for `taskMinutes`. A pick is the drop's `POST /api/events` with `taskId`, with Undo. `TaskDetailProvider`'s
   `planning` prop (null unless the calendar is live and privacy is off) gates it. User-initiated only, never suggested.
+- **Weekly review** (2026-12-16, `WeeklyReview.tsx`, pure `lib/weekly-review.ts`, state `lib/weekly-review-state.ts`):
+  takes over the task card like the day review. Steps: Done (`GET /api/review/week` → `getCompletedSince`, read-only,
+  loaded on open, privacy-guarded), Slipped (`slippedTasks`: overdue, oldest first; Tomorrow / next Monday / Pick a
+  day / Someday / Delete with confirm, undo on all but delete), Week ahead (`aheadDays` + `weekShapeLine` from
+  `data.week`; suggests, never books), Inbox (Clarify count → `setClarifyOpen`). `WeeklyPrompt` shows on
+  `settings.weeklyReview` ("fri" default: Fri ≥15:00 through Sunday; "sun": Sun ≥15:00; "off", `?weekly=`) until
+  Later/finish (localStorage `dashboard_weekly_review`, slot = the week's Monday). ⌘K "Weekly review" (kind
+  `action`, `event` on My day, else `/?review=week`). Deferral counts wait for `lib/deferrals.ts`.
 - **Today's one thing** (2026-12-16, `lib/highlight.ts` pure, `highlight-store.ts`, `POST /api/highlight`, `Highlight.tsx`):
   the Day review's end asks for today's (morning) or tomorrow's (night) one thing (`highlightChoices`, `HighlightPick`).
   Stored per date for every device (Redis `dashboard:highlight:<date>`, 3 days, or `.data/highlights.json`): task id +

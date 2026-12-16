@@ -1,5 +1,6 @@
 import type { DashboardSettings } from "./settings";
 import { shortcutEntries } from "./shortcuts";
+import { WEEKLY_EVENT } from "./weekly-review";
 import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId, type Query } from "./settings-registry";
 
 /**
@@ -20,14 +21,14 @@ export interface Command {
   keywords: string;
   /** Navigation target, or… */
   href?: string;
+  /** …a window event to dispatch on this page (the weekly review, the shortcuts overlay), or… */
+  event?: string;
   /** …a cookie change to apply in place. */
   patch?: Partial<DashboardSettings>;
   /** For an option: the value in use now. */
   current?: boolean;
   /** …or something to open on this page ("quick-add"). */
   action?: "quick-add";
-  /** …or a window event to fire (the shortcuts overlay listens for one). */
-  event?: string;
 }
 
 /** The `?` overlay's open event, fired by the menu's shortcut entries. */
@@ -43,6 +44,15 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
     { id: "page:day", kind: "page", title: "My day", hint: "Page", keywords: "home today calendar tasks", href: `/${carried}` },
     ...(healthPage ? [{ id: "page:health", kind: "page" as const, title: "Health", hint: "Page", keywords: "training workouts nutrition water", href: `/health${carried}` }] : []),
     { id: "page:settings", kind: "page", title: "All settings", hint: "Page", keywords: "preferences options", href: settingsHref(null, query, from) },
+    // On My day it opens in place; elsewhere it goes to My day, which opens it from the link.
+    {
+      id: "action:weekly-review",
+      kind: "action",
+      title: "Weekly review",
+      hint: "My day",
+      keywords: "week close out slipped overdue next week done completed clarify inbox",
+      ...(from === "day" ? { event: WEEKLY_EVENT } : { href: `/${carriedQuery(query, { review: "week" })}` }),
+    },
   ];
   out.push({ id: "shortcuts", kind: "shortcut", title: "Keyboard shortcuts", hint: "?", keywords: "keys hotkeys keyboard help", event: SHORTCUTS_EVENT });
   for (const s of shortcutEntries()) out.push({ id: s.id, kind: "shortcut", title: s.title, hint: "Shortcut", keywords: s.keywords, event: SHORTCUTS_EVENT });
@@ -113,3 +123,4 @@ export function searchCommands(all: readonly Command[], text: string, limit = 12
     .slice(0, limit)
     .map((x) => x.c);
 }
+

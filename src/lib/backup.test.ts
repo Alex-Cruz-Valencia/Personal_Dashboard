@@ -70,6 +70,12 @@ describe("parseBackup", () => {
 });
 
 describe("checkLocal", () => {
+  it("keeps only a well-formed weekly review slot", () => {
+    expect(checkLocal("weekly-review", "2026-12-14:week", ctx)).toBe("2026-12-14:week");
+    expect(checkLocal("weekly-review", "2026-12-14:night", ctx)).toBeNull();
+    expect(checkLocal("weekly-review", 3, ctx)).toBeNull();
+  });
+
   it("drops expired and malformed entries from until-maps", () => {
     expect(checkLocal("until-map", { a: later, b: earlier, c: "x" }, ctx)).toBe(JSON.stringify({ a: later }));
     expect(checkLocal("until-map", [1], ctx)).toBeNull();

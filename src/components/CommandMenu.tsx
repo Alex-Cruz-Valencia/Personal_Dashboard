@@ -90,7 +90,7 @@ function Menu({ settings, page, healthPage, quickAdd, onClose }: { settings: Das
     if (!c) return;
     onClose();
     if (c.event) {
-      // After the menu has closed, so the overlay's focus return lands on the page, not the menu.
+      // After the menu has closed, so whatever opens (the weekly review, the shortcuts list) gets focus from the page.
       const name = c.event;
       window.setTimeout(() => window.dispatchEvent(new Event(name)), 0);
       return;

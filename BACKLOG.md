@@ -37,6 +37,12 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
+### B-18. Weekly review: the rest of the GTD pass
+The thin weekly review (DESIGN_LOG 2026-12-16) has Done, Slipped, Week ahead and Inbox. Left out on purpose until
+it proves it gets used: deferral counts on Slipped (from `lib/deferrals.ts` once merged), Waiting on threads,
+undated tasks and Someday items older than 30 days, projects with no dated next action, and 1–3 weekly
+objectives shown above the week strip. Effort M. Rank: after a few weeks of real use show whether the pass is run.
+
 ### B-17. Later: the rest of the presets, and a Snoozed view
 - **Problem:** Later (2026-12-16) covers fixed times. The research sweep (C28) also proposed "After my
   next meeting", "Before my next meeting with this sender", a "Snoozed (n)" list of everything put off,
