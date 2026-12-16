@@ -203,6 +203,15 @@
     left out) as muted text "Work · School · Personal". No chips or logos (owner found them distracting). Same
     bar height; a one-time settle when the last row clears in the tab. Taller widgets add a centered check.
     `?comms=clear` previews it without touching real messages.
+  - **Later, task+archive, safer AI** (2026-12-16): Later is a split button (`lib/later.ts`, pure, tested): one
+    click = tomorrow at `settings.dayStart`, ▾ for This afternoon / Tonight / Next week, toast states the real
+    return time (`laterToast`). Snoozes are hide id → epoch ms on the server (`later-store.ts`: Redis
+    `dashboard:later` or `.data/later.json`; `GET|POST /api/messages/later`, `rejectCrossSite`, `validLaterKey`,
+    `validUntil`), mirrored in localStorage `dashboard_later` (`laterReply`/`cancelLater`/`syncLater` in
+    `reply-state.ts`); sample rows stay local. An ended snooze shows "Back from Later" at the top for 2 days
+    (`useReturnedIds`). Email "Make task" offers "Add task and archive" (archives the thread, undoable) and
+    "Add task only"; the description links back. AI never gets a one-click archive for a real person's mail
+    (`oneClickAllowed` in `lib/triage-safety.ts`, used by `ReplyQueue`); fail toward "person".
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.

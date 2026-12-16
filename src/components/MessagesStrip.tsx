@@ -9,14 +9,17 @@
  * - `CalendarAlerts`: conflicts and tight turnarounds, moved into the calendar's own header.
  * - `OverdueChip`: overdue tasks, moved into the task card's header (opens the day review).
  *
- * Row actions: Archive (the whole Gmail conversation, undoable), Mark read (Slack's read cursor), Later (hidden 24h in
- * this browser), Make task (Todoist, after a click). Reply opens the message in its own app; the
- * dashboard never sends. Sample rows only hide in this tab.
+ * Row actions: Archive (the whole Gmail conversation, undoable), Mark read (Slack's read cursor), Later (one
+ * click = tomorrow morning, ▾ for This afternoon / Tonight / Next week; kept server-side so every device agrees,
+ * back marked "Back from Later"; `lib/later.ts`), Make task (Todoist, after a click; on email "Add task and
+ * archive" also archives the conversation, undoable). Reply opens the message in its own app; the dashboard
+ * never sends. Sample rows only hide in this tab.
  */
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { MessageFull } from "./MessageFull";
 import { NewTaskForm } from "./NewTaskForm";
+import { Popover } from "./Popover";
 import { attentionChips, buildAttention, type AttentionChip, type AttentionItem } from "@/lib/attention";
 import { useDismissedConflicts } from "@/lib/conflict-state";
 import {
@@ -34,7 +37,8 @@ import {
 } from "@/lib/messages";
 import { gmailLink } from "@/lib/reply-actions";
 import { reportChange, reportKept } from "@/lib/ai-feedback-client";
-import { hideReply, showReply, snoozeReply, unsnoozeReply, useHiddenReplyIds } from "@/lib/reply-state";
+import { DEFAULT_PRESET, laterToast, laterUntil, offeredPresets, presetName, returnWhen, type LaterPreset } from "@/lib/later";
+import { cancelLater, hideReply, laterReply, showReply, snoozeReply, unsnoozeReply, useHiddenReplyIds, useReturnedIds } from "@/lib/reply-state";
 import { setReviewOpen } from "@/lib/review-state";
 import type { Theme } from "@/lib/settings";
 import { offerUndo, write } from "@/lib/undo";
@@ -45,7 +49,7 @@ import { usePrivacy } from "./Privacy";
 const DONE_WORD: Record<MessageAction, string> = {
   reply: "Replied",
   task: "Task added",
-  later: "Hidden until tomorrow",
+  later: "Put off",
   archive: "Archived",
   read: "Marked read",
 };
@@ -114,9 +118,16 @@ export function MessagesStrip({
   theme,
   canTask,
   todayIso,
+  timeZone,
+  dayStart,
+  use24 = false,
   widget = false,
   channels = [],
 }: {
+  /** The dashboard's zone and day start: Later's return times are in the viewer's day. */
+  timeZone: string;
+  dayStart: number;
+  use24?: boolean;
   /** The channels that were read this render; with nothing waiting, each shows as a clear chip. */
   channels?: Channel[];
   /** In the widgets layout: always the open card (the widget's size decides how much shows), no Collapse. */
@@ -131,6 +142,14 @@ export function MessagesStrip({
   theme: Theme;
 }) {
   const snoozed = useHiddenReplyIds();
+  const returned = useReturnedIds();
+  const [laterAt, setLaterAt] = useState<{ m: Message; rect: DOMRect } | null>(null);
+  // The clock Later's tooltip and menu read; kept current every few minutes, not every render.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5 * 60_000);
+    return () => clearInterval(t);
+  }, []);
   // Privacy mode: the counts per channel are the whole story; rows and Waiting on stay closed.
   const privacy = usePrivacy();
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
@@ -152,9 +171,9 @@ export function MessagesStrip({
     if (readOpen()) setExpanded(true);
   }, []);
 
-  const live = sortMessages(
-    messages.filter((m) => !cleared.has(m.key) && !snoozed.has(hideId(m))),
-  );
+  // Rows back from Later lead the list, marked, then everything newest first.
+  const sorted = sortMessages(messages.filter((m) => !cleared.has(m.key) && !snoozed.has(hideId(m))));
+  const live = [...sorted.filter((m) => returned.has(hideId(m))), ...sorted.filter((m) => !returned.has(hideId(m)))];
   const stillWaiting = waiting.filter((w) => !snoozed.has(w.id));
   const counts = channelCounts(live);
   // Clearing the last message in this tab settles the bar once; a page that loads clear just shows it.
@@ -192,16 +211,55 @@ export function MessagesStrip({
     );
   };
 
+  /** Later: hidden until the preset's time, on every device (sample rows only in this browser). */
+  const putOff = (m: Message, preset: LaterPreset) => {
+    setLaterAt(null);
+    const id = hideId(m);
+    const now = Date.now();
+    const until = laterUntil(preset, now, timeZone, dayStart);
+    void laterReply(id, until, !m.preview);
+    const text = laterToast(m.from, until, now, timeZone, use24);
+    offerUndo(m.preview ? `${text} (sample, nothing changed)` : text, () => cancelLater(id));
+  };
+
+  /** After "Add task and archive": the task is in Todoist, now the conversation leaves the inbox. */
+  const archiveAfterTask = async (m: Message) => {
+    if (m.preview) {
+      setCleared((s) => new Set(s).add(m.key));
+      offerUndo(`Task added; archived (sample, nothing changed): ${m.from}`, async () =>
+        setCleared((s) => {
+          const next = new Set(s);
+          next.delete(m.key);
+          return next;
+        }),
+      );
+      return;
+    }
+    const ids = threadIds(messages, m);
+    ids.forEach(hideReply);
+    const failed = await postAction(m, "archive");
+    if (failed) {
+      ids.forEach(showReply);
+      setError(m.key, `The task was added, but archiving didn't go through: ${failed}`);
+      return;
+    }
+    offerUndo(`Task added and email archived: ${m.from}`, async () => {
+      await write("/api/messages/action", "POST", {
+        channel: m.channel,
+        action: "unarchive",
+        sourceId: m.sourceId,
+        ...(m.threadId ? { threadId: m.threadId } : {}),
+      });
+      ids.forEach(showReply);
+    });
+  };
+
   const act = async (m: Message, action: MessageAction) => {
+    if (action === "later") return putOff(m, DEFAULT_PRESET);
     if (m.preview) return clearPreview(m, action);
     const id = hideId(m);
     setError(m.key, null);
     if (action === "task") return setTasking((k) => (k === m.key ? null : m.key));
-    if (action === "later") {
-      snoozeReply(id);
-      offerUndo(`Hidden until tomorrow: ${m.from}`, async () => unsnoozeReply(id));
-      return;
-    }
     if (action !== "archive" && action !== "read") return;
     // Archive takes the whole conversation, so its other rows go with it.
     const ids = action === "archive" ? threadIds(messages, m) : [id];
@@ -326,12 +384,33 @@ export function MessagesStrip({
           tasking={tasking}
           errors={errors}
           todayIso={todayIso}
-          onTaskDone={(m) => {
+          returned={returned}
+          laterTitle={`Back ${returnWhen(laterUntil(DEFAULT_PRESET, now, timeZone, dayStart), now, timeZone, use24)}`}
+          onLaterMenu={(m, rect) => {
+            setNow(Date.now());
+            setLaterAt((at) => (at?.m.key === m.key ? null : { m, rect }));
+          }}
+          onTaskDone={(m, archive) => {
             judge(m, "task");
             setTasking(null);
+            if (archive && m.channel !== "slack") return void archiveAfterTask(m);
+            if (m.preview) return clearPreview(m, "task");
             snoozeReply(hideId(m), DONE_HOURS);
             offerUndo(`Task added; ${m.from} is off the list`, async () => unsnoozeReply(hideId(m)));
           }}
+        />
+      ) : null}
+      {laterAt ? (
+        <LaterMenu
+          m={laterAt.m}
+          now={now}
+          anchor={laterAt.rect}
+          theme={theme}
+          timeZone={timeZone}
+          dayStart={dayStart}
+          use24={use24}
+          onPick={(p) => putOff(laterAt.m, p)}
+          onClose={() => setLaterAt(null)}
         />
       ) : null}
       {waitingAt && stillWaiting.length && !privacy ? (
@@ -422,8 +501,16 @@ function MessageList({
   tasking,
   errors,
   todayIso,
+  returned,
+  laterTitle,
+  onLaterMenu,
   onTaskDone,
 }: {
+  /** Hide ids back from Later: marked on their row. */
+  returned: ReadonlySet<string>;
+  /** Where one click on Later sends it, for the button's tooltip. */
+  laterTitle: string;
+  onLaterMenu: (m: Message, rect: DOMRect) => void;
   messages: Message[];
   ai: boolean;
   onAction: (m: Message, a: MessageAction) => void;
@@ -432,7 +519,8 @@ function MessageList({
   tasking: string | null;
   errors: Record<string, string>;
   todayIso: string;
-  onTaskDone: (m: Message) => void;
+  /** The task was added; `archive` when it was "Add task and archive". */
+  onTaskDone: (m: Message, archive: boolean) => void;
 }) {
   // The rows opened to their whole message: the card's second level. Several can be open.
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
@@ -452,6 +540,22 @@ function MessageList({
             <ServiceMark channel={m.channel} />
             {actionLabel(m.channel, a)}
           </a>
+        ) : a === "later" ? (
+          // One click puts it off until tomorrow morning; the caret offers the other times.
+          <span key={a} className="msgs__later">
+            <button type="button" className="rq__btn msgs__later-main" title={laterTitle} onClick={() => onAction(m, a)}>
+              {actionLabel(m.channel, a)}
+            </button>
+            <button
+              type="button"
+              className="rq__btn msgs__later-more"
+              aria-label={`Later for ${m.from}: pick a time`}
+              aria-haspopup="dialog"
+              onClick={(e) => onLaterMenu(m, e.currentTarget.getBoundingClientRect())}
+            >
+              <span aria-hidden="true">▾</span>
+            </button>
+          </span>
         ) : (
           <button
             key={a}
@@ -501,6 +605,7 @@ function MessageList({
                 <span className="msgs__from">{m.from}</span>
                 <span className="msgs__where">{m.where}</span>
                 <span className="msgs__age">{m.age}</span>
+                {returned.has(hideId(m)) ? <span className="msgs__back">Back from Later</span> : null}
               </div>
               {isOpen ? null : <p className="msgs__text">{m.text}</p>}
               {ai && m.suggestion ? (
@@ -539,11 +644,18 @@ function MessageList({
                   todayIso={todayIso}
                   initial={{
                     content: `Reply to ${m.from.split(/\s/)[0]}: ${m.where}`.slice(0, 140),
-                    description: [`From ${m.from} (${channelLabel(m.channel)}): ${m.where}`, m.url].filter(Boolean).join("\n"),
+                    // A link back to the email (or Slack thread) it came from.
+                    description: [
+                      `From ${m.from} (${channelLabel(m.channel)}): ${m.where}`,
+                      m.url ?? (m.channel === "personal" && !m.preview ? gmailLink(m.sourceId) : undefined),
+                    ]
+                      .filter(Boolean)
+                      .join("\n"),
                   }}
-                  submitLabel="Add to Todoist"
+                  submitLabel={m.channel === "slack" ? "Add to Todoist" : "Add task and archive"}
+                  altLabel={m.channel === "slack" ? undefined : "Add task only"}
                   onCancel={() => onAction(m, "task")}
-                  onAdded={() => onTaskDone(m)}
+                  onAdded={(how) => onTaskDone(m, how === "main")}
                 />
               </div>
             ) : null}
@@ -555,6 +667,46 @@ function MessageList({
         <p className="msgs__foot">Sample rows stand in for Slack, work and school until Composio is connected.</p>
       ) : null}
     </div>
+  );
+}
+
+/** Later's other times, each with the real time it comes back. Reuses the resolve card's rows. */
+function LaterMenu({
+  m,
+  now,
+  anchor,
+  theme,
+  timeZone,
+  dayStart,
+  use24,
+  onPick,
+  onClose,
+}: {
+  m: Message;
+  now: number;
+  anchor: DOMRect;
+  theme: Theme;
+  timeZone: string;
+  dayStart: number;
+  use24: boolean;
+  onPick: (p: LaterPreset) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Popover anchor={anchor} theme={theme} onClose={onClose} ariaLabel={`Later: ${m.from}`} className="resolve msgs__latermenu">
+      <p className="resolve__title">Bring it back</p>
+      <ul className="resolve__events">
+        {offeredPresets(now, timeZone).map((p) => (
+          <li key={p}>
+            <button type="button" className="resolve__event resolve__event--pick" onClick={() => onPick(p)}>
+              <span className="resolve__pick">{presetName(p)}</span>
+              <span className="resolve__when">{returnWhen(laterUntil(p, now, timeZone, dayStart), now, timeZone, use24)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="resolve__detail">Hidden on every device until then. Nothing changes in {m.channel === "slack" ? "Slack" : "Gmail"}.</p>
+    </Popover>
   );
 }
 
