@@ -19,7 +19,7 @@ export const BACKUP_VERSION = 1;
 /** Far above a real export (a year of check-ins is ~60 KB); anything bigger isn't one. */
 export const MAX_BACKUP_BYTES = 1_000_000;
 
-type LocalKind = "until-map" | "health" | "clarify-later" | "review-later" | "on-off" | "open" | "focus";
+type LocalKind = "until-map" | "health" | "clarify-later" | "review-later" | "weekly-review" | "on-off" | "open" | "focus";
 
 export interface LocalPart {
   key: string;
@@ -39,6 +39,7 @@ export const LOCAL_PARTS: readonly LocalPart[] = [
   { key: "dashboard_snoozed", label: "Snoozed replies", kind: "until-map" },
   { key: "dashboard_clarify_later", label: "Clarify items set for later", kind: "clarify-later" },
   { key: "dashboard_review_later", label: "Day review put off", kind: "review-later" },
+  { key: "dashboard_weekly_review", label: "Weekly review done or put off", kind: "weekly-review" },
   { key: "dashboard_alerts", label: "Event alerts", kind: "on-off" },
   { key: "dashboard_messages_open", label: "Messages opened", kind: "open" },
   { key: "dashboard_focus", label: "Focus timer", kind: "focus" },
@@ -121,6 +122,8 @@ export function checkLocal(kind: LocalKind, value: unknown, ctx: { now: number; 
       return isObject(value) ? JSON.stringify(readLater(JSON.stringify(value), ctx.todayIso)) : null;
     case "review-later":
       return typeof value === "string" && /^\d{4}-\d{2}-\d{2}:(morning|night)$/.test(value) ? value : null;
+    case "weekly-review":
+      return typeof value === "string" && /^\d{4}-\d{2}-\d{2}:week$/.test(value) ? value : null;
     case "on-off":
       return value === "on" || value === "off" ? value : null;
     case "open":
@@ -208,6 +211,7 @@ export function describeLocal(kind: LocalKind, raw: string | null | undefined): 
   if (kind === "on-off") return raw === "on" ? "On" : "Off";
   if (kind === "open") return raw === "1" ? "Open" : "Closed";
   if (kind === "review-later") return `Until after ${raw.replace(":", " ")}`;
+  if (kind === "weekly-review") return `Hidden for the week of ${raw.replace(":week", "")}`;
   try {
     const v = JSON.parse(raw) as unknown;
     if (kind === "focus") return isObject(v) ? "A session" : "Nothing";

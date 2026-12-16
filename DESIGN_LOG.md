@@ -16,7 +16,7 @@ Newest first. Each entry:
 **Decision.**
 - A multi-stage `Dockerfile` builds Next's standalone server and runs it as the unprivileged `node` user, with `/app/.data` as a volume (the file stores already live under `process.cwd()/.data`). `docker-compose.yml` reads `.env.local` at start-up, publishes the port on `127.0.0.1` only, and has an optional `redis` profile (Redis plus serverless-redis-http, because the app speaks Upstash's REST API).
 - Standalone output is switched on only by `DASHBOARD_STANDALONE=true`, which the Dockerfile sets, so the Vercel builds of the private and demo projects are byte-for-byte what they were.
-- `.github/workflows/release-image.yml` pushes an amd64 + arm64 image to GHCR on `v*.*.*` tags only; pull requests and main don't build images. Cutting a release is documented in SETUP.md, not automated. (Pending: the workflow file couldn't be pushed without the `workflow` token scope, so its YAML waits in SETUP.md and BACKLOG B-18.)
+- `.github/workflows/release-image.yml` pushes an amd64 + arm64 image to GHCR on `v*.*.*` tags only; pull requests and main don't build images. Cutting a release is documented in SETUP.md, not automated. (Pending: the workflow file couldn't be pushed without the `workflow` token scope, so its YAML waits in SETUP.md and BACKLOG B-19.)
 - The Deploy button now asks for one non-secret setting (`DASHBOARD_TIMEZONE`, defaulted) with a description and a link to the guide, and provisions Upstash for Redis through Vercel's documented `stores` parameter (`integrationSlug: upstash`, `productSlug: upstash-kv`).
 
 **Reasoning.** No secret goes into an image or a URL: keys are runtime env only, and `.dockerignore` excludes `.env*` and `.data`. The button deliberately prompts for no keys, because a fresh deployment isn't protected yet and the guide's rule is "lock it before you connect it". Binding to localhost by default mirrors the dashboard's own Host check: opening it to a network is a conscious step, documented next to SETUP §2.
@@ -26,6 +26,39 @@ Newest first. Each entry:
 **Found on the way.** Two route files exported cookie names, which only route handlers may do; Turbopack's build never checked it, webpack's does. They moved to `lib/oauth-cookies.ts`. The lockfile was missing two optional wasm entries that a clean Linux `npm ci` insists on; `npm install --package-lock-only` added them without changing any resolved version. The image uses Node 24 (npm 11, matching how the lockfile is written).
 
 **Tradeoffs.** `NEXT_PUBLIC_` Health preferences are baked in at build time, so people who use them build the image themselves. Vercel's `env` parameter only makes required variables, so the button can't offer optional ones. A GHCR package starts private; the maintainer flips it public once.
+
+## 2026-12-16 — Weekly review: a thin, four-step pass on Friday afternoon
+
+**Problem / trigger** — The day review closes one day at a time, and Clarify empties the Inbox, but nothing steps
+back to the week: what actually got done, what has been slipping, and whether next week is already overloaded.
+The research sweep (candidate C3, GTD's weekly review, Sunsama and Akiflow's weekly rituals) ranked it worth a
+*thin* version, warning that weekly rituals often go unused.
+
+**Decision** —
+- A weekly review takes over the task card like the day review: four short steps, each skippable, with tabs to
+  jump between them. (1) **Done**: tasks completed since Monday, read-only from Todoist, grouped by project.
+  (2) **Slipped**: overdue tasks, oldest first, each with Tomorrow / Next week (next Monday) / Pick a day /
+  Someday / Delete. (3) **Week ahead**: booked hours and tasks per day from the week strip, heavy days flagged.
+  (4) **Inbox**: the Clarify count with "Open Clarify".
+- **When:** a quiet banner (the day review's `.review-prompt`, accent bar) on **Friday from 3pm through the
+  weekend** by default, or Sunday from 3pm, or off (⚙ General → Weekly review, `?weekly=`). "Later" or
+  finishing hides it until next week (localStorage). ⌘K "Weekly review" opens it any day; `?review=week` too.
+- Every write is the existing task routes with undo (delete keeps its inline confirm, like the day review). It
+  suggests only: a heavy day gets a line suggesting a task move, never a calendar block.
+
+**Reasoning** — Friday afternoon is when the week's work is mostly in and next week can still be shaped before it
+starts; keeping the banner up through the weekend means a busy Friday doesn't lose it. Sunday suits people who
+plan before the week starts, so it's the one alternative. Reusing the week strip, the overdue list and the Clarify
+count means one extra read (completed tasks), made only when the review opens, never on page render.
+
+**Alternatives considered** — Chaining Waiting on, stale undated tasks, Someday aging, project next actions and
+weekly objectives (the research write-up's full GTD version): more steps than a ritual that's often skipped will
+survive, so they're deferred. A Sunday default (planning-first people) vs. Friday (closing-first); a separate page
+instead of the task card (loses the calendar beside it).
+
+**Tradeoffs** — "Repeatedly deferred" isn't marked yet: deferral counts come from a parallel change
+(`lib/deferrals.ts`) and join the Slipped step once it lands. "Week ahead" is the next six days from the strip,
+so on Friday it covers the weekend plus Monday–Thursday, not a calendar week. The prompt state is per browser.
 
 ## 2026-12-16 — A ready-to-resume note, and "N done today" opening the night review
 

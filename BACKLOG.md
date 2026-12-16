@@ -37,13 +37,19 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
-### B-18. Add the Docker release workflow
+### B-19. Add the Docker release workflow
 - **Problem:** the image release workflow (C57) couldn't be pushed: the GitHub sign-in used for it lacks
   the `workflow` scope. Until it lands, no image is published to GHCR, and Compose builds the checkout.
 - **To do:** run `gh auth refresh -h github.com -s workflow`, then add the YAML from
   [SETUP.md → Run with Docker → Releases](docs/SETUP.md#run-with-docker) as
   `.github/workflows/release-image.yml`, cut `v0.1.0`, and make the GHCR package public.
 - **Effort:** S.
+
+### B-18. Weekly review: the rest of the GTD pass
+The thin weekly review (DESIGN_LOG 2026-12-16) has Done, Slipped, Week ahead and Inbox. Left out on purpose until
+it proves it gets used: deferral counts on Slipped (from `lib/deferrals.ts` once merged), Waiting on threads,
+undated tasks and Someday items older than 30 days, projects with no dated next action, and 1–3 weekly
+objectives shown above the week strip. Effort M. Rank: after a few weeks of real use show whether the pass is run.
 
 ### B-17. Later: the rest of the presets, and a Snoozed view
 - **Problem:** Later (2026-12-16) covers fixed times. The research sweep (C28) also proposed "After my

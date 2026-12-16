@@ -432,6 +432,14 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Weekly review** (2026-12-16, `WeeklyReview.tsx`, pure `lib/weekly-review.ts`, state `lib/weekly-review-state.ts`):
+  takes over the task card like the day review. Steps: Done (`GET /api/review/week` → `getCompletedSince`, read-only,
+  loaded on open, privacy-guarded), Slipped (`slippedTasks`: overdue, oldest first; Tomorrow / next Monday / Pick a
+  day / Someday / Delete with confirm, undo on all but delete), Week ahead (`aheadDays` + `weekShapeLine` from
+  `data.week`; suggests, never books), Inbox (Clarify count → `setClarifyOpen`). `WeeklyPrompt` shows on
+  `settings.weeklyReview` ("fri" default: Fri ≥15:00 through Sunday; "sun": Sun ≥15:00; "off", `?weekly=`) until
+  Later/finish (localStorage `dashboard_weekly_review`, slot = the week's Monday). ⌘K "Weekly review" (kind
+  `action`, `event` on My day, else `/?review=week`). Deferral counts wait for `lib/deferrals.ts`.
 - **Today's one thing** (2026-12-16, `lib/highlight.ts` pure, `highlight-store.ts`, `POST /api/highlight`, `Highlight.tsx`):
   the Day review's end asks for today's (morning) or tomorrow's (night) one thing (`highlightChoices`, `HighlightPick`).
   Stored per date for every device (Redis `dashboard:highlight:<date>`, 3 days, or `.data/highlights.json`): task id +
@@ -642,7 +650,7 @@
   `/app/.data`) sets `DASHBOARD_STANDALONE=true`, the only switch for `output: "standalone"` in `next.config.ts`, so Vercel
   builds are unchanged. `docker-compose.yml`: `.env.local` at runtime, port on 127.0.0.1, optional `redis` profile
   (Redis + serverless-redis-http, since the app speaks Upstash REST). The GHCR release workflow (amd64+arm64 on `v*.*.*`
-  tags only) is pending, its YAML in SETUP.md (BACKLOG B-18); cutting a release is in SETUP.md "Run with Docker". Never bake secrets or
+  tags only) is pending, its YAML in SETUP.md (BACKLOG B-19); cutting a release is in SETUP.md "Run with Docker". Never bake secrets or
   `.env*` into the image (`.dockerignore`). README's Deploy button prompts only `DASHBOARD_TIMEZONE` (never keys: the
   deployment isn't locked yet) and provisions Upstash via `stores` (`upstash` / `upstash-kv`). A file read at runtime
   outside `.data` must be traced into standalone; check `docker build` when adding one. Route files export only
