@@ -7,6 +7,7 @@ import { ConnectionsLink } from "./ConnectionsLink";
 import { SettingsPanel } from "./SettingsPanel";
 import { CommandMenu } from "./CommandMenu";
 import { ShortcutsOverlay } from "./ShortcutsOverlay";
+import { QuickAdd } from "./QuickAdd";
 import { features } from "@/lib/config";
 import "./page-shell.css";
 
@@ -28,6 +29,8 @@ interface FootlineProps {
 
 /** The one footer of My day, Health and Settings. */
 export function Footline({ left, page, here, settings, shownTheme, health, stamp }: FootlineProps) {
+  // Q works wherever tasks can be written; privacy mode keeps every way of adding one shut.
+  const quickAdd = features.todoist && settings.privacy !== "on";
   return (
     <footer className="footline">
       <div>{left}</div>
@@ -41,7 +44,8 @@ export function Footline({ left, page, here, settings, shownTheme, health, stamp
         {stamp ? <span key={stamp} className="footline__stamp"><i aria-hidden />{stamp}</span> : null}
         <SettingsPanel settings={settings} shownTheme={shownTheme} page={page} here={here} />
       </div>
-      <CommandMenu settings={settings} page={page} healthPage={features.health} />
+      <CommandMenu settings={settings} page={page} healthPage={features.health} quickAdd={quickAdd} />
+      {quickAdd ? <QuickAdd /> : null}
       <ShortcutsOverlay />
     </footer>
   );

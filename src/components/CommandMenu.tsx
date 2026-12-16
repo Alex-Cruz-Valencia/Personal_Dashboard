@@ -7,6 +7,7 @@ import { readPrefs, replacePrefs, writePrefs } from "@/lib/prefs-cookie";
 import type { DashboardSettings } from "@/lib/settings";
 import type { PageId } from "@/lib/settings-registry";
 import { offerUndo } from "@/lib/undo";
+import { openQuickAdd } from "./QuickAdd";
 
 /** Anything can open the menu without a ref: the ⚙ quick menu's "Search settings…" does. */
 export const OPEN_EVENT = "dashboard:command-menu";
@@ -17,7 +18,7 @@ export const openCommandMenu = () => window.dispatchEvent(new Event(OPEN_EVENT))
  * setting, or set a choice in place ("dark" → Theme: Dark, with Undo). A native modal dialog with a
  * combobox: ↑↓ move, Enter runs, Escape closes, focus returns where it was.
  */
-export function CommandMenu({ settings, page, healthPage }: { settings: DashboardSettings; page: PageId; healthPage: boolean }) {
+export function CommandMenu({ settings, page, healthPage, quickAdd = false }: { settings: DashboardSettings; page: PageId; healthPage: boolean; quickAdd?: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export function CommandMenu({ settings, page, healthPage }: { settings: Dashboar
     };
   }, []);
 
-  return open ? <Menu settings={settings} page={page} healthPage={healthPage} onClose={() => setOpen(false)} /> : null;
+  return open ? <Menu settings={settings} page={page} healthPage={healthPage} quickAdd={quickAdd} onClose={() => setOpen(false)} /> : null;
 }
 
 /**
@@ -59,7 +60,7 @@ function flashRow(id: string) {
   window.setTimeout(tick, 0);
 }
 
-function Menu({ settings, page, healthPage, onClose }: { settings: DashboardSettings; page: PageId; healthPage: boolean; onClose: () => void }) {
+function Menu({ settings, page, healthPage, quickAdd, onClose }: { settings: DashboardSettings; page: PageId; healthPage: boolean; quickAdd: boolean; onClose: () => void }) {
   const router = useRouter();
   const query = Object.fromEntries(useSearchParams());
   const ref = useRef<HTMLDialogElement>(null);
@@ -68,7 +69,7 @@ function Menu({ settings, page, healthPage, onClose }: { settings: DashboardSett
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   // Built once per opening: the page re-renders after a change, and a reopened menu reads it fresh.
-  const all = useMemo(() => buildCommands(settings, query, page, healthPage), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => buildCommands(settings, query, page, healthPage, quickAdd), []); // eslint-disable-line react-hooks/exhaustive-deps
   const results = searchCommands(all, text);
   const at = Math.min(active, Math.max(0, results.length - 1));
 
@@ -92,6 +93,11 @@ function Menu({ settings, page, healthPage, onClose }: { settings: DashboardSett
       // After the menu has closed, so the overlay's focus return lands on the page, not the menu.
       const name = c.event;
       window.setTimeout(() => window.dispatchEvent(new Event(name)), 0);
+      return;
+    }
+    if (c.action === "quick-add") {
+      // After this dialog has closed and handed focus back, so Quick Add's own dialog can open.
+      window.setTimeout(openQuickAdd, 0);
       return;
     }
     if (c.href) {

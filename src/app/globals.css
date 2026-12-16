@@ -593,6 +593,10 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .card__head .stale-tag { margin-left: 8px; }
 .stale-tag--link { text-decoration: none; cursor: pointer; }
 .stale-tag--link:hover { text-decoration: underline; }
+/* Last good data: the read failed, so the card shows its previous read under "As of 9:12am".
+   The rows stay readable but dimmed, and the task list is inert (no writes on old rows). */
+.stale-tag--asof { text-transform: none; letter-spacing: 0; font-size: 11px; }
+.tasks--stale, .vcal--stale .vcal__event, .vagenda--stale .vagenda__body { opacity: 0.66; }
 
 /* The page-wide version: a source is down and some of what's below is made up. */
 .source-notice {
@@ -3346,6 +3350,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .setp__tag { font-size: 11px; font-weight: 500; color: var(--ink-soft); }
 .setp__tag::before { content: "· "; }
 .setp__desc { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); overflow-wrap: anywhere; }
+.setp__signin--ending { color: var(--ink); font-weight: 600; }
 .setp__pin { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
 .setp__pin a, .setp__conn .conn__fix a { color: var(--accent); font-weight: 600; }
 .setp__pin code, .setp__desc code, .setp__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.92em; }
@@ -3439,6 +3444,19 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .setp__row[data-flash] { transition: background-color .4s ease, box-shadow .4s ease; }
 @media (prefers-reduced-motion: reduce) { .setp__row[data-flash] { transition: none; } }
 @media (max-width: 600px) { .cmdk { margin-top: 16px; } .cmdk__foot { display: none; } }
+
+/* =============================================================================
+   QUICK ADD — `QuickAdd.tsx` (press Q). The ⌘K shell (.cdialog.cmdk) with the task
+   composer's read-only chips (.tcomp__chip, Todoist's colors); tokens only.
+   ========================================================================== */
+.qadd__row { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 18px; }
+.qadd__chips { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; align-items: center; }
+.qadd__chips .tcomp__chip-main { cursor: default; padding-right: 8px; }
+.qadd__chips .tcomp__chip:hover { background: var(--surface); }
+.qadd__kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.qadd__none { font-size: 12.5px; color: var(--ink-soft); }
+.qadd__error { padding: 0 18px 10px; }
+.qadd .rq__btn { flex: none; }
 
 /* ============================================================================
    OUTCOME COLORS + THE AI'S LEARNING LOOP (2026-12-11)

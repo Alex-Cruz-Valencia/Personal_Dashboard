@@ -9,6 +9,121 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Quick Add: press Q, type one line, Todoist parses it
+
+**Problem / trigger** — Capturing a task is the most frequent action on the page, and it took the most
+clicks: "+ Add task" opens the full composer, where date, priority and project are each their own chip and
+menu. Ramble covers speech but needs the AI model. Todoist's own app has a one-line Quick Add ("Call dentist
+tomorrow 3pm p2 #Personal") that its users already type from muscle memory.
+
+**Decision** — Press Q anywhere (or ⌘K → "Add a task") for a one-line box. The line goes to a new
+`POST /api/tasks/quick`, which hands it to Todoist's own quick-add endpoint, so Todoist does the real parsing.
+Before Enter, chips preview what the words will set (date, P1–P3, #project, /section, @label, {deadline}),
+from a small pure parser (`lib/quick-add.ts`) that mirrors Todoist's tokens. After adding, the toast says
+what Todoist actually saved ("Added “Call dentist” · Dec 17 3:00 PM · P2"), read from Todoist's answer, and
+Undo deletes the task just made.
+
+**Reasoning** —
+- *Todoist stays the parser.* A second date parser would drift from Todoist's and save the wrong day. The
+  preview only reads, and the toast reports Todoist's own result, so a guess the preview got wrong is visible
+  at once and is one Undo away.
+- *The date chip shows the phrase, not a computed day.* Working out "next friday" locally would be a claim
+  the dashboard can't back; the phrase plus the toast's real date is honest.
+- *Undo deletes.* The undo rules keep a confirm on deleting an existing task because that can't be reversed.
+  A task created eight seconds ago is different: deleting it returns things exactly as they were, the same
+  undo Clarify already uses for the tasks it creates. Closing it instead would leave a completed stray.
+- *Q, not ⌘K.* ⌘K is already the command menu, and browsers own many modifier shortcuts. Q is Todoist's
+  own key. It's ignored inside fields, with a modifier, on key repeat and while any dialog or popover is open.
+- *The preview is conservative.* Abbreviated weekdays only count after "next/this/on" ("Buy sun cream" is
+  not a Sunday), and short forms like "tom" are left out ("Call Tom"). A missed chip costs nothing, since
+  Todoist still reads it; a wrong one would mislead.
+
+**Alternatives** — Our own parser writing structured fields (drifts from Todoist, more to maintain); the
+LLM (needs a key, slower, and not needed for a syntax Todoist already parses); a persistent capture field on
+the task card (takes room on the first screen for something a key can summon).
+
+**Tradeoffs** — The preview can miss phrases Todoist understands (the toast shows them). Quick Add only
+exists where Todoist is set up and privacy mode is off, like every other way of adding a task. Health gained
+the undo toast so Q works there too.
+
+## 2026-12-16 — Warn before Google's weekly sign-in ends; exact fixes for sign-in errors; a Test button per connection
+
+**Problem / trigger** — A Google app left in Testing (what the setup guide tells newcomers to do) gets sign-ins that
+Google ends 7 days after consent. The dashboard only noticed once reads failed: in week one, a newcomer's calendar
+and mail cards broke with a generic "Reconnect Google". Sign-in errors were worse: the callback put Google's raw
+error text in the address bar and every cause read the same, though `redirect_uri_mismatch`, `invalid_client`, a
+test-user `access_denied` and a disabled API each have one specific fix. And Settings → Connections could only
+say what the last page render saw; there was no way to ask "does this work right now?".
+
+**Decision** —
+- The token store keeps `connectedAt` (the consent time; a refresh carries it over; older records lack it and get
+  no warning). From day 6 to day 7 My day shows one quiet line in the source notice: "Google sign-in ends tomorrow
+  at 9:05am · Reconnect · Why?". Settings → Connections shows the sign-in's age under the Google heading.
+- Past day 7 nothing is said: a Testing sign-in would have failed by then, so one still working means the app is
+  published or Personal. `GOOGLE_OAUTH_PUBLISHED=true` silences the day-6 line for those from the start.
+- `lib/google/sign-in-help.ts` maps each OAuth cause to one exact fix sentence and the setup-guide section. The
+  callback only ever puts a known code in the URL (`?google=error:<code>`); My day's notice and Settings show the
+  fix. A Calendar/Gmail 403 `SERVICE_DISABLED` becomes its own error ("enable the API"), not a reconnect.
+- Each Connections row shows "Needs attention" with the cause and fix, "last worked N ago" through failures, and a
+  **Test** button: one small read-only call (`POST /api/connections/test`, same-site only, 20 a minute, demo off),
+  whose answer is in words — never a token, body or raw error — and is recorded like a page read.
+- SETUP.md 5.6 explains the 7 days and the two ways out (a Personal project for new apps; publishing), citing
+  Google's pages and saying what we haven't verified.
+
+**Reasoning** — The cheapest moment to reconnect is the day before it breaks, not after a morning of empty
+cards. One line, no modal, no colour alarm: it's a chore, not an incident. Exact fixes matter most to newcomers,
+who can't map "invalid_client" to a field in Google Cloud. A Test button replaces "reload My day and look",
+and keeping "last worked" separates a fresh failure from a long-dead connection.
+
+**Alternatives** — Asking Google whether the app is in Testing (no API for it). Warning from day 1 or showing a
+countdown everywhere (nagging; most days nothing needs doing). Making Personal the setup default (Google says an
+existing app can't switch and we couldn't verify every account type, so it's documented as an option). Testing
+every source on page load (costly, and Settings is deliberately cheap).
+
+**Tradeoffs** — A published app connected without the env var sees one day of an unneeded warning per
+reconnect. A sign-in made before this change shows no warning until the next reconnect. Test records live in
+this server's memory like page reads, so another instance may not show them.
+
+## 2026-12-16 — Last good data "as of", and the auto-refresh waits while you're mid-action
+
+**Problem / trigger** — Two ways the page let the user down at the moment they looked at it. (1) A single
+failed read (Todoist or Google timing out for one refresh) blanked the task or calendar card into an error,
+even though the same data had loaded a minute earlier. (2) The 60-second `router.refresh()` fired whenever
+it came due, so a row could move under the cursor between aiming and clicking, or the list could re-sort
+behind an open task editor. Research candidates C64 and C43.
+
+**Decision** —
+- **Last good data.** Each instance keeps the newest live read of today's tasks and today's calendar in
+  server memory (`lib/last-good.ts`, one copy per slice, scoped to the day and timezone). When a later read
+  fails, the card shows that copy, dimmed, with the tag "As of 9:12am" in place of "Not loading". The
+  source notice at the top still names the failure. The slice stays `mock`, so everything that needs
+  current data (conflict chips, event alerts, editing and dragging, AI, the MCP) still treats it as
+  missing. The task rows are `inert`, so nothing can be checked off or moved from an old copy. After 3
+  hours the copy is dropped and the card shows its error, as before.
+- **Refresh hold.** `AutoRefresh` asks `lib/refresh-hold.ts` before each refresh. It waits while a popover,
+  confirm dialog or opened message is up (explicit holds through `useRefreshHold`), while the pointer is
+  pressed, during an HTML drag, while focus is in a text field, and for 2 seconds after any input. When
+  that clears, the waiting refresh runs within half a second. If nobody has touched the page for 5
+  minutes, a hold is treated as forgotten and the refresh runs anyway.
+
+**Reasoning** — A morning glance is worth more with nine-minute-old tasks clearly labeled than with an
+empty card. "Nothing fails quietly" still holds: the label, the dimming and the notice all say the data
+is old. RAM only, like the Hevy cache, because mail, tasks and events must never be persisted. The demo
+returns before any of this runs, so it never shows. For the refresh, waiting for the user follows WCAG
+2.2.2 (content that updates on its own shouldn't move while someone is using it). Holding until the user
+is done is simpler and more predictable than diffing rows.
+
+**Alternatives considered** — Redis or disk for the last good copy (rejected: it would persist personal
+data). Showing old rows without a label (rejected: they would look current). Keeping the data but leaving
+writes on (rejected: you could act on a task that has changed since). A fixed cap that forces the refresh
+after N minutes even while you're typing (rejected: it brings back the shuffle; the idle release covers a
+forgotten hold). A "3 new · show" pill and a ⚙ live-updates setting (deferred: the hold fixes the shuffle
+on its own).
+
+**Tradeoffs** — The copy is per server instance, so on Vercel a failure on a cold instance still shows the
+error. Week-ahead, all-day banners and mail don't fall back. A page left with a popover open refreshes only
+after 5 idle minutes.
+
 ## 2026-12-16 — The theme default follows the device (System), not Daylight
 
 **Problem.** #148 made Daylight (light from sunrise to sunset) the default, but what the owner meant by "auto" was the device's own light/dark setting.

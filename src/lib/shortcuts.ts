@@ -36,6 +36,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
     items: [
       { keys: ["⌘K"], does: "Go to a page or setting" },
       { keys: ["⌘Z"], does: "Undo the last change" },
+      { keys: ["Q"], does: "Quick add a task" },
       { keys: ["?"], does: "Show these shortcuts" },
       { keys: ["⇧P"], does: "Privacy mode on or off" },
       { keys: ["J"], does: "Join the call on the calendar's Now line, when there is one" },

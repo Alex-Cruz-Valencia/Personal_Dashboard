@@ -63,3 +63,13 @@ test("keyboard shortcuts are found and open the overlay", () => {
   expect(titles("next week")).toContain("W — Next week");
   expect(searchCommands(all, "").some((c) => c.kind === "shortcut")).toBe(false);
 });
+
+test("Add a task is listed only where Quick Add works, and found by its words", () => {
+  expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true, false).some((c) => c.kind === "action")).toBe(false);
+  const withQuick = buildCommands(DEFAULT_SETTINGS, {}, "day", true, true);
+  const add = withQuick.find((c) => c.id === "action:quick-add");
+  expect(add).toMatchObject({ kind: "action", action: "quick-add", hint: "Q" });
+  expect(searchCommands(withQuick, "")[0].id).toBe("action:quick-add");
+  expect(searchCommands(withQuick, "quick add")[0].id).toBe("action:quick-add");
+  expect(searchCommands(withQuick, "todo")[0].id).toBe("action:quick-add");
+});
