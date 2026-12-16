@@ -4,9 +4,10 @@
  * Pure (no server imports), so the page and tests can share it.
  */
 
+import { googleErrorCode, googleErrorHelp } from "@/lib/google/sign-in-help";
 import { missingLabelText, type MissingLabelError } from "@/lib/todo-label";
 
-export type IssueService = "todoist" | "google" | "composio" | "notion" | "weather" | "ai" | "store";
+export type IssueService = "todoist" | "google" | "composio" | "notion" | "weather" | "ai" | "store" | "hevy" | "fatsecret";
 
 export type IssueKind =
   /** The credentials were refused: only the owner can fix it. */
@@ -26,7 +27,7 @@ export interface SourceIssue {
   /** Plain reason, e.g. "Todoist rejected the API token (401)". */
   reason: string;
   /** How to fix it, when there's something to do. */
-  fix?: { text: string; href?: string };
+  fix?: { text: string; href?: string; /** The setup guide's section on this cause. */ guide?: string };
 }
 
 const SERVICE_NAME: Record<IssueService, string> = {
@@ -37,6 +38,8 @@ const SERVICE_NAME: Record<IssueService, string> = {
   weather: "The weather service",
   ai: "The AI service",
   store: "The dashboard's storage",
+  hevy: "Hevy",
+  fatsecret: "FatSecret",
 };
 
 /** "Todoist /tasks/filter responded 401" → 401. */
@@ -57,6 +60,10 @@ function authFix(service: IssueService): SourceIssue["fix"] {
       return { text: "Reconnect Google.", href: "/api/auth/google?return=settings" };
     case "ai":
       return { text: "Check LLM_API_KEY." };
+    case "hevy":
+      return { text: "Check HEVY_API_KEY, locally and on your host." };
+    case "fatsecret":
+      return { text: "Connect the food diary again.", href: "/health/connect/fatsecret" };
     case "composio":
       return {
         text: "Check COMPOSIO_API_KEY, your Composio Connect key (Composio → Settings → API Key), locally and in Vercel, and that the account is still connected in Composio.",
@@ -73,7 +80,7 @@ function authFix(service: IssueService): SourceIssue["fix"] {
 }
 
 /** Turns whatever a read threw into a specific, fixable issue. */
-export function classifyError(service: IssueService, what: string, err: unknown): SourceIssue {
+export function classifyError(service: IssueService, what: string, err: unknown, { quiet = false }: { quiet?: boolean } = {}): SourceIssue {
   const name = SERVICE_NAME[service];
   const e = err as { name?: string; message?: string } | null;
   const message = typeof e?.message === "string" ? e.message : String(err);
@@ -83,7 +90,21 @@ export function classifyError(service: IssueService, what: string, err: unknown)
     return { service, kind: "error", what, reason: t.reason, fix: { text: t.fix } };
   }
   if (e?.name === "GoogleAuthError") {
+    // invalid_grant: Testing-mode sign-ins end after 7 days. Otherwise never connected or no refresh token.
+    if (/invalid_grant/.test(message)) {
+      const help = googleErrorHelp("invalid_grant");
+      return { service, kind: "auth", what, reason: help.reason, fix: { ...authFix("google")!, guide: help.guide } };
+    }
     return { service, kind: "auth", what, reason: "Google's sign-in expired or was revoked", fix: authFix("google") };
+  }
+  if (service === "google" && /^Google token endpoint:/.test(message)) {
+    // The app's own credentials (invalid_client and the like): one exact fix, never Google's text.
+    const help = googleErrorHelp(googleErrorCode(message));
+    return { service, kind: "auth", what, reason: help.reason, fix: { text: help.fix, href: help.guide } };
+  }
+  if (e?.name === "GoogleApiDisabledError") {
+    const help = googleErrorHelp("service_disabled");
+    return { service, kind: "auth", what, reason: help.reason, fix: { text: help.fix, href: help.guide } };
   }
   if (e?.name === "TimeoutError" || e?.name === "AbortError" || /timed? ?out|aborted/i.test(message)) {
     return { service, kind: "unavailable", what, reason: `${name} didn't answer in time`, fix: { text: "It will retry on the next refresh." } };
@@ -94,7 +115,7 @@ export function classifyError(service: IssueService, what: string, err: unknown)
     return { service, kind: "auth", what, reason: "Notion can't see the in-tray database (404): it isn't shared with the integration", fix: authFix("notion") };
   }
   if (status === 401 || status === 403) {
-    const credential = service === "todoist" || service === "notion" ? "the API token" : service === "ai" || service === "composio" ? "the API key" : "the credentials";
+    const credential = service === "todoist" || service === "notion" ? "the API token" : service === "ai" || service === "composio" || service === "hevy" ? "the API key" : "the credentials";
     return { service, kind: "auth", what, reason: `${name} rejected ${credential} (${status})`, fix: authFix(service) };
   }
   if (status === 429) {
@@ -109,7 +130,8 @@ export function classifyError(service: IssueService, what: string, err: unknown)
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|network/i.test(message)) {
     return { service, kind: "unavailable", what, reason: `Couldn't reach ${name}`, fix: { text: "Check the connection; it will retry on the next refresh." } };
   }
-  return { service, kind: "error", what, reason: `${name} failed: ${message.slice(0, 120)}` };
+  // `quiet` (answers sent to the browser, like Connections' Test): never the raw error text.
+  return { service, kind: "error", what, reason: quiet ? `${name} failed` : `${name} failed: ${message.slice(0, 120)}` };
 }
 
 /**

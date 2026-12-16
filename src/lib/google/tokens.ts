@@ -23,9 +23,10 @@ import { Redis } from "@upstash/redis";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { assertNoSend } from "./no-send";
-import { GoogleAuthError, refreshAccessToken, type GoogleTokens } from "./oauth";
+import { GoogleApiDisabledError, GoogleAuthError, refreshAccessToken, type GoogleTokens } from "./oauth";
 import { isRateLimited, Limiter, RATE_RETRIES, retryDelayMs } from "./rate-limit";
 import { retryOnDroppedConnection } from "./retry";
+import { isServiceDisabled, withConnectedAt } from "./sign-in-help";
 
 const TOKEN_FILE = join(process.cwd(), ".data", "google-tokens.json");
 const REDIS_KEY = "dashboard:google-tokens";
@@ -71,11 +72,13 @@ export async function clearGoogleTokens(): Promise<void> {
 let refreshing: Promise<GoogleTokens> | null = null;
 
 /** A page render starts dozens of calls at once; they should share one refresh, not race. */
-function refreshOnce(refreshToken: string): Promise<GoogleTokens> {
+function refreshOnce(refreshToken: string, connectedAt?: number): Promise<GoogleTokens> {
   refreshing ??= refreshAccessToken(refreshToken)
     .then(async (fresh) => {
-      await writeGoogleTokens(fresh);
-      return fresh;
+      // A refresh doesn't restart Google's 7-day count, so the consent date carries over.
+      const kept = withConnectedAt(fresh, connectedAt);
+      await writeGoogleTokens(kept);
+      return kept;
     })
     .finally(() => {
       refreshing = null;
@@ -97,7 +100,7 @@ export async function getGoogleAccessToken(): Promise<string> {
   if (!tokens.refreshToken) {
     throw new GoogleAuthError("Google access token expired and no refresh token is stored");
   }
-  return (await refreshOnce(tokens.refreshToken)).accessToken;
+  return (await refreshOnce(tokens.refreshToken, tokens.connectedAt)).accessToken;
 }
 
 /**
@@ -129,7 +132,7 @@ export async function googleFetch(input: string | URL, init: RequestInit = {}): 
 
     const tokens = await readGoogleTokens();
     if (!tokens?.refreshToken) return res;
-    return send((await refreshOnce(tokens.refreshToken)).accessToken);
+    return send((await refreshOnce(tokens.refreshToken, tokens.connectedAt)).accessToken);
   };
   const run = isGmail(input) ? () => gmailReads.run(call) : call;
 
@@ -137,6 +140,8 @@ export async function googleFetch(input: string | URL, init: RequestInit = {}): 
     const res = await run();
     if (res.status !== 403 && res.status !== 429) return res;
     const body = await res.clone().json().catch(() => null);
+    // Not a credentials problem: reconnecting wouldn't help, so say which switch is off.
+    if (res.status === 403 && isServiceDisabled(body)) throw new GoogleApiDisabledError(new URL(input).hostname);
     if (!isRateLimited(res.status, body)) return res;
     if (attempt >= RATE_RETRIES) return asRateLimit(res, body);
     await new Promise((r) => setTimeout(r, retryDelayMs(attempt, res.headers.get("retry-after"))));
@@ -165,6 +170,12 @@ function asRateLimit(res: Response, body: unknown): Response {
   const retryAfter = res.headers.get("retry-after");
   if (retryAfter) headers.set("retry-after", retryAfter);
   return new Response(body == null ? null : JSON.stringify(body), { status: 429, statusText: "Too Many Requests", headers });
+}
+
+/** When the stored sign-in was granted, or null (not connected, or saved before the date was kept). */
+export async function readGoogleConnectedAt(): Promise<number | null> {
+  const t = await readGoogleTokens();
+  return typeof t?.connectedAt === "number" ? t.connectedAt : null;
 }
 
 export function isGoogleConnected(): Promise<boolean> {

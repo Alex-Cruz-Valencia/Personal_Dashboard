@@ -124,6 +124,12 @@
   calendar agenda/row/day/ahead (`CalendarWidget.tsx`, `lib/calendar-agenda.ts`), tasks short/narrow/wide/list,
   messages strip/compact/full/narrow; CSS in "WIDGET FORMS" at the end of `globals.css`. A new size rule
   needs a form, not a squeeze.
+- **Join + unanswered invites** (2026-12-16): the Now/Next readout shows a Join pill (`vcal__join`) from 10 min before a
+  meeting with a call link until it ends; `j` does the same (not in fields/dialogs). `joinTarget` (`lib/meeting-link.ts`)
+  picks the readout's event or the call starting next ("Join Standup"); links come only from `meetingLinkOf` /
+  `safeMeetingLink` (https, known meeting hosts). `AgendaEvent.response` is your own answer; `needsAction` is like `free`:
+  every busy-time read uses `takesTime` (`lib/event-status.ts`), drawn hatched (`vcal__event--invite`), still in the
+  readout. The card's Yes/No/Maybe has undo (PATCH `rsvp: "needsAction"` restores an unanswered one).
 - **Hiding banners:** × on an all-day banner hides it from `DayCalendar` only (`lib/banner-state.ts`,
   localStorage `dashboard_hidden_banners`, 90 days, with undo). Never writes to Google.
 - **All-day events**: `getAllDayEvents()` → `DashboardData.allDay` (banners in `DayCalendar`), and
@@ -560,6 +566,15 @@
 - **Defaults = the owner's setup** (2026-12-16): theme "system" (follows the device; Daylight is opt-in), card opacity "solid", top row "simple",
   density "comfortable"; the rest of `DEFAULT_SETTINGS` already matched. `/health` is a 404 and out of the ⌘K menu
   unless `features.health` (Hevy, FatSecret, or the owner's `NEXT_PUBLIC_HEALTH_REST_DAYS`/`NUTRITION_GOALS` set), so the public demo and fresh copies have no Health page.
+- **Google sign-in help** (2026-12-16, `lib/google/sign-in-help.ts`, pure): tokens keep `connectedAt` (refresh carries it,
+  old records lack it → no warning). `signInAge` warns from day 6 to 7 → `DashboardData.googleEnding`, a quiet
+  `SourceNotice` line; past day 7 still working means not Testing; `GOOGLE_OAUTH_PUBLISHED=true` silences it. OAuth
+  errors map to one exact fix + SETUP.md anchor (`SETUP_ANCHORS`; renaming a SETUP heading means updating them); the
+  callback puts only a code in `?google=error:<code>`, never Google's text. A 403 `SERVICE_DISABLED` throws
+  `GoogleApiDisabledError` from `googleFetch`. Connections rows: "Needs attention", "last worked" (`mergeRecord`),
+  and **Test** → `POST /api/connections/test` (`rejectCrossSite`, known id, configured, not demo, 20/min;
+  `lib/connection-test.ts`: one read-only call per source, `classifyError(..., { quiet: true })`, recorded like a read).
+  A new source gets a `CHECKS` entry there.
 - **Docs for newcomers** (2026-12-16): `README.md` is the short public pitch, `docs/SETUP.md` the walkthrough,
   `docs/REFERENCE.md` the full technical reference (the old README), `docs/PRIVACY.md` what a copy reads/stores/sends.
   Settings → Connections shows a "Get started" checklist (`lib/first-run.ts`) linking to SETUP.md anchors; renaming
@@ -568,6 +583,14 @@
   rows; My day hides its card (the other goes full width) and `SetupHint` names it with a link to Connections.
   Only the demo (`DashboardData.demo`, "local" | "hosted") shows sample data, under `DemoBanner`. No
   `DASHBOARD_USER_NAME` → the greeting has no name.
+- **Last good data** (2026-12-16, `lib/last-good.ts`): `dashboard-data.ts` keeps the newest live read of today's
+  tasks and calendar in RAM (one per slice, scoped to day + timezone, 3h max; never Redis or disk). A failed read
+  that has one returns it with `DashboardData.asOf` while the slice stays `mock`, so live-only features stay off;
+  cards show it dimmed under `StaleTag`'s "As of 9:12am", task rows `inert`. The demo returns before it.
+- **Refresh hold** (2026-12-16, `lib/refresh-hold.ts`): `AutoRefresh` waits while there's an explicit hold
+  (`useRefreshHold`: `Popover`, `ConfirmDialog`, `MessageFull`), the pointer is down, an HTML drag, focus in a text
+  field, `dialog[open]`/`[data-refresh-hold]`, or input in the last 2s; it runs once clear (5 idle minutes release
+  any hold). Anything new that opens over the page or reorders rows under the cursor takes a hold.
 - `dashboard-data.ts` marks each slice `live` / `mock` (configured but the
   fetch failed — `SourceNotice` under the top row and `StaleTag` show, and
   `Dashboard` keeps those rows out of `AttentionStrip`) / `off` (nothing

@@ -170,6 +170,11 @@ export interface AgendaEvent {
   allDay?: boolean;
   /** Marked "free" in Google: drawn, but it can't conflict and doesn't take up time. */
   free?: boolean;
+  /**
+   * Your own answer when you're a guest. "needsAction" (not answered yet) is drawn hatched and,
+   * like `free`, takes no time: out of conflicts, free gaps and booked hours (`lib/event-status.ts`).
+   */
+  response?: RsvpStatus;
 
   /* ---- detail (shown in the click-to-expand card; optional) ---- */
   /** Physical location or room. */
@@ -357,11 +362,16 @@ export interface DashboardData {
    *  configurable start (see `DashboardSettings.weatherStart`). */
   weatherArc: ArcWindow;
   sources: SourceStatus;
+  /** A failed slice showing its last good read instead (`lib/last-good.ts`): when that read was
+   *  (epoch ms). Only set on a `mock` slice; never in the demo. */
+  asOf?: { tasks?: number; calendar?: number };
   /** Every read that failed this render: what's missing, why, and the fix. Empty in demo mode. */
   issues: SourceIssue[];
   /** Google is configured but its stored connection is dead (revoked or
    *  expired refresh token) — the cards offer a "Reconnect" link. */
   googleReconnect: boolean;
+  /** "Google sign-in ends tomorrow at 9:05am" while a Testing-mode sign-in has under a day left; else null. */
+  googleEnding?: string | null;
   /** Today + the next six days; null when neither calendar nor tasks are connected. */
   week: WeekDay[] | null;
   /** AI features are available (model + Google both configured). */
