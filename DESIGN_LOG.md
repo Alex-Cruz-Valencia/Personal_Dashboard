@@ -26,6 +26,28 @@ Newest first. Each entry:
 
 **Tradeoffs.** Some genuine summaries are lost (a real "verify your email" sign-up, a phone number only in the body). "TBD" and lowercase "todo" aren't placeholders: they're normal writing. Markdown links and `[1]` footnotes aren't flagged.
 
+## 2026-12-16 — Export and import this browser's settings and saved state (C82)
+
+**Problem.** Settings live in a cookie and the rest (health check-ins, hidden banners, snoozes, alerts, Clarify's "later") in localStorage, so every device and every fresh browser starts over, and clearing site data loses check-ins for good.
+
+**Decision.** Settings → About & advanced → Back up settings: **Export** downloads one versioned JSON file (`lib/backup.ts`) with the saved settings and every `dashboard_*` key the page reads. **Import** reads a file, runs each part through the parser that key already uses (`readStoredSettings`, `readHealthJournal`, `readLater`, each reader's own shape check), lists what would change in words, and applies it on a click. The page then reloads, because several cards hold these values in memory, and offers "Undo import" from a per-tab snapshot in sessionStorage.
+
+**Reasoning.** Import only adds or replaces, never removes: a part the file lacks is left alone, so an export from a device with no check-ins can't wipe this one's. The preview shows labels and counts ("Hidden all-day banners: Nothing → 3 items"), never the stored keys, which can hold event names. Nothing from the server goes in the file: no keys, tokens, mail, tasks or events.
+
+**Alternatives.** Server sync (Redis): convenient, but it moves browser-only data (health check-ins) to the server, which this project avoids. Passphrase encryption and a `?preset=` link (both in the research write-up): later, if wanted. Undo through the normal toast: lost on the reload that makes cards read the new values, hence the sessionStorage snapshot.
+
+**Tradeoff.** `dashboard_alerted` (alerts already shown today) stays out; importing it could silence an alert.
+
+## 2026-12-16 — MCP access log and a separate read-only token (C66)
+
+**Problem.** Claude can write Todoist tasks through the MCP when writes are on, but nothing showed what it called, and every client held the one token that could write.
+
+**Decision.** Every tool call goes into a content-free log (`lib/mcp/access-log.ts`): time, tool, caller, ok or failed, and for a Todoist write the task id. Never arguments, results or text. 14 days, capped at 200, in Redis or `.data/`. Settings → Connections shows "Claude · last 20 calls". `DASHBOARD_MCP_READ_TOKEN` is an optional second token that only gets the read tools, whatever `DASHBOARD_MCP_WRITES` says. It's checked first, so setting both to the same value makes that token read-only (fail closed).
+
+**Reasoning.** OWASP's MCP guidance and the "lethal trifecta" argument: an agent that reads third-party text and can write should hold write power only where it's needed, and its actions should be reviewable. The task id is the one detail kept, so a surprising write can be found and reversed in Todoist.
+
+**Alternatives.** Undo buttons on write rows (C66's write-up): left for later; the ids make manual undo possible today. Logging refused (401/403) requests: skipped, since anyone can send them and each would cost a store write on a public MCP deployment. Writes behind a click (C67): conflicts with the opt-in write switch the owner chose; the token split covers most of the risk.
+
 ## 2026-12-16 — Quick Add: press Q, type one line, Todoist parses it
 
 **Problem / trigger** — Capturing a task is the most frequent action on the page, and it took the most
@@ -5326,3 +5348,41 @@ for different answers (one look is easier to learn).
 row in the card; the event still opens in Google Calendar. An unanswered invite that overlaps an accepted meeting
 shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
 hatched too but can't be answered here.
+
+## 2026-12-16 — "Since you last looked" line, and a glance line under Ambient's clock
+
+**Problem.** Coming back to the dashboard after an hour, nothing said what had changed: every count looked the same
+whether it was new or had sat there all morning (research C42). Ambient, the full-screen clock, was decorative: left
+up on a spare screen it couldn't tell you a meeting was about to start or that something needed you (C36, C44).
+
+**Decision.**
+- *Since you last looked.* The browser keeps one small snapshot in localStorage (`dashboard_last_look`): when the
+  page was last visible and short FNV hashes of the ids it showed (messages, today's events with their start/end,
+  open tasks). After 30 minutes or more away (and under three days), one dismissible line appears under the source
+  notice: "Since 2:10pm: 2 new messages, 1 event moved, 3 tasks done or moved." When nothing changed it says
+  "nothing new". Only live slices are compared, events and tasks only within one day, and on a tab return the line
+  waits for the refresh (or 8s) so it never compares stale data with itself. Off in privacy mode and the demo.
+- *Ambient glance.* One low-contrast line under the clock's date: the next event as relative time ("Standup in
+  12 min", or "Review · 30 min left" while it's on) and the attention strip's rolled-up count ("3 need you", the
+  same `attentionChips()` total, minus "It's fine" conflicts and snoozed replies). At 10 minutes or less to a start
+  the line steps up — full strength, larger, bold, with an accent bar — statically: no animation, no sound. Each half
+  shows only when its data is live (never in the demo or after a failed read). Tapping the event leaves Ambient and
+  opens its detail card; tapping the count leaves and focuses the Messages/attention strip; tapping anywhere else
+  still just exits. ⚙ Privacy → **Ambient glance**: Names and times (default), Times only ("Next event in 12 min"),
+  or Off. A `?now=` preview now holds Ambient at that hour, so the glance can be previewed.
+
+**Reasoning.** Peripheral displays work when change is visible and the rest stays quiet (Matthews; Weiser & Brown):
+one line of deltas and one line of "what's next" beat re-scanning every card. Hashing ids keeps the snapshot useless
+to anyone reading storage, and storing times only for events is what lets "moved" be told apart from "new". "Done
+or moved" is honest: a task leaving today's list may have been rescheduled, and the snapshot can't tell which.
+The accent goes on a bar, not the text, so the step-up reads on every sky. Times only is for an Ambient screen
+others can see, without switching the whole page into privacy mode.
+
+**Alternatives.** Marking each changed row with an accent (more precise, but touches every card and gets noisy;
+deferred); a server-side "last seen" (would follow you across devices, but means storing activity on the server);
+the full C44 salience ladder and a needs-you line on the main page (duplicates the Messages strip and chips, which
+already sit on the first screen); a gentle pulse or chime near a meeting (rejected: calm, and reduced motion).
+
+**Tradeoffs.** The comparison is per browser: looking on the phone doesn't reset the laptop's line. Message rows
+from a Composio inbox that failed to read and then came back count as new. In Messages mode the count is the
+attention chips' (conflicts, tight turnarounds, overdue, personal replies, waiting on), not every Slack or work row.
