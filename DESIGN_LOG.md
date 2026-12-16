@@ -42,6 +42,44 @@ instead of the task card (loses the calendar beside it).
 (`lib/deferrals.ts`) and join the Slipped step once it lands. "Week ahead" is the next six days from the strip,
 so on Friday it covers the weekend plus Monday–Thursday, not a calendar week. The prompt state is per browser.
 
+## 2026-12-16 — Warn before Google's weekly sign-in ends; exact fixes for sign-in errors; a Test button per connection
+
+**Problem / trigger** — A Google app left in Testing (what the setup guide tells newcomers to do) gets sign-ins that
+Google ends 7 days after consent. The dashboard only noticed once reads failed: in week one, a newcomer's calendar
+and mail cards broke with a generic "Reconnect Google". Sign-in errors were worse: the callback put Google's raw
+error text in the address bar and every cause read the same, though `redirect_uri_mismatch`, `invalid_client`, a
+test-user `access_denied` and a disabled API each have one specific fix. And Settings → Connections could only
+say what the last page render saw; there was no way to ask "does this work right now?".
+
+**Decision** —
+- The token store keeps `connectedAt` (the consent time; a refresh carries it over; older records lack it and get
+  no warning). From day 6 to day 7 My day shows one quiet line in the source notice: "Google sign-in ends tomorrow
+  at 9:05am · Reconnect · Why?". Settings → Connections shows the sign-in's age under the Google heading.
+- Past day 7 nothing is said: a Testing sign-in would have failed by then, so one still working means the app is
+  published or Personal. `GOOGLE_OAUTH_PUBLISHED=true` silences the day-6 line for those from the start.
+- `lib/google/sign-in-help.ts` maps each OAuth cause to one exact fix sentence and the setup-guide section. The
+  callback only ever puts a known code in the URL (`?google=error:<code>`); My day's notice and Settings show the
+  fix. A Calendar/Gmail 403 `SERVICE_DISABLED` becomes its own error ("enable the API"), not a reconnect.
+- Each Connections row shows "Needs attention" with the cause and fix, "last worked N ago" through failures, and a
+  **Test** button: one small read-only call (`POST /api/connections/test`, same-site only, 20 a minute, demo off),
+  whose answer is in words — never a token, body or raw error — and is recorded like a page read.
+- SETUP.md 5.6 explains the 7 days and the two ways out (a Personal project for new apps; publishing), citing
+  Google's pages and saying what we haven't verified.
+
+**Reasoning** — The cheapest moment to reconnect is the day before it breaks, not after a morning of empty
+cards. One line, no modal, no colour alarm: it's a chore, not an incident. Exact fixes matter most to newcomers,
+who can't map "invalid_client" to a field in Google Cloud. A Test button replaces "reload My day and look",
+and keeping "last worked" separates a fresh failure from a long-dead connection.
+
+**Alternatives** — Asking Google whether the app is in Testing (no API for it). Warning from day 1 or showing a
+countdown everywhere (nagging; most days nothing needs doing). Making Personal the setup default (Google says an
+existing app can't switch and we couldn't verify every account type, so it's documented as an option). Testing
+every source on page load (costly, and Settings is deliberately cheap).
+
+**Tradeoffs** — A published app connected without the env var sees one day of an unneeded warning per
+reconnect. A sign-in made before this change shows no warning until the next reconnect. Test records live in
+this server's memory like page reads, so another instance may not show them.
+
 ## 2026-12-16 — Last good data "as of", and the auto-refresh waits while you're mid-action
 
 **Problem / trigger** — Two ways the page let the user down at the moment they looked at it. (1) A single
