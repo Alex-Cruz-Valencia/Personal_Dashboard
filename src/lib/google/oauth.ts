@@ -39,6 +39,11 @@ export interface GoogleTokens {
   /** Epoch ms when the access token expires. */
   expiresAt: number;
   scope?: string;
+  /**
+   * Epoch ms of the consent that issued the refresh token (Testing-mode sign-ins end 7 days after
+   * it). Absent on records saved before it was kept; a refresh carries it over.
+   */
+  connectedAt?: number;
 }
 
 export function getAuthUrl(state: string): string {
@@ -66,6 +71,17 @@ export class GoogleAuthError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "GoogleAuthError";
+  }
+}
+
+/**
+ * A Google API this dashboard reads (Calendar or Gmail) isn't enabled in the owner's Google Cloud
+ * project (403 SERVICE_DISABLED). Only enabling it in the console fixes it; reconnecting doesn't.
+ */
+export class GoogleApiDisabledError extends Error {
+  constructor(api: string) {
+    super(`Google API not enabled: ${api}`);
+    this.name = "GoogleApiDisabledError";
   }
 }
 
@@ -117,6 +133,7 @@ export async function exchangeCode(code: string): Promise<GoogleTokens> {
     refreshToken: data.refresh_token,
     expiresAt: Date.now() + data.expires_in * 1000,
     scope: data.scope,
+    connectedAt: Date.now(),
   };
 }
 
