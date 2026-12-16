@@ -394,6 +394,15 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Today's one thing** (2026-12-16, `lib/highlight.ts` pure, `highlight-store.ts`, `POST /api/highlight`, `Highlight.tsx`):
+  the Day review's end asks for today's (morning) or tomorrow's (night) one thing (`highlightChoices`, `HighlightPick`).
+  Stored per date for every device (Redis `dashboard:highlight:<date>`, 3 days, or `.data/highlights.json`): task id +
+  name only, never written to Todoist; Undo on every change. `DashboardData.highlights` {today, tomorrow} (privacy keeps
+  ids, not names). `HighlightPin` sits above the task list; the task menu has Make it / Clear today's one thing; the day
+  note names it (`DayNoteOptions.highlight`, the AI note's `highlight`); MCP `get_today` returns `highlight` / `nextUp`.
+  No pick → "Next up": `pickNextUp`/`nextUpReason` beside `rankTasks` in `lib/mcp/focus.ts` ("Overdue 2 days",
+  "Deadline today · fits the 45-min gap"; gaps over `MAX_NAMED_GAP` aren't named), hidden after wind-down. It names a
+  gap, never books one. `THIRD_PARTY_NOTE` lives in `mcp/note.ts` (re-exported by `views.ts`) so focus and views don't import each other.
 - **Planning:** task rows are draggable onto `DayCalendar` while the calendar is live (`lib/task-drag.ts`
   holds the task, since drag data is hidden until drop). A drop is `POST /api/events` with `taskId`,
   which tags the event `[todoist:<id>]`; `blockedTasks()` reads that back for the row's "on calendar".

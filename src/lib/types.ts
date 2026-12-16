@@ -2,6 +2,7 @@ import type { ConnectionsView } from "./connections";
 import type { Channel, Message } from "./messages";
 import type { SourceIssue } from "./source-issues";
 import type { EventColor } from "./event-colors";
+import type { Highlights } from "./highlight";
 /**
  * Domain model for the Morning Dashboard.
  *
@@ -351,6 +352,8 @@ export interface DashboardData {
   channels: Channel[];
   /** Today's conflicts marked "It's fine" on any device (`okKey`s); empty without a store. */
   okConflicts: string[];
+  /** The one thing picked for today and for tomorrow (any device); absent or null when none. */
+  highlights?: Highlights;
   arc: ArcWindow;
   /** The weather card's own window — same end as `arc`, an independently
    *  configurable start (see `DashboardSettings.weatherStart`). */

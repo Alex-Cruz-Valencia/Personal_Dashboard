@@ -26,6 +26,8 @@ import { TaskDetailProvider } from "./TaskDetail";
 import { ReviewPrompt } from "./ReviewPrompt";
 import { cardError, SourceNotice } from "./SourceNotice";
 import { TaskList } from "./TaskList";
+import { HighlightProvider } from "./Highlight";
+import { NO_HIGHLIGHTS } from "@/lib/highlight";
 import { TopUnified } from "./TopUnified";
 import { UndoToast } from "./UndoToast";
 import { WeatherCard } from "./WeatherCard";
@@ -103,6 +105,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
   );
   return (
     <PrivacyProvider on={privacy}>
+    <HighlightProvider value={{ todayIso: data.today.iso, highlights: data.highlights ?? NO_HIGHLIGHTS, enabled: data.sources.tasks === "live" && !privacy }}>
     <FocusProvider nowHour={data.today.nowHour} hideName={privacy}>
     <EventDetailProvider
       use24={use24}
@@ -300,6 +303,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
       </TaskDetailProvider>
     </EventDetailProvider>
     </FocusProvider>
+    </HighlightProvider>
     </PrivacyProvider>
   );
 }
