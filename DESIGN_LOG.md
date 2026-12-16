@@ -5328,3 +5328,41 @@ for different answers (one look is easier to learn).
 row in the card; the event still opens in Google Calendar. An unanswered invite that overlaps an accepted meeting
 shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
 hatched too but can't be answered here.
+
+## 2026-12-16 — "Since you last looked" line, and a glance line under Ambient's clock
+
+**Problem.** Coming back to the dashboard after an hour, nothing said what had changed: every count looked the same
+whether it was new or had sat there all morning (research C42). Ambient, the full-screen clock, was decorative: left
+up on a spare screen it couldn't tell you a meeting was about to start or that something needed you (C36, C44).
+
+**Decision.**
+- *Since you last looked.* The browser keeps one small snapshot in localStorage (`dashboard_last_look`): when the
+  page was last visible and short FNV hashes of the ids it showed (messages, today's events with their start/end,
+  open tasks). After 30 minutes or more away (and under three days), one dismissible line appears under the source
+  notice: "Since 2:10pm: 2 new messages, 1 event moved, 3 tasks done or moved." When nothing changed it says
+  "nothing new". Only live slices are compared, events and tasks only within one day, and on a tab return the line
+  waits for the refresh (or 8s) so it never compares stale data with itself. Off in privacy mode and the demo.
+- *Ambient glance.* One low-contrast line under the clock's date: the next event as relative time ("Standup in
+  12 min", or "Review · 30 min left" while it's on) and the attention strip's rolled-up count ("3 need you", the
+  same `attentionChips()` total, minus "It's fine" conflicts and snoozed replies). At 10 minutes or less to a start
+  the line steps up — full strength, larger, bold, with an accent bar — statically: no animation, no sound. Each half
+  shows only when its data is live (never in the demo or after a failed read). Tapping the event leaves Ambient and
+  opens its detail card; tapping the count leaves and focuses the Messages/attention strip; tapping anywhere else
+  still just exits. ⚙ Privacy → **Ambient glance**: Names and times (default), Times only ("Next event in 12 min"),
+  or Off. A `?now=` preview now holds Ambient at that hour, so the glance can be previewed.
+
+**Reasoning.** Peripheral displays work when change is visible and the rest stays quiet (Matthews; Weiser & Brown):
+one line of deltas and one line of "what's next" beat re-scanning every card. Hashing ids keeps the snapshot useless
+to anyone reading storage, and storing times only for events is what lets "moved" be told apart from "new". "Done
+or moved" is honest: a task leaving today's list may have been rescheduled, and the snapshot can't tell which.
+The accent goes on a bar, not the text, so the step-up reads on every sky. Times only is for an Ambient screen
+others can see, without switching the whole page into privacy mode.
+
+**Alternatives.** Marking each changed row with an accent (more precise, but touches every card and gets noisy;
+deferred); a server-side "last seen" (would follow you across devices, but means storing activity on the server);
+the full C44 salience ladder and a needs-you line on the main page (duplicates the Messages strip and chips, which
+already sit on the first screen); a gentle pulse or chime near a meeting (rejected: calm, and reduced motion).
+
+**Tradeoffs.** The comparison is per browser: looking on the phone doesn't reset the laptop's line. Message rows
+from a Composio inbox that failed to read and then came back count as new. In Messages mode the count is the
+attention chips' (conflicts, tight turnarounds, overdue, personal replies, waiting on), not every Slack or work row.
