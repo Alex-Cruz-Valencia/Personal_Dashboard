@@ -4043,3 +4043,25 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .firstrun__todo { color: var(--ink-soft); }
 .firstrun__todo a { color: var(--accent); font-weight: 600; }
 .firstrun__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- OVERDUE GROUP (2026-12-16): late tasks folded into their own group above today's ---------- */
+.tasks__late { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.tasks__late-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0 2px; }
+.tasks__late-toggle {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 0; border: 0; background: transparent;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer;
+}
+.tasks__late-caret { color: var(--ink-faint); transition: transform 0.15s ease; }
+.tasks__late-toggle[aria-expanded="true"] .tasks__late-caret { transform: rotate(90deg); }
+.tasks__late-count { font-weight: 600; color: var(--negative); }
+.tasks__late-acts { display: inline-flex; gap: 14px; margin-left: auto; }
+.tasks__late-act {
+  margin: 0; padding: 4px 0; border: 0; background: transparent;
+  font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-faint); cursor: pointer;
+}
+.tasks__late-act--main { font-weight: 600; color: var(--accent); }
+.tasks__late-act:hover:not(:disabled) { color: var(--ink); }
+.tasks__late-act:disabled { opacity: 0.6; cursor: default; }
+.tasks__late .tasks[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .tasks__late-caret { transition: none; } }
+@media (pointer: coarse) { .tasks__late-toggle, .tasks__late-act { min-height: 44px; } }

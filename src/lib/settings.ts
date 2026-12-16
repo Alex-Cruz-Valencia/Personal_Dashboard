@@ -67,6 +67,9 @@ export type LightSky = "cream" | "blue";
 /** The Todoist and Google Calendar marks before the task and calendar headings: on ("color") or "off". */
 export type SourceLogos = "color" | "off";
 export const SOURCE_LOGOS: readonly SourceLogos[] = ["color", "off"];
+/** The browser tab's title on My day: counts only (safe to screen-share), the next event's name too, or the page's own title. */
+export type TabTitle = "counts" | "names" | "off";
+export const TAB_TITLES: readonly TabTitle[] = ["counts", "names", "off"];
 /** "auto" follows the real sun. A pick holds the sky at that part of the day. */
 export type SkyPart = DayPart | "auto";
 /** "auto" follows the real weather. A pick changes the sky only, never the forecast text. */
@@ -91,6 +94,7 @@ export interface DashboardSettings {
   skyTheme: SkyTheme;
   lightSky: LightSky;
   sourceLogos: SourceLogos;
+  tabTitle: TabTitle;
   skyPart: SkyPart;
   skyWeather: SkyWeather;
   pastEvents: PastEvents;
@@ -142,6 +146,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   skyTheme: "time",
   lightSky: "blue",
   sourceLogos: "color",
+  tabTitle: "counts",
   skyPart: "auto",
   skyWeather: "auto",
   pastEvents: "hide",
@@ -228,6 +233,7 @@ export function parseSettings(
     skyTheme: pick(searchParams.skytheme, ["time", "plain"], base.skyTheme),
     lightSky: pick(searchParams.lightsky, ["cream", "blue"], base.lightSky),
     sourceLogos: pick(searchParams.logos, SOURCE_LOGOS, base.sourceLogos),
+    tabTitle: pick(searchParams.tabtitle, TAB_TITLES, base.tabTitle),
     skyPart: pick(searchParams.skypart, ["auto", ...DAY_PARTS], base.skyPart),
     skyWeather: pick(searchParams.skyweather, ["auto", ...SKY_PICKS], base.skyWeather),
     pastEvents: pick(searchParams.past, ["hide", "show"], base.pastEvents),
@@ -301,6 +307,9 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   }
   if (SOURCE_LOGOS.includes(obj.sourceLogos as SourceLogos)) {
     out.sourceLogos = obj.sourceLogos as SourceLogos;
+  }
+  if (TAB_TITLES.includes(obj.tabTitle as TabTitle)) {
+    out.tabTitle = obj.tabTitle as TabTitle;
   }
   if (obj.skyPart === "auto" || DAY_PARTS.includes(obj.skyPart as DayPart)) {
     out.skyPart = obj.skyPart as SkyPart;
