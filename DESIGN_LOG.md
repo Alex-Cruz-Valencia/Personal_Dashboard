@@ -18,6 +18,48 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-15 — iPad: portrait stack and touch comfort
+
+**Problem / trigger** — On the iPad the dashboard felt unplanned in portrait and "a little harsh" overall.
+Audit at 744×1133 (iPad mini), 820×1180, 1024×1366 and 1180×820, light and dark: below 900px the page
+fell to the phone stack, where the calendar took 72% of the screen and the task list started below the
+first screen (y≈1216 on a 1180 screen); at 744 the phone rules also stacked the clock under the greeting
+and drew the tall phone curve, so the top card alone was ~290px. At 1024 portrait the split kept two
+columns but stopped at 780px, leaving ~40% of a tall screen empty. Every Messages button, channel tab,
+"Now", the up-next ×, the footer links and the ⚙ were 24–32px tall; row text was 12–14.5px, small at a
+stand's distance; a tapped task kept its gray hover after the finger lifted.
+
+**Decision** — One block at the end of `globals.css`:
+- *Portrait tablets* (`orientation: portrait`, 700–1100px wide): calendar over tasks, each full width. The
+  calendar gets a fixed share of the screen (`clamp(380px, 44svh, 620px)`, ~6–9 hours; it already scrolls
+  inside and opens on now), so the task list starts on the first screen (y≈877 at 820×1180); tasks then run
+  at their own height and the week strip follows. No split handle. Seven week days stay side by side.
+- *Top card on tablets* (portrait, and touch landscape up to 900px tall): one row — greeting and weather
+  beside the clock — with the wide, short curve and tighter padding (263→235px at 820).
+- *Touch tablets, either orientation* (`pointer: coarse`, ≥700px): task names 16px and meta 13.5px,
+  Messages text 15px, calendar titles 13.5px, slightly roomier task rows; every button, tab and link 44px
+  (the ⚙ through an invisible hit area, so it keeps its size); the up-next × always visible; no sticky hover
+  on task rows; dark ink a shade below paper-white (#E4DFD4, ~13:1) so text doesn't halo on glass.
+
+**Reasoning** — Calendar and tasks are the two things the page is for; in portrait the old stack showed
+only one of them. Stacking uses the height a tall screen has, and gives both full-width rows (event names
+and "Project / Section" don't truncate), instead of two ~350px columns where the task column is mostly
+empty below six rows. "Harsh" on a tablet was mostly density and tiny targets, not palette: light ink and
+the secondary-text ratios stay as they are (they were set for daylight), so both palettes keep their identity.
+
+**Alternatives considered** — *Split kept in portrait, both columns filling the screen height*: more hours of
+calendar, but at 744–820 the columns are ~330–380px, the task column is mostly blank, and rows truncate;
+it's the better fit only at 1024 wide, and one portrait rule is simpler to reason about. *Tasks above the
+calendar*: puts the list first, but "Today" with the now line is the page's anchor. *CSS `zoom` on tablets*:
+one line for bigger type, but it shifts pointer coordinates that the calendar drag and split handle rely on.
+*Softer light ink*: rejected; the light palette's ratios were chosen for daylight and stay.
+
+**Tradeoffs / open questions** — With Messages expanded (its saved choice), five open rows still push the
+calendar below the first screen in portrait; capping the open list with its own scroll would add a third
+scroll area on a touch screen, so it's left as the user's choice for now. Short timed events (15 min) stay
+20px tall: their height is their duration. The touch rules key on `pointer: coarse`; an iPad driven by a
+trackpad still reports coarse, so it gets them too, which is the intent.
+
 ## 2026-12-11 — Widgets, round four: a design for every size
 
 **Problem / trigger** — Resizing worked, but the calendar, tasks and Messages were one layout squeezed or

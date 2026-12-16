@@ -459,6 +459,11 @@
   `/api/plan/suggest` still exists), and `EmailList` (replies are reachable only via
   the attention strip's `ReplyQueue` popover). The server still fetches mail and the
   week-ahead data. To bring one back, render it in `Dashboard.tsx`.
+- **Tablets** (2026-12-15, "TABLET" block at the end of `globals.css`): portrait 700–1100px stacks calendar
+  over tasks (calendar `clamp(380px, 44svh, 620px)`, tasks below at their own height, no split handle) so both
+  are on the first screen; the top card stays one row there and in touch landscape ≤900px tall. `pointer: coarse`
+  ≥700px gets larger row type, 44px buttons/tabs/links, no sticky task hover and a softer dark ink. Phones
+  (<700) and pointer desktops are untouched.
 - **Changed from the reference:** the accent is teal in dark (`--accent`
   #4DC3C4) and **sage in light** (#4F725C, since 2026-10-29), instead of the
   source's green. Light mode has no blue at all: someday priority and meetings
