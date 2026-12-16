@@ -45,7 +45,7 @@ import { usePrivacy } from "./Privacy";
 const DONE_WORD: Record<MessageAction, string> = {
   reply: "Replied",
   task: "Task added",
-  later: "Hidden until tomorrow",
+  later: "Hidden for 24 hours",
   archive: "Archived",
   read: "Marked read",
 };
@@ -199,7 +199,7 @@ export function MessagesStrip({
     if (action === "task") return setTasking((k) => (k === m.key ? null : m.key));
     if (action === "later") {
       snoozeReply(id);
-      offerUndo(`Hidden until tomorrow: ${m.from}`, async () => unsnoozeReply(id));
+      offerUndo(`Hidden for 24 hours: ${m.from}`, async () => unsnoozeReply(id));
       return;
     }
     if (action !== "archive" && action !== "read") return;

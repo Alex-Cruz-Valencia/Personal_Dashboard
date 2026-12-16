@@ -122,7 +122,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
           Today&rsquo;s tasks
         </h2>
         {headExtra}
-        {failed ? null : <div className="card__count">{taskCountLabel(rows)}</div>}
+        {failed ? null : <div className="card__count">{taskCountLabel(rows, tasks.length)}</div>}
         <StaleTag source={source} asOf={asOf} timezone={timezone} use24={use24} />
       </div>
       <div className="card__body">
@@ -273,6 +273,7 @@ function AddTask({ theme, todayIso, onAdded }: { theme: Theme; todayIso: string;
           </div>
           <NewTaskForm
             todayIso={todayIso}
+            initial={{ due: todayIso }}
             onCancel={close}
             onDirty={setTyped}
             onAdded={() => {
