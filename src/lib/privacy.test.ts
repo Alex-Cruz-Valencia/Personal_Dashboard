@@ -193,6 +193,11 @@ describe("redactDashboard", () => {
     expect(json).not.toMatch(/https?:\/\//);
   });
 
+  it("keeps the one thing's task id but not its name", () => {
+    const h = redactDashboard(data({ highlights: { today: { taskId: "t1", name: "Secret plan" }, tomorrow: { taskId: "t2", name: "Other plan" } } })).highlights;
+    expect(h).toEqual({ today: { taskId: "t1", name: "Task" }, tomorrow: { taskId: "t2", name: "Task" } });
+  });
+
   it("works on the sample data too", () => {
     const sample = JSON.stringify(redactDashboard(data({ agenda: MOCK_AGENDA, tasks: MOCK_TASKS, replies: MOCK_REPLIES, okConflicts: [] })));
     for (const e of MOCK_AGENDA) expect(sample).not.toContain(`"${e.name}"`);
