@@ -82,6 +82,8 @@ interface DayCalendarProps {
   error?: string | null;
   /** Google's stored sign-in is dead — offer a reconnect link on the tag. */
   reconnect?: boolean;
+  /** The read failed; `agenda` is its last good read, from this time (epoch ms). */
+  asOf?: number | null;
   /** Today's sunset (decimal hours); the goodnight scene can start once it's dark. */
   sunset?: number;
   /** Tomorrow's forecast, for the end-of-day look at tomorrow. */
@@ -97,7 +99,7 @@ interface DayCalendarProps {
  * Google is connected, drag one to move it, drag its bottom edge to resize it,
  * or drag on an empty stretch to add a new one. Nothing is saved until you let go.
  */
-export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAllDay = [], arc, today, settings, frozen = false, editable = false, source = "live", error = null, reconnect = false, tomorrow = null, sunset, forecast }: DayCalendarProps) {
+export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAllDay = [], arc, today, settings, frozen = false, editable = false, source = "live", error = null, reconnect = false, asOf = null, tomorrow = null, sunset, forecast }: DayCalendarProps) {
   const use24 = use24Hour(settings);
   const { open, isSelected } = useEventDetail();
   const focus = useFocus();
@@ -529,12 +531,12 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   }, [measure, goNow]);
 
   return (
-    <section ref={cardRef} className={`card vcal${collapsed ? "" : " vcal--full"}${sceneFull ? " vcal--done" : ""}`} style={lockH ? { height: lockH } : undefined} aria-label="Today's calendar">
+    <section ref={cardRef} className={`card vcal${collapsed ? "" : " vcal--full"}${sceneFull ? " vcal--done" : ""}${asOf ? " vcal--stale" : ""}`} style={lockH ? { height: lockH } : undefined} aria-label="Today's calendar">
       <div className="vcal__head">
         <h2 className="card__title">
           <SourceMark source="gcal" />
           Today
-          <StaleTag source={source} reconnect={reconnect} />
+          <StaleTag source={source} reconnect={reconnect} asOf={asOf} timezone={today.timezone} use24={use24} />
         </h2>
         {headExtra}
         {focus.session ? (
@@ -616,7 +618,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
           </p>
         ) : null}
       </div>
-      {source === "mock" ? (
+      {source === "mock" && !asOf ? (
         <p className="card__error vcal__error" role="alert">
           Couldn&rsquo;t load today&rsquo;s events from Google. {error ?? "See the notice above."}
         </p>

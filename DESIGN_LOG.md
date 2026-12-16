@@ -9,6 +9,46 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Last good data "as of", and the auto-refresh waits while you're mid-action
+
+**Problem / trigger** — Two ways the page let the user down at the moment they looked at it. (1) A single
+failed read (Todoist or Google timing out for one refresh) blanked the task or calendar card into an error,
+even though the same data had loaded a minute earlier. (2) The 60-second `router.refresh()` fired whenever
+it came due, so a row could move under the cursor between aiming and clicking, or the list could re-sort
+behind an open task editor. Research candidates C64 and C43.
+
+**Decision** —
+- **Last good data.** Each instance keeps the newest live read of today's tasks and today's calendar in
+  server memory (`lib/last-good.ts`, one copy per slice, scoped to the day and timezone). When a later read
+  fails, the card shows that copy, dimmed, with the tag "As of 9:12am" in place of "Not loading". The
+  source notice at the top still names the failure. The slice stays `mock`, so everything that needs
+  current data (conflict chips, event alerts, editing and dragging, AI, the MCP) still treats it as
+  missing. The task rows are `inert`, so nothing can be checked off or moved from an old copy. After 3
+  hours the copy is dropped and the card shows its error, as before.
+- **Refresh hold.** `AutoRefresh` asks `lib/refresh-hold.ts` before each refresh. It waits while a popover,
+  confirm dialog or opened message is up (explicit holds through `useRefreshHold`), while the pointer is
+  pressed, during an HTML drag, while focus is in a text field, and for 2 seconds after any input. When
+  that clears, the waiting refresh runs within half a second. If nobody has touched the page for 5
+  minutes, a hold is treated as forgotten and the refresh runs anyway.
+
+**Reasoning** — A morning glance is worth more with nine-minute-old tasks clearly labeled than with an
+empty card. "Nothing fails quietly" still holds: the label, the dimming and the notice all say the data
+is old. RAM only, like the Hevy cache, because mail, tasks and events must never be persisted. The demo
+returns before any of this runs, so it never shows. For the refresh, waiting for the user follows WCAG
+2.2.2 (content that updates on its own shouldn't move while someone is using it). Holding until the user
+is done is simpler and more predictable than diffing rows.
+
+**Alternatives considered** — Redis or disk for the last good copy (rejected: it would persist personal
+data). Showing old rows without a label (rejected: they would look current). Keeping the data but leaving
+writes on (rejected: you could act on a task that has changed since). A fixed cap that forces the refresh
+after N minutes even while you're typing (rejected: it brings back the shuffle; the idle release covers a
+forgotten hold). A "3 new · show" pill and a ⚙ live-updates setting (deferred: the hold fixes the shuffle
+on its own).
+
+**Tradeoffs** — The copy is per server instance, so on Vercel a failure on a cold instance still shows the
+error. Week-ahead, all-day banners and mail don't fall back. A page left with a popover open refreshes only
+after 5 idle minutes.
+
 ## 2026-12-16 — The theme default follows the device (System), not Daylight
 
 **Problem.** #148 made Daylight (light from sunrise to sunset) the default, but what the owner meant by "auto" was the device's own light/dark setting.
