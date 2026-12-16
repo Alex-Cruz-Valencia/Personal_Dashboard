@@ -7,7 +7,7 @@ const TIMEOUT_MS = 30_000;
 
 export class LlmError extends Error {}
 
-/** Only the host of a redirect, e.g. "outage.dartmouth.edu"; never the full URL. */
+/** Only the host of a redirect, e.g. "outage.example.edu"; never the full URL. */
 export function redirectHost(location: string | null): string {
   try {
     return location ? new URL(location).host || "another page" : "another page";

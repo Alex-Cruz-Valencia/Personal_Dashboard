@@ -30,7 +30,8 @@ card/row styling. Health starts with today's actionable priorities: a
 weekday-matched Hevy routine, completed sessions, today's nutrition against goals,
 remaining water against your editable target, and a recovery check-in. Weekly
 status, timelines and longer-term insights sit below “Patterns & progress”.
-Routine names match the day of the week. Wednesday and Friday are rest days;
+Routine names match the day of the week. Rest days come from
+`NEXT_PUBLIC_HEALTH_REST_DAYS` (e.g. `"wed,fri"`; none by default); on one,
 the workout card disappears unless a matching routine or completed workout exists.
 The weekly goal counts five distinct training days. Routine choices stay in
 this browser and do not write workouts in Hevy.
@@ -48,7 +49,8 @@ It provides:
 - A shared seven-day timeline aligning Hevy workouts, FatSecret protein,
   sleep and energy by local date. Browse twelve weeks and select a date for
   daily fuel, same-day workout details, and manual check-in context.
-- Daily macro/meal views with the owner’s 2,600 kcal and 200 g protein goals.
+- Daily macro/meal views against your own goals, preset with
+  `NEXT_PUBLIC_NUTRITION_GOALS` (e.g. `"calories=2400,protein=150"`; none by default).
   Today’s progress bars show percentages and remaining amounts. All goals are
   editable; carbs and fat are supporting totals unless targets are set.
   Targets stay browser-local; no personal nutrition records are saved locally.
@@ -345,7 +347,7 @@ Route: `GET|POST /api/summary`. Source:
 [`src/lib/anthropic/summary.ts`](src/lib/anthropic/summary.ts).
 
 ### Phase 6 — AI drafting and planning (any OpenAI-compatible API)
-Optional. Set `LLM_BASE_URL` (e.g. `https://chat.dartmouth.edu/api`),
+Optional. Set `LLM_BASE_URL` (e.g. `https://api.openai.com/v1`, or a campus or self-hosted chat API),
 `LLM_API_KEY` and `LLM_MODEL` in `.env.local` (run `npm run llm:models` to list
 the model ids your key can use). Needs Google connected. Adds **Draft reply**
 (saved as a Gmail draft, never sent) to the reply popover and **Plan with AI** to
@@ -417,7 +419,7 @@ stretch and what fits, a recommended action per calendar conflict, messages to a
 `save_ai_suggestions`: the first hands out Clarify items, reply-queue mail and Waiting on threads
 with the dashboard's own prompts, the second runs Claude's answer through the same checks and
 keeps it where the page reads suggestions. Claude is the main AI: a suggestion it made is never
-replaced. The dashboard's own model (`LLM_*`, e.g. Dartmouth) fills anything new at once so
+replaced. The dashboard's own model (`LLM_*`) fills anything new at once so
 nothing waits, and Claude redoes those on its next run. A scheduled Claude Code task calls these
 a few times a day; the dev server must be running for it to reach them. They only store
 suggestions; applying one is still a click on the page.

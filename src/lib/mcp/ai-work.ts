@@ -50,8 +50,8 @@ async function today(): Promise<{ timezone: string; todayIso: string }> {
 }
 
 /**
- * Keys Claude has already answered. One the dashboard's own model (Dartmouth) filled is still
- * handed out, so Claude's answer replaces it: Claude is the main AI, Dartmouth the stopgap.
+ * Keys Claude has already answered. One the dashboard's own model (`LLM_*`) filled is still
+ * handed out, so Claude's answer replaces it: Claude is the main AI, the `LLM_*` model the stopgap.
  */
 async function keptKeys(keys: string[]): Promise<Set<string>> {
   const stored = await readTriage(keys);

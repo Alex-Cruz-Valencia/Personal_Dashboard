@@ -30,7 +30,7 @@ describe("parseKeyRequest", () => {
 });
 
 test("validBaseUrl: https anywhere, http only to this machine, nothing hidden in it", () => {
-  expect(validBaseUrl("https://chat.dartmouth.edu/api")).toBe(true);
+  expect(validBaseUrl("https://chat.example.edu/api")).toBe(true);
   expect(validBaseUrl("http://localhost:11434/v1")).toBe(true);
   expect(validBaseUrl("http://192.168.1.4/v1")).toBe(false);
   expect(validBaseUrl("https://user:pw@host/v1")).toBe(false);

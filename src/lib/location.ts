@@ -9,7 +9,7 @@
  *   4. the built-in default (San Francisco)
  *
  * Weather, daylight, "now", the greeting and every event/task time key off
- * `timezone`, so moving between Hanover and Salinas just works once the
+ * `timezone`, so moving between cities just works once the
  * device has been allowed to share location.
  */
 

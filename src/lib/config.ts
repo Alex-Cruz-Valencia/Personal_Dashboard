@@ -102,7 +102,7 @@ export const config = {
         .filter(Boolean) ?? [],
     /**
      * Per-calendar color on the dashboard, overriding the calendar's own Google
-     * color: `GOOGLE_CALENDAR_COLORS="Personal=banana,Dartmouth=blueberry"`.
+     * color: `GOOGLE_CALENDAR_COLORS="Personal=banana,School=blueberry"`.
      * Keys are a calendar id or its legend name (case-insensitive); values are
      * a family from `src/lib/event-colors.ts`. Unknown families are ignored.
      */
@@ -125,7 +125,7 @@ export const config = {
     todoLabel: str("GMAIL_TODO_LABEL") ?? "@@TO-DO",
   },
 
-  /** Any OpenAI-compatible chat API (e.g. Dartmouth Chat). Server-side only. */
+  /** Any OpenAI-compatible chat API (e.g. a campus or self-hosted one). Server-side only. */
   llm: {
     get baseUrl() { return str("LLM_BASE_URL"); },
     get apiKey() { return str("LLM_API_KEY"); },

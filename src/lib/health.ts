@@ -1,5 +1,6 @@
 import { TRAINING_DAYS_PER_WEEK } from "./health-schedule";
 import { PERSONAL_NUTRITION_GOALS, validNutritionGoals, type NutritionGoals } from "./nutrition";
+import { OWNER_NUTRITION_GOALS } from "./owner-prefs";
 
 /** Provider-independent health view model. Sample records never masquerade as connected data. */
 export interface ExerciseSet {
@@ -95,7 +96,8 @@ export function readHealthJournal(raw: string | null): HealthJournal {
     const previousGoals = validGoals(parsed.goals) ? parsed.goals : empty.goals;
     const goals = { ...previousGoals, sessions: parsed.trainingScheduleVersion === 1 ? previousGoals.sessions : TRAINING_DAYS_PER_WEEK };
     const previousNutrition = validNutritionGoals(parsed.nutritionGoals) ? parsed.nutritionGoals : PERSONAL_NUTRITION_GOALS;
-    const nutritionGoals = parsed.nutritionGoalVersion === 1 ? previousNutrition : { ...previousNutrition, ...PERSONAL_NUTRITION_GOALS };
+    // The one-time migration only applies goals the deployment actually sets; with none, keep the browser's own.
+    const nutritionGoals = parsed.nutritionGoalVersion === 1 || !OWNER_NUTRITION_GOALS ? previousNutrition : { ...previousNutrition, ...OWNER_NUTRITION_GOALS };
     return { nutritionGoals, ...(parsed.nutritionGoalVersion === 1 ? { nutritionGoalVersion: 1 as const } : {}), ...(parsed.trainingScheduleVersion === 1 ? { trainingScheduleVersion: 1 as const } : {}), ...(Object.keys(workoutPlans).length ? { workoutPlans } : {}), ...(Object.keys(waterDays).length ? { waterDays } : {}), goals, days, ...([355, 500, 710, 946, 1000].includes(parsed.bottleMl) ? { bottleMl: parsed.bottleMl } : {}) };
   } catch { return empty; }
 }

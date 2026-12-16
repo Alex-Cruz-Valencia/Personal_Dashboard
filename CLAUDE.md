@@ -14,11 +14,11 @@
   infer a prescribed daily workout from Hevy history or label an unlogged
   routine as completed. Today's nutrition link resets historical browsing to today.
   `lib/health-schedule.ts` matches weekday names/abbreviations in saved routines.
-  Wednesday and Friday are rest days; hide the workout card without a matched
-  routine or an actual session today. Weekly target is five distinct training
-  days, not session count. Nutrition goals are owner-provided: 2,600 kcal and
-  200 g protein, editable alongside optional carbs/fat. Versioned journal
-  migrations apply these preferences once while preserving later edits.
+  Rest days come from `NEXT_PUBLIC_HEALTH_REST_DAYS` (`lib/owner-prefs.ts`, none by default); on one, hide
+  the workout card without a matched routine or an actual session today. Weekly target is five distinct training
+  days, not session count. Nutrition goals are user-provided (`NEXT_PUBLIC_NUTRITION_GOALS`, none by default),
+  editable alongside optional carbs/fat. A versioned journal migration applies configured goals once while
+  preserving later edits. Never put the owner's own numbers, schedule, names or places in code or docs.
   A full-width overall progression panel compares one matching-rep series per
   exercise with median percentage change, directional bars, and a training map.
   Overview visuals show sessions, strength direction, sleep, and energy.
@@ -218,7 +218,7 @@
     from a task's editor ("Focus on this"; the calendar's "Focus 25" button was removed
     2026-11-07); shows in the arc header, as a block,
     and in the tab title. Writes nothing to Google or Todoist.
-- **AI (any OpenAI-compatible chat API, e.g. Dartmouth Chat)** — `LLM_BASE_URL`,
+- **AI (any OpenAI-compatible chat API, e.g. a campus or self-hosted one)** — `LLM_BASE_URL`,
   `LLM_API_KEY`, `LLM_MODEL` in gitignored `.env.local` (private deployment env
   only; **never** the public demo, never `NEXT_PUBLIC_`). `features.llm` +
   `features.google` gate it (`DashboardData.ai`). Rules for any new AI route:
@@ -272,7 +272,7 @@
   only for items waiting now, then writes the triage store (Clarify as raw `c:<id>` entries, re-checked by
   `parseStoredClarify` when served). `/api/clarify/suggest` serves kept suggestions first, keeps its own, and
   returns kept ones with an issue when the model fails. `storedTriage` reads without `features.llm`.
-  **Claude first, Dartmouth as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
+  **Claude first, the `LLM_*` model as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
   gaps at once but saves only through `writeFallback` (`triage-store.ts`), which never overwrites a Claude entry;
   `get_ai_work` treats an unmarked entry as still pending, so Claude replaces it on its next run.
 - **Learning loop** (2026-12-11, `lib/llm/ai-feedback.ts` pure, `ai-feedback-store.ts`, `/api/ai/feedback`, client

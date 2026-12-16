@@ -31,7 +31,7 @@ describe("parseTriage", () => {
 
 describe("redirectHost", () => {
   it("names only the host an outage page sends us to", () => {
-    expect(redirectHost("http://outage.dartmouth.edu/?from=api&token=x")).toBe("outage.dartmouth.edu");
+    expect(redirectHost("http://outage.example.edu/?from=api&token=x")).toBe("outage.example.edu");
     expect(redirectHost(null)).toBe("another page");
     expect(redirectHost("/login")).toBe("another page");
   });
