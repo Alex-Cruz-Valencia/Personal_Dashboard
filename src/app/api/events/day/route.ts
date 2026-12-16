@@ -3,6 +3,7 @@ import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { features, forceMock, isDemoMode } from "@/lib/config";
 import type { BusySlot } from "@/lib/clarify-batch";
 import { getAgenda } from "@/lib/google/calendar";
+import { takesTime } from "@/lib/event-status";
 import { resolveLocation } from "@/lib/location";
 
 /**
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
   try {
     const { timezone } = await resolveLocation();
     const events = await getAgenda(date, timezone);
-    const slots: BusySlot[] = events.filter((e) => !e.allDay && !e.free).map((e) => ({ name: e.name.slice(0, 80), start: e.start, end: e.end }));
+    const slots: BusySlot[] = events.filter((e) => !e.allDay && takesTime(e)).map((e) => ({ name: e.name.slice(0, 80), start: e.start, end: e.end }));
     return NextResponse.json({ slots });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });

@@ -7,7 +7,9 @@ import { buildRows, googleAccount, type SourceId, type SourceRow } from "./conne
 import { ago, mcpStatus, versionInfo, type ConnectionKey, type McpStatus, type VersionInfo } from "./connections";
 import { diaryConfigured } from "./fatsecret/data";
 import { readDiaryTokens } from "./fatsecret/token-store";
+import { signInNote } from "./google/sign-in-help";
 import { readGoogleTokens } from "./google/tokens";
+import { resolveLocation } from "./location";
 import { readMcpLastCall, storeKind } from "./mcp/last-call";
 import { logRows, type LogRow } from "./mcp/access-log";
 import { readMcpLog } from "./mcp/access-log-store";
@@ -17,6 +19,8 @@ import { firstRunSteps, type FirstRunStep } from "./first-run";
 export interface ConnectionsSettings {
   rows: SourceRow[];
   google: ReturnType<typeof googleAccount>;
+  /** How old the Google sign-in is against Testing mode's 7 days; null when not signed in. */
+  googleSignIn: { text: string; ending: boolean } | null;
   demo: boolean;
   /** Keys entered here: whether the forms are on, and per variable where its value comes from (never the value). */
   keys: KeysView;
@@ -43,14 +47,9 @@ async function maybe<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
-/**
- * Settings → Connections. Cheap on purpose: configuration, whether an account is signed in (one
- * store read each) and what the last page render recorded. It never reads Gmail, Todoist or Hevy.
- */
-export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Promise<ConnectionsSettings> {
-  await syncKeys();
-  const demo = forceMock || isDemoMode();
-  const configured: Record<SourceId, boolean> = {
+/** Which sources this deployment has set up (configuration only, nothing is read). */
+export function configuredSources(): Record<SourceId, boolean> {
+  return {
     todoist: features.todoist,
     calendar: features.google,
     gmail: features.google,
@@ -65,10 +64,22 @@ export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Pr
     fatsecret: features.fatsecretDiary && diaryConfigured(),
     notion: features.notion,
   };
-  const [google, fatsecret] = await Promise.all([
-    configured.calendar && !demo ? maybe(readGoogleTokens().then((t) => t != null)) : Promise.resolve(false),
+}
+
+/**
+ * Settings → Connections. Cheap on purpose: configuration, whether an account is signed in (one
+ * store read each) and what the last page render recorded. It never reads Gmail, Todoist or Hevy.
+ */
+export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Promise<ConnectionsSettings> {
+  await syncKeys();
+  const demo = forceMock || isDemoMode();
+  const configured = configuredSources();
+  const [tokens, fatsecret] = await Promise.all([
+    // { t } when the store answered (t null: not signed in); null when it couldn't be read.
+    configured.calendar && !demo ? maybe(readGoogleTokens().then((t) => ({ t }))) : Promise.resolve({ t: null }),
     configured.fatsecret && !demo ? maybe(readDiaryTokens().then((t) => t != null)) : Promise.resolve(false),
   ]);
+  const google = tokens === null ? null : tokens.t != null;
   const rows = buildRows({ configured, off, records: readRecords(), googleSignedIn: google, fatsecretSignedIn: fatsecret, demo, now: Date.now() });
   const now = Date.now();
   const sources = keySources(inEnvironment, savedTimes());
@@ -77,7 +88,9 @@ export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Pr
   ) as KeysView["vars"];
   const account = demo ? "unavailable" : googleAccount(rows, configured.calendar, google);
   const firstRun = firstRunSteps({ rows, google: account, storage: storeKind(), hosted: Boolean(process.env.VERCEL) });
-  return { rows, google: account, demo, keys: { ...keysStatus(), vars }, firstRun };
+  const connectedAt = typeof tokens?.t?.connectedAt === "number" ? tokens.t.connectedAt : null;
+  const signIn = google ? signInNote(connectedAt, now, config.google.published, (await resolveLocation()).timezone) : null;
+  return { rows, google: account, googleSignIn: signIn, demo, keys: { ...keysStatus(), vars }, firstRun };
 }
 
 /** Settings → About & advanced: the version, storage and the MCP server. */

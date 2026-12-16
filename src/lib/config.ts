@@ -89,6 +89,11 @@ export const config = {
       str("GOOGLE_REDIRECT_URI") ??
       `${str("DASHBOARD_BASE_URL") ?? "http://localhost:3000"}/api/auth/google/callback`,
     /**
+     * The Google app is published or a Personal project, so its sign-in doesn't end after 7 days:
+     * no "sign-in ends tomorrow" warning.
+     */
+    published: str("GOOGLE_OAUTH_PUBLISHED") === "true",
+    /**
      * The agenda auto-discovers and merges every calendar this account can
      * see — including one shared from a different Google account —
      * without any extra OAuth consent (`calendar.readonly` already covers
