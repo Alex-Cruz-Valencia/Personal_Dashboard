@@ -167,6 +167,7 @@ function data(extra: Partial<DashboardData> = {}): DashboardData {
     ai: true,
     canAddTasks: true,
     clarifyCount: 4,
+    doneToday: [{ id: "d1", name: "Email Sam about the lease", at: 10 }],
     connections: {} as DashboardData["connections"],
     allDay: [ev("Holiday: Grandma's birthday", 0, 24, { allDay: true, id: "priya%40example.com:hol" })],
     triage: { m1: { id: "m1", action: "reply", reason: "Answer today", summary: "Taylor wants the deck" } },
@@ -262,6 +263,7 @@ describe("redactDashboard", () => {
     expect(out.replies).toHaveLength(1);
     expect(out.waiting).toEqual([{ id: "w1", to: "Someone", subject: "Email", days: 4, url: "", lastId: "m9" }]);
     expect(out.clarifyCount).toBe(4);
+    expect(out.doneToday).toEqual([{ id: "d1", name: "Task", at: 10 }]);
     expect(out.weather).toBe(MOCK_WEATHER);
   });
 
