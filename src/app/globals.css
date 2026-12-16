@@ -350,10 +350,12 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .task--p2 .task__check { border-color: var(--p2); background: var(--p2-tint); }
 .task--p3 .task__check { border-color: var(--p3); background: var(--p3-tint); }
 .task__check:hover { border-color: var(--ink); }
-/* A fingertip's worth of target around the small ring. */
+/* The ring is drawn small, but its target is at least 24px (WCAG 2.5.8), and a fingertip's on touch. */
+.task__check { position: relative; }
+.task__check::before { content: ""; position: absolute; inset: -4px; }
+.taskedit__close, .eventedit__close { min-width: 24px; min-height: 24px; }
 @media (pointer: coarse) {
-  .task__check { position: relative; }
-  .task__check::before { content: ""; position: absolute; inset: -13px; }
+  .task__check::before { inset: -13px; }
   .tasks__adds .tasks__add { min-height: 44px; }
 }
 .task__body { display: grid; gap: 4px; }
