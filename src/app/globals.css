@@ -4228,6 +4228,25 @@ button.hl__name:hover { text-decoration: underline; text-underline-offset: 3px; 
 @media (pointer: coarse) and (min-width: 700px) { .vcal__join { min-height: 44px; padding: 0 16px; } }
 .vcal__join { min-width: 0; max-width: 45%; white-space: nowrap; overflow: hidden; }
 .vcal__join-name { overflow: hidden; text-overflow: ellipsis; margin-left: 0.3em; }
+
+/* ============================================================================
+   KEYBOARD-FIRST (2026-12-16, C16): the `?` overlay (`ShortcutsOverlay`, on the shared .cdialog)
+   and the one-line key hints under the day review and the open Messages card. Tokens only; the
+   hints hide on touch screens, where there's no keyboard to use them.
+   ============================================================================ */
+.keys { width: min(560px, calc(100% - 32px)); }
+.keys__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.keys__group { display: grid; gap: 6px; }
+.keys__title { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+.keys__when { margin-left: 6px; font-weight: 400; color: var(--ink-soft); }
+.keys__list { margin: 0; display: grid; gap: 2px; }
+.keys__row { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 12px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.keys__row dt { display: flex; flex-wrap: wrap; gap: 4px; }
+.keys__row dd { margin: 0; color: var(--ink-soft); }
+.keys kbd { min-width: 20px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface-2); font: 500 11.5px/1.5 var(--font-body); color: var(--ink); text-align: center; }
+.review__keys { flex: none; margin: 10px 0 0; text-align: left; }
+.msgs__keys { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-faint); }
+@media (hover: none) { .msgs__keys, .review__keys { display: none; } }
 /* SINCE YOU LAST LOOKED (C42): one dismissible line on return after half an hour away. Token-only. */
 .since {
   display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 6px 6px 6px 12px;

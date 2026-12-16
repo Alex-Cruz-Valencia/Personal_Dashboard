@@ -6,6 +6,7 @@ import type { PageId, PlaceId } from "@/lib/settings-registry";
 import { ConnectionsLink } from "./ConnectionsLink";
 import { SettingsPanel } from "./SettingsPanel";
 import { CommandMenu } from "./CommandMenu";
+import { ShortcutsOverlay } from "./ShortcutsOverlay";
 import { QuickAdd } from "./QuickAdd";
 import { features } from "@/lib/config";
 import "./page-shell.css";
@@ -45,6 +46,7 @@ export function Footline({ left, page, here, settings, shownTheme, health, stamp
       </div>
       <CommandMenu settings={settings} page={page} healthPage={features.health} quickAdd={quickAdd} />
       {quickAdd ? <QuickAdd /> : null}
+      <ShortcutsOverlay />
     </footer>
   );
 }

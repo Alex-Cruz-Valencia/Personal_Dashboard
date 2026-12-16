@@ -492,7 +492,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     const onKey = (e: KeyboardEvent) => {
       // The rest of the page is still in use, so only keys pressed in here count.
       const el = e.target as HTMLElement;
-      if (!root.current?.contains(el) || e.metaKey || e.ctrlKey || e.altKey) return;
+      // An item's own key (S for Someday in its "Or" row) already ran: it isn't also Skip.
+      if (!root.current?.contains(el) || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       // In a field, Esc only leaves the field, so a half-typed title isn't lost to one key.
       if (el.matches("input:not([type=checkbox]), textarea, select")) {
         if (e.key === "Escape") root.current.focus({ preventScroll: true });
@@ -637,7 +638,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     rowStatus({ suggesting, suggestion: suggestions.get(i.id), aiFailed, asking: asking === i.id, ready: ready(i), ctx: viewCtx, kind: i.kind });
 
   return (
-    <div ref={root} className="clarify clarify--wide" tabIndex={-1} role="region" aria-label="Clarify">
+    <div ref={root} className="clarify clarify--wide" tabIndex={-1} role="region" aria-label="Clarify" data-keyscope="clarify">
       <div className="card__head clarify__head">
         <h2 className="card__title">Clarify</h2>
         {items ? (
@@ -1730,7 +1731,7 @@ function ClarifyCard({
             </button>
           ) : null}
           <span className="clarify__keys" aria-hidden="true">
-            {formOpen ? "J / K to move" : "A accept · C change · a letter for the rest (T, E, R, F, D, X) · J / K to move"}
+            {formOpen ? "J / K to move · ? all keys" : "A accept · C change · a letter for the rest (T, E, R, F, D, X) · J / K to move · ? all keys"}
           </span>
           {onNext ? (
             <button type="button" className="rq__btn clarify__skip" disabled={busy} onClick={onNext} title="Skip for now (J; K goes back)">
