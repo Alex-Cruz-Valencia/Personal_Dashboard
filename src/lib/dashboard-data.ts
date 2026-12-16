@@ -35,7 +35,7 @@ import {
   MOCK_USER,
   MOCK_WEATHER,
 } from "./mock-data";
-import { getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
+import { getDeadlineTasks, getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
 import { addDays, buildWeek, fetchWeekAgendas } from "./week";
 import { decimalHourInZone, isoDateInZone } from "./time";
 import type {
@@ -208,6 +208,10 @@ export async function getDashboardData(
   const laterAgendas = use.calendar
     ? soft("google", "Week ahead events", fetchWeekAgendas(today.iso, location.timezone), null)
     : Promise.resolve(null);
+  // Deadlines close at hand, for "at risk": most have no due date, so today's list misses them.
+  const deadlineTasks: Promise<Task[] | null> = use.todoist
+    ? soft("todoist", "Upcoming deadlines", getDeadlineTasks(today.iso, location.timezone), null)
+    : Promise.resolve(null);
   const weekTasks = use.todoist
     ? soft("todoist", "Week ahead tasks", getWeekTasks(location.timezone), null)
     : Promise.resolve(null);
@@ -376,6 +380,7 @@ export async function getDashboardData(
     weather: { ...weather.value, place },
     dayNote: summary.value,
     tasks: tasks.value,
+    deadlineTasks: tasks.live ? await deadlineTasks : null,
     agenda: agenda.value,
     replies: replies.value,
     // No sample data stands in for it; a failure is in `issues`.

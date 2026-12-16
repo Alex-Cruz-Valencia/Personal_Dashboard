@@ -13,6 +13,7 @@ import { setDraggedTask } from "@/lib/task-drag";
 import { uncompleteRequest } from "@/lib/task-undo";
 import { offerUndo, write } from "@/lib/undo";
 import { use24Hour, type ShownSettings, type Theme } from "@/lib/settings";
+import type { DeadlineRisk } from "@/lib/deadline-risk";
 import type { AgendaEvent, SliceSource, Task, WeekDay } from "@/lib/types";
 import { NewTaskForm } from "./NewTaskForm";
 import { Popover } from "./Popover";
@@ -45,9 +46,11 @@ interface TaskListProps {
   agenda: AgendaEvent[];
   /** The calendar is live, so a task can be dragged onto it. */
   canPlan: boolean;
+  /** Deadlines at risk (`deadlineRisk`): their rows get a quiet "at risk" with the reason. */
+  risks?: DeadlineRisk[];
 }
 
-export function TaskList({ headExtra = null, tasks, error: loadError = null, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
+export function TaskList({ headExtra = null, tasks, error: loadError = null, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan, risks = [] }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -62,6 +65,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
   const taskIds = new Set(tasks.map((t) => t.id));
   const doneVisible = new Set([...done].filter((id) => taskIds.has(id)));
   const blocked = blockedTasks(agenda);
+  const riskOf = new Map(risks.flatMap((r) => (r.task.id ? [[r.task.id, r] as const] : [])));
 
   const undone = (id: string) =>
     setDone((s) => {
@@ -143,6 +147,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
             const canCheck = Boolean(id) && !isBusy && !isDone;
             const task = tasks.find((x) => x.id === id);
             const block = blocked.get(id);
+            const risk = riskOf.get(id);
             return (
               <li
                 key={id || `task${i}`}
@@ -206,6 +211,11 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
                           <circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
                         </svg>
                         {t.deadlineLabel}
+                      </span>
+                    ) : null}
+                    {risk ? (
+                      <span className="task__risk" title={risk.reason}>
+                        at risk
                       </span>
                     ) : null}
                     {/* No project name (privacy mode) means no "#" either: a lone mark on its own line says nothing. */}

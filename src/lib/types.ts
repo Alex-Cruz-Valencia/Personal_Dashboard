@@ -339,6 +339,11 @@ export interface DashboardData {
   /** One-sentence "shape of the day" note (AI-generated when configured). */
   dayNote: string;
   tasks: Task[];
+  /**
+   * Open tasks with a Todoist deadline within a few days, for "at risk" (`deadline-risk.ts`);
+   * null when tasks aren't live. Optional: the demo and older shapes leave it out.
+   */
+  deadlineTasks?: Task[] | null;
   agenda: AgendaEvent[];
   replies: Reply[];
   /** Sent emails still waiting on an answer; empty when Gmail isn't connected or can't be read. */

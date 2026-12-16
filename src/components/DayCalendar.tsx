@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent, type WheelEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { upNext, upNextKey, upNextWhen } from "@/lib/attention";
+import { meetingRuns, upNext, upNextKey, upNextWhen } from "@/lib/attention";
 import { endOfDayShown } from "@/lib/day-part";
 import { hideBanner, showBanner, useHiddenBanners } from "@/lib/banner-state";
 import { hideUpNext, showUpNext, useHiddenUpNext } from "@/lib/upnext-state";
@@ -126,6 +126,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   });
   const lanes = layoutOverlaps(agenda);
   const next = upNext(agenda, nowHour);
+  const runs = meetingRuns(agenda, nowHour);
   // The readout under the heading, unless × hid it for this event.
   const hiddenUpNext = useHiddenUpNext();
   const readoutKey = next ? upNextKey(today.iso, next.event) : null;
@@ -737,6 +738,16 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
           >
             {hourMarks.map((h) => (
               <div key={h} className="vcal__line" style={{ top: y(h) }} />
+            ))}
+
+            {/* Back-to-back runs: a quiet bracket down the column's edge; the header chip says what it is. */}
+            {runs.map((r) => (
+              <div
+                key={`run${r.start}`}
+                className="vcal__run"
+                style={{ top: y(r.start) + 1, height: Math.max(8, y(r.end) - y(r.start) - 2) }}
+                aria-hidden="true"
+              />
             ))}
 
             {focus.session ? (

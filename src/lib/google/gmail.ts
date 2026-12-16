@@ -18,6 +18,7 @@ import { pickWaiting, WAIT_MAX_DAYS, WAIT_MIN_DAYS, type ThreadLite } from "@/li
 import { cleanSnippet, encodeAddresses, mimeHeader, newestPerThread, partsToText, replyRecipient } from "./mail-text";
 import { googleFetch } from "./tokens";
 import { MissingLabelError, similarLabel } from "@/lib/todo-label";
+import { gmailGuestQuery, gmailSearchUrl, PREP_THREADS, type PrepThread } from "@/lib/meeting-prep";
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -591,4 +592,46 @@ export async function getWaiting(): Promise<Waiting[]> {
       : [],
   );
   return pickWaiting(threads, me, Date.now()).map((w) => ({ ...w, url: mailUrl(me, `all/${w.id}`) }));
+}
+
+/**
+ * Meeting prep: the newest few threads with any of these addresses, subject and date only, plus
+ * the Gmail search that finds all of them. Reads only (a thread list, then each thread's headers).
+ */
+export async function getThreadsWith(emails: string[]): Promise<{ threads: PrepThread[]; searchUrl: string }> {
+  const query = gmailGuestQuery(emails);
+  const me = await getAccountEmail().catch(() => "");
+  const searchUrl = gmailSearchUrl(query, me || undefined);
+  if (!emails.length) return { threads: [], searchUrl };
+  const listUrl = new URL(`${BASE}/threads`);
+  listUrl.searchParams.set("q", query);
+  listUrl.searchParams.set("maxResults", String(PREP_THREADS));
+  const opts = { next: { revalidate: 300, tags: [GMAIL_TAG] } };
+  const listRes = await googleFetch(listUrl, opts);
+  if (!listRes.ok) throw new Error(`Gmail search responded ${listRes.status}`);
+  const ids = (((await listRes.json()) as { threads?: { id: string }[] }).threads ?? []).map((t) => t.id).slice(0, PREP_THREADS);
+  const settled = await Promise.allSettled(
+    ids.map(async (id) => {
+      const url = new URL(`${BASE}/threads/${id}`);
+      url.searchParams.set("format", "metadata");
+      url.searchParams.append("metadataHeaders", "Subject");
+      const res = await googleFetch(url, opts);
+      if (!res.ok) throw new Error(`Gmail thread responded ${res.status}`);
+      return (await res.json()) as GmailThread;
+    }),
+  );
+  const threads = settled.flatMap<PrepThread>((r) => {
+    if (r.status !== "fulfilled") return [];
+    const msgs = r.value.messages ?? [];
+    if (!msgs.length) return [];
+    return [
+      {
+        id: r.value.id,
+        subject: oneLine(header(msgs[0], "Subject")) || "(no subject)",
+        at: Math.max(...msgs.map((m) => Number(m.internalDate) || 0)),
+        url: mailUrl(me, `all/${r.value.id}`),
+      },
+    ];
+  });
+  return { threads, searchUrl };
 }

@@ -222,6 +222,44 @@ export async function getTasks(
 }
 
 /**
+ * Tasks whose Todoist deadline is within the next few days (or already past), for the "at risk"
+ * check: most of them have no due date, so today's list never holds them. One read; projects and
+ * sections are left out, since only the name, dates and duration are used.
+ */
+export async function getDeadlineTasks(todayIso: string, timezone: string): Promise<Task[]> {
+  if (!config.todoist.token) throw new Error("Todoist not configured");
+  const page = await todoistGet<TodoistTask>(
+    `/tasks/filter?query=${encodeURIComponent("deadline before: in 3 days")}&limit=100`,
+  );
+  return page.results
+    .filter((t) => t.deadline?.date)
+    .map<Task>((t) => ({
+      id: t.id,
+      name: t.content,
+      priority: mapPriority(t.priority),
+      meta: "",
+      todoistPriority: (5 - t.priority) as 1 | 2 | 3 | 4,
+      dueDate: t.due ? dueDayOf(t.due, timezone) : undefined,
+      due: dueLabel(t.due, todayIso, timezone),
+      dueHour: dueHourOf(t.due, todayIso, timezone),
+      overdueDays: overdueDaysOf(t.due, todayIso, timezone) || undefined,
+      deadline: t.deadline?.date ?? null,
+      durationMinutes: durationToMinutes(t.duration),
+    }));
+}
+
+/**
+ * Meeting prep: open tasks whose names mention any of the terms (`todoistSearchQuery`). One read,
+ * at most 50 back; `matchPrepTasks` then keeps whole-word matches.
+ */
+export async function searchTaskNames(query: string): Promise<{ id: string; name: string; url: string }[]> {
+  if (!config.todoist.token) throw new Error("Todoist not configured");
+  if (!query) return [];
+  const page = await todoistGet<TodoistTask>(`/tasks/filter?query=${encodeURIComponent(query)}&limit=50`);
+  return page.results.map((t) => ({ id: t.id, name: t.content, url: `https://app.todoist.com/app/task/${encodeURIComponent(t.id)}` }));
+}
+
+/**
  * The rough tasks Clarify works through: the Inbox, minus subtasks (they belong to their parent)
  * and repeating tasks (something already decided those).
  */

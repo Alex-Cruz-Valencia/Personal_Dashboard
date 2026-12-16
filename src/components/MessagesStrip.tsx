@@ -17,7 +17,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { MessageFull } from "./MessageFull";
 import { NewTaskForm } from "./NewTaskForm";
-import { attentionChips, buildAttention, type AttentionChip, type AttentionItem } from "@/lib/attention";
+import { attentionChips, buildAttention, compactSpan, type AttentionChip, type AttentionItem } from "@/lib/attention";
 import { useDismissedConflicts } from "@/lib/conflict-state";
 import {
   actionLabel,
@@ -578,7 +578,7 @@ export function CalendarAlerts({
   const [picking, setPicking] = useState<{ chip: AttentionChip; el: HTMLElement } | null>(null);
   const [resolving, setResolving] = useState<{ item: AttentionItem; el: HTMLElement } | null>(null);
   const items = buildAttention({ agenda, tasks: [], replies: [], nowHour, todayIso }).filter(
-    (it) => (it.kind === "conflict" || it.kind === "tight") && !(it.okKey && ok.has(it.okKey)),
+    (it) => (it.kind === "conflict" || it.kind === "tight" || it.kind === "run") && !(it.okKey && ok.has(it.okKey)),
   );
   if (!items.length) return null;
   return (
@@ -597,6 +597,7 @@ export function CalendarAlerts({
         >
           <span>
             <span className="attn__count">{chip.count}</span> {chip.label}
+            {chip.items[0].span ? ` ${compactSpan(chip.items[0].span.start, chip.items[0].span.end, use24)}` : null}
           </span>
         </button>
       ))}

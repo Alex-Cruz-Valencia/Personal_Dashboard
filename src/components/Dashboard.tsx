@@ -8,6 +8,8 @@ import type { DashboardData } from "@/lib/types";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
 import { MOCK_TODAY } from "@/lib/mock-data";
 import { AttentionStrip } from "./AttentionStrip";
+import { AtRiskChip } from "./AtRisk";
+import { deadlineRisk, freeMinutesByDay } from "@/lib/deadline-risk";
 import { CalendarAlerts, MessagesStrip, OverdueChip } from "./MessagesStrip";
 import { attachTriage, CHANNELS, fromReplies, previewMessages } from "@/lib/messages";
 import { redactMessage } from "@/lib/privacy";
@@ -80,6 +82,24 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
   const channels = (commsPreview || commsClear) && !data.comms ? CHANNELS.map((c) => c.id) : data.channels;
   // A failed source shows why, never sample rows that look like yours; one that isn't set up has no card.
   const stage = setupStage(data.sources, data.demo ?? null);
+  // Deadlines at risk: today's list plus the deadline read. Free time counts only with a live calendar.
+  const risks =
+    data.sources.tasks === "live"
+      ? deadlineRisk([...data.tasks, ...(data.deadlineTasks ?? [])], {
+          todayIso: data.today.iso,
+          free:
+            data.sources.calendar === "live"
+              ? freeMinutesByDay({
+                  todayIso: data.today.iso,
+                  nowHour: data.today.nowHour,
+                  agenda: data.agenda,
+                  week: data.week,
+                  dayStart: settings.dayStart,
+                  windDown: settings.windDown,
+                })
+              : undefined,
+        })
+      : [];
   const calendarCard = (
     <DayCalendar
       headExtra={comms && data.sources.calendar === "live" ? <CalendarAlerts agenda={data.agenda} okShared={data.okConflicts} nowHour={data.today.nowHour} todayIso={data.today.iso} theme={settings.theme} use24={use24} /> : null}
@@ -99,7 +119,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
     />
   );
   const taskCard = (
-    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <span className="card__alerts"><OverdueChip tasks={data.tasks} /><AtRiskChip risks={risks} theme={settings.theme} /></span> : null} risks={risks} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
   );
   return (
     <PrivacyProvider on={privacy}>
@@ -200,6 +220,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
             triage={data.triage}
             nudges={data.nudges}
             okShared={data.okConflicts}
+            atRisk={risks}
             incomplete={data.sources.calendar === "mock" || data.sources.tasks === "mock" || data.sources.email === "mock"}
             nowHour={data.today.nowHour}
             theme={settings.theme}

@@ -181,6 +181,7 @@ export function redactDashboard(data: DashboardData): DashboardData {
     ...data,
     dayNote: privateDayNote(data),
     tasks: data.tasks.map(redactTask),
+    deadlineTasks: data.deadlineTasks ? data.deadlineTasks.map(redactTask) : data.deadlineTasks,
     agenda: redactEvents(data.agenda),
     allDay: redactEvents(data.allDay),
     replies: data.replies.map(redactReply),

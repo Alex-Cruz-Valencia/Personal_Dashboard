@@ -4043,3 +4043,36 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .firstrun__todo { color: var(--ink-soft); }
 .firstrun__todo a { color: var(--accent); font-weight: 600; }
 .firstrun__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ============================================================
+   MEETING PREP, BACK-TO-BACK RUNS, DEADLINES AT RISK (2026-12-16)
+   Tokens only. Prep sits in the event card under the guests, indented like a row body.
+   The run bracket and "at risk" are marks, so they use --mark-* hues (text stays readable ink).
+   ============================================================ */
+.gevent__prep { margin: 2px 24px 8px 62px; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.gevent__prep-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.gevent__prep-title { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-soft); text-transform: uppercase; }
+.gevent__prep-link { font-size: 13px; color: var(--accent); }
+.gevent__prep-sub { margin: 8px 0 2px; font-size: 12px; color: var(--ink-soft); }
+.gevent__prep-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; }
+.gevent__prep-item {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; margin: 0 -8px; padding: 5px 8px;
+  border-radius: 6px; color: var(--ink); text-decoration: none;
+}
+.gevent__prep-item:hover { background: var(--row-hover); }
+.gevent__prep-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gevent__prep-when { flex: none; font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+.vcal__run {
+  position: absolute; left: -4px; width: 3px; border-radius: 2px; pointer-events: none; z-index: 0;
+  background: color-mix(in srgb, var(--mark-warning) 70%, transparent);
+}
+.attn__chip--run { --bar: var(--mark-warning); }
+.attn__chip--risk { --bar: var(--mark-warning); }
+.card__head .card__alerts { display: flex; gap: 6px; margin-left: auto; margin-right: 4px; }
+.card__head .card__alerts .card__alert { margin: 0; }
+.card__alerts:empty { display: none; }
+.tasks .task__risk {
+  display: inline-flex; align-items: center; gap: 4px; font-size: inherit; font-weight: 500; color: var(--ink-soft);
+}
+.tasks .task__risk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--mark-warning); }

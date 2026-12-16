@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { EventPrep } from "./EventPrep";
 import { flushFocus } from "./Popover";
 import type { AgendaEvent, EventDetails, EventGuest, RsvpStatus } from "@/lib/types";
 
@@ -235,6 +236,9 @@ export function EventRead({
           ) : null}
         </Row>
       ) : null}
+
+      {/* Recent mail with the guests and tasks that may be related: plain searches, no AI. */}
+      {details && emails.length ? <EventPrep name={name} guests={guests} /> : null}
 
       {description ? (
         <Row icon={<Notes />}>
