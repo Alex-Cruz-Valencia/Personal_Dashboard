@@ -99,75 +99,10 @@ optional `redis` profile with instructions.
   `"3000:3000"` and list the name or address you use in `ALLOWED_HOSTS`; it refuses any other.
   Set `DASHBOARD_BASE_URL` and the Google redirect URI to that address too.
 
-**Releases (for maintainers).** Pushing a version tag will build the image for amd64 and arm64 and
+**Releases (for maintainers).** Pushing a version tag builds the image for amd64 and arm64 and
 publish it to GitHub's registry; nothing else does.
 
-> **Pending:** the release workflow isn't in the repository yet. Adding a file under `.github/workflows/`
-> needs a GitHub sign-in with the `workflow` scope (`gh auth refresh -h github.com -s workflow`). Until
-> it's added, no image is published and `docker compose up` builds from your checkout. To add it, save
-> this as `.github/workflows/release-image.yml`:
->
-> <details><summary>release-image.yml</summary>
->
-> ```yaml
-> # Builds the Docker image for amd64 and arm64 and pushes it to GitHub's registry (GHCR), only when a
-> # version tag such as v1.2.0 is pushed. Pull requests and pushes to main don't run it.
-> # How to cut a release: docs/SETUP.md → "Run with Docker" → "Releases".
-> name: Release image
->
-> on:
->   push:
->     tags: ["v*.*.*"]
->
-> permissions:
->   contents: read
->   packages: write
->
-> concurrency:
->   group: release-image-${{ github.ref }}
->   cancel-in-progress: false
->
-> jobs:
->   image:
->     runs-on: ubuntu-latest
->     timeout-minutes: 60
->     steps:
->       - uses: actions/checkout@v4
->
->       - uses: docker/setup-qemu-action@v3
->       - uses: docker/setup-buildx-action@v3
->
->       - uses: docker/login-action@v3
->         with:
->           registry: ghcr.io
->           username: ${{ github.actor }}
->           password: ${{ secrets.GITHUB_TOKEN }}
->
->       # ghcr.io/<owner>/<repo> (lowercased), tagged 1.2.0, 1.2 and latest.
->       - id: meta
->         uses: docker/metadata-action@v5
->         with:
->           images: ghcr.io/${{ github.repository }}
->           tags: |
->             type=semver,pattern={{version}}
->             type=semver,pattern={{major}}.{{minor}}
->             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
->
->       # No secrets go into the build: the image reads every key at runtime.
->       - uses: docker/build-push-action@v6
->         with:
->           context: .
->           platforms: linux/amd64,linux/arm64
->           push: true
->           tags: ${{ steps.meta.outputs.tags }}
->           labels: ${{ steps.meta.outputs.labels }}
->           cache-from: type=gha
->           cache-to: type=gha,mode=max
-> ```
->
-> </details>
-
-Once it's in place:
+The workflow is [`.github/workflows/release-image.yml`](../.github/workflows/release-image.yml). To cut a release:
 
 ```bash
 git checkout main && git pull

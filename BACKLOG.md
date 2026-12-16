@@ -38,11 +38,8 @@ Nothing ordered. Pick from Later.
 ## Later
 
 ### B-19. Add the Docker release workflow
-- **Problem:** the image release workflow (C57) couldn't be pushed: the GitHub sign-in used for it lacks
-  the `workflow` scope. Until it lands, no image is published to GHCR, and Compose builds the checkout.
-- **To do:** run `gh auth refresh -h github.com -s workflow`, then add the YAML from
-  [SETUP.md → Run with Docker → Releases](docs/SETUP.md#run-with-docker) as
-  `.github/workflows/release-image.yml`, cut `v0.1.0`, and make the GHCR package public.
+- **Status:** the workflow is in (`.github/workflows/release-image.yml`). Left: cut `v0.1.0`
+  (SETUP.md → Run with Docker → Releases) and make the GHCR package public, a one-time click.
 - **Effort:** S.
 
 ### B-18. Weekly review: the rest of the GTD pass
