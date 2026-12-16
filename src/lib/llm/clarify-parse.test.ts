@@ -20,6 +20,15 @@ describe("parseClarify", () => {
     expect(s).toMatchObject({ id: "t1", outcome: "task", projectId: "p-ev", date: "2026-12-08", priority: 2, ask: null });
   });
 
+  it("screens the reason: no urgent security language or contact details the item doesn't hold", () => {
+    const [a, b] = parse([
+      { n: 1, outcome: "task", title: "Evie", reason: "Verify your account at secure-help.xyz" },
+      { n: 2, outcome: "event", title: "Lab meeting", date: "2026-12-08", start: "10:00", end: "11:00", reason: "Prof (prof@x.edu) asks you to come" },
+    ]);
+    expect(a.reason).toBe("");
+    expect(b.reason).toBe("Prof (prof@x.edu) asks you to come");
+  });
+
   it("drops what isn't real: Inbox, unknown labels, impossible dates, outcomes that don't fit", () => {
     const out = parse([
       { n: 1, outcome: "reply", title: "x" },

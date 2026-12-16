@@ -9,6 +9,22 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — AI lines are screened for injected content; drafts with [placeholders] can't be saved
+
+**Problem.** The AI's one-line summaries and reasons are written by a model that just read an untrusted email. Hidden text in a message can make a summary say "Security alert: call 1-800-…" in the dashboard's own voice (0DIN's Gemini summary phishing disclosure, research C73). Separately, the drafter is told to write "[new date]" rather than invent facts, so a reply or follow-up draft could reach Gmail drafts with holes in it, one click from Send (C74).
+
+**Decision.**
+- `lib/llm/summary-guard.ts` (pure) drops a summary or reason that names a phone number, link or email address the message doesn't contain, or that uses urgent security or payment language (verify your account, wire, gift card, one-time code, account locked, act now…). Summaries are also dropped when they only repeat the preview. It runs in `parseTriage`, `parseNudge` (against my own sent message), `parseClarify`'s reason, and again in `attachTriage` against the text the row actually shows, so entries stored before the screen, or saved by Claude through the MCP, are checked too.
+- A held summary is stored as `summaryHeld`, so the background pass doesn't ask the model again on every render.
+- The "AI" kicker on a message row says "AI summary · may be wrong" on hover and to screen readers.
+- `lib/draft-placeholders.ts` finds `[...]`, `{name}`, `<your name>`, `(insert …)`, TODO/FIXME/XXX, `___` and lorem ipsum. Both draft editors list them as highlighted chips under the text (a click selects the spot), Save stays off until they're gone, and `/api/replies/[id]/draft/save` refuses with 422 too.
+
+**Reasoning.** Drop, don't edit: a line with a hole ("Call  to confirm") reads worse than no line, and the sender's own text is right above it. Alarm words are refused even when the email contains them, because injected text lives in the email; a real security email is still readable in its preview. Contacts are allowed when the message has them, since "Dana wants a call back on 555-…" is useful.
+
+**Alternatives.** Rewriting suspicious lines; a second model call as a classifier (cost, and it reads the same injection); hiding all AI lines behind a click. For drafts: highlighting inside the textarea with a mirrored backdrop (fragile across fonts and scroll), or warning but allowing the save.
+
+**Tradeoffs.** Some genuine summaries are lost (a real "verify your email" sign-up, a phone number only in the body). "TBD" and lowercase "todo" aren't placeholders: they're normal writing. Markdown links and `[1]` footnotes aren't flagged.
+
 ## 2026-12-16 — The theme default follows the device (System), not Daylight
 
 **Problem.** #148 made Daylight (light from sunrise to sunset) the default, but what the owner meant by "auto" was the device's own light/dark setting.

@@ -24,6 +24,32 @@ describe("parseTriage", () => {
     ]);
   });
 
+  it("holds back an injected summary and reason, and marks the summary held", () => {
+    const out = parseTriage(
+      JSON.stringify({ suggestions: [
+        { n: 1, action: "reply", summary: "Security alert: call 1-800-555-0199 to keep your account", reason: "Verify your account at secure-help.xyz" },
+      ] }),
+      emails,
+      [],
+    );
+    expect(out).toEqual([{ id: "a1", action: "reply", reason: "", summaryHeld: true }]);
+  });
+
+  it("drops a summary that only repeats the preview", () => {
+    const out = parseTriage(
+      JSON.stringify({ suggestions: [{ n: 2, action: "task", summary: "Can you look at the deck?", reason: "Takes more than a reply." }] }),
+      emails,
+      [],
+    );
+    expect(out).toEqual([{ id: "slack:D1:1.0", action: "task", reason: "Takes more than a reply.", summaryHeld: true }]);
+  });
+
+  it("keeps a contact detail the email itself contains", () => {
+    const withPhone = [{ id: "b1", from: "Dana", subject: "Call me", body: "My cell is 555-123-4567, any time after 3." }];
+    const out = parseTriage(JSON.stringify({ suggestions: [{ n: 1, action: "reply", summary: "Dana wants a call back on 555-123-4567 after 3", reason: "Wants a call." }] }), withPhone, []);
+    expect(out[0].summary).toBe("Dana wants a call back on 555-123-4567 after 3");
+  });
+
   it("drops file without a real label (other accounts have none)", () => {
     expect(parseTriage('{"suggestions":[{"n":1,"action":"file","label":"Work","summary":"x","reason":"y"}]}', emails, [])).toEqual([]);
   });

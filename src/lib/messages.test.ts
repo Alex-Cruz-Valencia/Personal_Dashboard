@@ -38,6 +38,20 @@ describe("attachTriage", () => {
     ]);
   });
 
+  it("screens AI lines again against what the row shows", () => {
+    const out = attachTriage(
+      [row({ text: "Your package is on its way." }), row({ key: "work:a2", sourceId: "a2", where: "Deck", text: "Can you look at the deck before Friday?" })],
+      {
+        "work:a1": { id: "work:a1", action: "archive", reason: "Call 1-800-555-0199 now", summary: "Warning: your account is locked" },
+        "work:a2": { id: "work:a2", action: "task", reason: "Needs a review.", summary: "Can you look at the deck before Friday" },
+      },
+    );
+    expect(out.map((m) => m.suggestion)).toEqual([
+      { action: "archive", reason: "" },
+      { action: "task", reason: "Needs a review." },
+    ]);
+  });
+
   it("maps file and trash to the row's way to clear it", () => {
     const t = { id: "x", action: "archive" as const, reason: "notification", summary: "An alert" };
     expect(attachTriage([row({})], { "work:a1": t })[0].suggestion?.action).toBe("archive");
