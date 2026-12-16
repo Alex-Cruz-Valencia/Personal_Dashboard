@@ -371,6 +371,8 @@ export interface DashboardData {
   /** Google is configured but its stored connection is dead (revoked or
    *  expired refresh token) — the cards offer a "Reconnect" link. */
   googleReconnect: boolean;
+  /** "Google sign-in ends tomorrow at 9:05am" while a Testing-mode sign-in has under a day left; else null. */
+  googleEnding?: string | null;
   /** Today + the next six days; null when neither calendar nor tasks are connected. */
   week: WeekDay[] | null;
   /** AI features are available (model + Google both configured). */

@@ -26,6 +26,8 @@ import { readChannels, type Channel, type Message } from "./messages";
 import { getReplies, getTodoCount, getWaiting } from "./google/gmail";
 import { messageTriageInputs, storedTriage } from "./llm/background-triage";
 import { GoogleAuthError } from "./google/oauth";
+import { endingLine, signInAge } from "./google/sign-in-help";
+import { readGoogleConnectedAt } from "./google/tokens";
 import { classifyError, logLine, type IssueService, type SourceIssue } from "./source-issues";
 import { resolveLocation, type LocationOverride } from "./location";
 import {
@@ -97,6 +99,15 @@ async function settle<T>(
 }
 
 /** "America/New_York" → "New York"; a last-resort label when geocoding fails. */
+/** The quiet "Google sign-in ends tomorrow" line while a Testing-mode sign-in has under a day left. */
+async function googleEnding(timezone: string): Promise<string | null> {
+  const now = Date.now();
+  // A store that can't be read already shows up through the Google reads themselves.
+  const connectedAt = await readGoogleConnectedAt().catch(() => null);
+  const age = signInAge(connectedAt, now, config.google.published);
+  return age.state === "ending" ? endingLine(age.endsAt, now, timezone) : null;
+}
+
 function timezoneCity(tz: string): string | null {
   const seg = tz.split("/").pop();
   return seg ? seg.replace(/_/g, " ") : null;
@@ -409,6 +420,7 @@ export async function getDashboardData(
     weatherArc,
     sources,
     googleReconnect: (use.calendar || use.gmail) && Boolean(agenda.authExpired || replies.authExpired),
+    googleEnding: (use.calendar || use.gmail) && !(agenda.authExpired || replies.authExpired) ? await googleEnding(location.timezone) : null,
     week,
     ai: use.ai && features.google,
     canAddTasks: use.todoist,

@@ -25,6 +25,7 @@ import { HelloCard } from "./HelloCard";
 import { TaskDetailProvider } from "./TaskDetail";
 import { ReviewPrompt } from "./ReviewPrompt";
 import { cardError, SourceNotice } from "./SourceNotice";
+import type { GoogleErrorHelp } from "@/lib/google/sign-in-help";
 import { TaskList } from "./TaskList";
 import { TopUnified } from "./TopUnified";
 import { UndoToast } from "./UndoToast";
@@ -40,7 +41,8 @@ interface DashboardProps {
   data: DashboardData;
   settings: DashboardSettings;
   /** Coming back from a Google sign-in that didn't work. */
-  connectFailed?: boolean;
+  /** The Google sign-in that just failed, in words (from `?google=error:<code>`). */
+  connectError?: GoogleErrorHelp | null;
   /** `?comms=preview`: Messages with sample Slack, work and school rows, before Composio is set up. */
   commsPreview?: boolean;
   /** `?comms=clear`: Messages as it looks with nothing waiting, without touching a real message. */
@@ -51,7 +53,7 @@ interface DashboardProps {
  * The full morning view. Layout and class names mirror the Claude Design
  * source exactly — see `globals.css` for the ported stylesheet.
  */
-export function Dashboard({ data, settings: chosen, connectFailed = false, commsPreview = false, commsClear = false }: DashboardProps) {
+export function Dashboard({ data, settings: chosen, connectError = null, commsPreview = false, commsClear = false }: DashboardProps) {
   // Messages replaces "Needs attention" once Composio is set up; `?comms=preview` shows it with sample rows,
   // `?comms=clear` with none (its rows are only left out of this render; nothing is archived or marked read).
   const comms = data.comms || commsPreview || commsClear;
@@ -179,7 +181,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           )}
 
           {data.demo ? <DemoBanner kind={data.demo} /> : null}
-          <SourceNotice issues={data.issues} connectFailed={connectFailed} />
+          <SourceNotice issues={data.issues} connectError={connectError} googleEnding={data.googleEnding ?? null} />
 
           {data.sources.tasks === "live" && !privacy ? (
             <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} nowHour={data.today.nowHour} morningHour={settings.dayStart} />
