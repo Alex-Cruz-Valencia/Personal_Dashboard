@@ -11,6 +11,7 @@ import { offerUndo, write } from "@/lib/undo";
 import type { Theme } from "@/lib/settings";
 import type { Project, Section, Task } from "@/lib/types";
 import { Popover } from "./Popover";
+import { saveHighlight, useHighlight } from "./Highlight";
 
 /**
  * The right-click menu on a task, modelled on Todoist's own: Edit, Go to project, the date and
@@ -80,6 +81,28 @@ export function TaskMenu({
   const id = task.id as string;
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>("main");
+  const one = useHighlight();
+  const isOne = one.highlights.today?.taskId === id;
+  /** Make this today's one thing, or clear it; Undo puts back whatever was picked before. */
+  const toggleOne = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const before = one.highlights.today;
+      await saveHighlight(
+        one.todayIso,
+        isOne ? null : { taskId: id, name: task.name },
+        before,
+        isOne ? "Cleared today's one thing" : "Today's one thing set",
+        () => router.refresh(),
+      );
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -247,6 +270,11 @@ export function TaskMenu({
                 ))}
               </div>
             </Group>
+            {one.enabled && one.todayIso ? (
+              <Group>
+                <Item icon={<IconStar filled={isOne} />} label={isOne ? "Clear today's one thing" : "Make it today's one thing"} onClick={() => void toggleOne()} />
+              </Group>
+            ) : null}
             <Group>
               <Item icon={<IconDeadline />} label="Deadline" keys="D" onClick={() => setView("deadline")} />
               <Item icon={<IconAlarm />} label="Reminders" keys="↗" title="Reminders are set in Todoist" onClick={() => openTodoist(`task/${id}`)} />
@@ -969,6 +997,9 @@ export const IconFlag = ({ filled }: { filled: boolean }) => (
 );
 export const IconDeadline = () => (
   <svg {...S}><circle cx="11" cy="13" r="7" /><circle cx="11" cy="13" r="2.6" /><path d="M13 11l5-5M16 4.5V6h1.5M19.5 7.5H18" /></svg>
+);
+const IconStar = ({ filled }: { filled: boolean }) => (
+  <svg {...S}><path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" fill={filled ? "currentColor" : "none"} /></svg>
 );
 const IconAlarm = () => (
   <svg {...S}><circle cx="12" cy="13" r="7" /><path d="M12 9.5V13l2.5 1.5M4.5 5.5L7 3.5M19.5 5.5L17 3.5M7 19.5L5.5 21M17 19.5l1.5 1.5" /></svg>

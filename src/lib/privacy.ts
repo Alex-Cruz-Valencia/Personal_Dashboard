@@ -16,6 +16,7 @@
 
 import { CHANNELS, type Message } from "./messages";
 import type { AgendaEvent, DashboardData, Reply, Task, Waiting, WeekDay } from "./types";
+import type { Highlight, Highlights } from "./highlight";
 import type { NutritionData } from "./nutrition";
 import type { TrainingData } from "./health";
 import { PREFS_COOKIE, readStoredSettings } from "./settings";
@@ -177,6 +178,13 @@ export function privateDayNote(data: Pick<DashboardData, "agenda" | "tasks" | "t
   return line[0].toUpperCase() + line.slice(1);
 }
 
+/** The picks keep their task ids (to match rows) but not their names. */
+function redactHighlights(h: Highlights | undefined): Highlights | undefined {
+  if (!h) return h;
+  const hide = (x: Highlight | null) => (x ? { taskId: x.taskId, name: TASK_LABEL } : null);
+  return { today: hide(h.today), tomorrow: hide(h.tomorrow) };
+}
+
 /** The dashboard as privacy mode shows it. Weather, counts, sources and connection states stay. */
 export function redactDashboard(data: DashboardData): DashboardData {
   return {
@@ -189,6 +197,7 @@ export function redactDashboard(data: DashboardData): DashboardData {
     waiting: data.waiting.map(redactWaiting),
     messages: data.messages.map(redactMessage),
     okConflicts: redactOkKeys(data.okConflicts, data.agenda),
+    highlights: redactHighlights(data.highlights),
     week: data.week ? redactWeek(data.week) : null,
     triage: {},
     nudges: {},

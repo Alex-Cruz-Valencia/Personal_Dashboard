@@ -13,6 +13,8 @@ import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
 import type { Task, WeekDay } from "@/lib/types";
 import { offerUndo, write } from "@/lib/undo";
 import { quickDates } from "./TaskMenu";
+import { HighlightPick } from "./Highlight";
+import { highlightChoices, nextDay } from "@/lib/highlight";
 
 /**
  * The day review: go through tasks one at a time and give each a real next step. In the morning
@@ -25,8 +27,10 @@ import { quickDates } from "./TaskMenu";
  */
 export function DayReview({
   tasks,
+  allTasks,
   mode,
   todayIso,
+  nowHour,
   tomorrow,
   use24,
   ai,
@@ -34,8 +38,11 @@ export function DayReview({
   onExit,
 }: {
   tasks: Task[];
+  /** Every task due today, for the morning's "today's one thing". */
+  allTasks: Task[];
   mode: ReviewMode;
   todayIso: string;
+  nowHour: number;
   tomorrow: WeekDay | null;
   use24: boolean;
   /** The AI model is set up, so "Break it down" can suggest subtasks. */
@@ -62,6 +69,18 @@ export function DayReview({
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // For the one-thing pick at the end: what went to tomorrow, and what left today's list.
+  const [toTomorrow, setToTomorrow] = useState<Task[]>([]);
+  const [handled, setHandled] = useState<ReadonlySet<string>>(new Set());
+  const track = (list: Task[], date: string | null, back = false) => {
+    const ids = new Set(list.map((t) => t.id));
+    setHandled((h) => {
+      const n = new Set(h);
+      list.forEach((t) => (back ? n.delete(t.id as string) : n.add(t.id as string)));
+      return n;
+    });
+    if (date !== null && date === nextDay(todayIso)) setToTomorrow((m) => (back ? m.filter((t) => !ids.has(t.id)) : [...m, ...list]));
+  };
 
   useEffect(() => {
     let alive = true;
@@ -143,22 +162,48 @@ export function DayReview({
       async () => {
         await send(`/api/tasks/${task.id}`, "PATCH", { date });
         if (date === tomorrowIso) tonight([task.id as string], true);
+        track([task], date);
       },
       `Moved to ${label}`,
       async () => {
         await write(`/api/tasks/${task.id}`, "PATCH", revertPatch(task, { date }));
         tonight([task.id as string], false);
+        track([task], date, true);
       },
     );
 
   const finish = (task: Task) => {
     const back = uncompleteRequest(task);
-    return settle(task, "finished", () => send(`/api/tasks/${task.id}/complete`, "POST"), "Task completed", () => write(back.path, back.method, back.body));
+    return settle(
+      task,
+      "finished",
+      async () => {
+        await send(`/api/tasks/${task.id}/complete`, "POST");
+        track([task], null);
+      },
+      "Task completed",
+      async () => {
+        await write(back.path, back.method, back.body);
+        track([task], null, true);
+      },
+    );
   };
 
   const park = (task: Task) => {
     const change = somedayChange(task, someday);
-    return settle(task, "moved", () => send(`/api/tasks/${task.id}`, "PATCH", change.patch), change.text, () => write(`/api/tasks/${task.id}`, "PATCH", change.undo));
+    return settle(
+      task,
+      "moved",
+      async () => {
+        await send(`/api/tasks/${task.id}`, "PATCH", change.patch);
+        track([task], null);
+      },
+      change.text,
+      async () => {
+        await write(`/api/tasks/${task.id}`, "PATCH", change.undo);
+        track([task], null, true);
+      },
+    );
   };
 
   /** Subtasks (or one first step) under a stuck task; it stays here to get its day. */
@@ -195,6 +240,7 @@ export function DayReview({
     setQueue((q) => q.filter((t) => !ids.has(t.id)));
     tally("moved", moved.length);
     tonight(moved.map((t) => t.id as string), true);
+    track(moved, tomorrowIso);
     resetCard();
     if (moved.length < rest.length) setError(`Moved ${moved.length} of ${rest.length}. The rest are still here.`);
     router.refresh();
@@ -204,6 +250,7 @@ export function DayReview({
         tonight(moved.map((t) => t.id as string), false);
         setQueue((q) => [...moved, ...q]);
         tally("moved", -moved.length);
+        track(moved, tomorrowIso, true);
       });
     }
     setBusy(false);
@@ -360,6 +407,16 @@ export function DayReview({
               </p>
             ) : null}
             {mode === "night" && load ? <p className="clarify__note">Tomorrow: {loadLine(load)}</p> : null}
+            <HighlightPick
+              mode={mode}
+              date={mode === "night" ? nextDay(todayIso) : todayIso}
+              choices={highlightChoices(
+                mode,
+                { today: allTasks.filter((t) => !handled.has(t.id as string)), movedToTomorrow: toTomorrow, tomorrow: tomorrow?.tasks ?? null },
+                todayIso,
+                nowHour,
+              )}
+            />
             {queue.length ? (
               <button type="button" className="rq__btn rq__btn--primary" onClick={() => setSkipped(new Set())}>
                 Go through {queue.length === 1 ? "it" : "them"} again
