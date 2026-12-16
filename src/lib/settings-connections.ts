@@ -7,8 +7,12 @@ import { buildRows, googleAccount, type SourceId, type SourceRow } from "./conne
 import { ago, mcpStatus, versionInfo, type ConnectionKey, type McpStatus, type VersionInfo } from "./connections";
 import { diaryConfigured } from "./fatsecret/data";
 import { readDiaryTokens } from "./fatsecret/token-store";
+import { signInNote } from "./google/sign-in-help";
 import { readGoogleTokens } from "./google/tokens";
+import { resolveLocation } from "./location";
 import { readMcpLastCall, storeKind } from "./mcp/last-call";
+import { logRows, type LogRow } from "./mcp/access-log";
+import { readMcpLog } from "./mcp/access-log-store";
 import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { firstRunSteps, type FirstRunStep } from "./first-run";
 import { loginConfig } from "./login";
@@ -18,6 +22,8 @@ import { checkProtection, requestProto } from "./protection-check";
 export interface ConnectionsSettings {
   rows: SourceRow[];
   google: ReturnType<typeof googleAccount>;
+  /** How old the Google sign-in is against Testing mode's 7 days; null when not signed in. */
+  googleSignIn: { text: string; ending: boolean } | null;
   demo: boolean;
   /** Keys entered here: whether the forms are on, and per variable where its value comes from (never the value). */
   keys: KeysView;
@@ -48,17 +54,9 @@ async function maybe<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
-/**
- * Settings → Connections. Cheap on purpose: configuration, whether an account is signed in (one
- * store read each) and what the last page render recorded. It never reads Gmail, Todoist or Hevy.
- */
-export async function loadConnectionsSettings(
-  off: readonly ConnectionKey[],
-  request: { host: string | null; headers: Headers; recheck: boolean },
-): Promise<ConnectionsSettings> {
-  await syncKeys();
-  const demo = forceMock || isDemoMode();
-  const configured: Record<SourceId, boolean> = {
+/** Which sources this deployment has set up (configuration only, nothing is read). */
+export function configuredSources(): Record<SourceId, boolean> {
+  return {
     todoist: features.todoist,
     calendar: features.google,
     gmail: features.google,
@@ -73,13 +71,28 @@ export async function loadConnectionsSettings(
     fatsecret: features.fatsecretDiary && diaryConfigured(),
     notion: features.notion,
   };
-  const [google, fatsecret, protection] = await Promise.all([
-    configured.calendar && !demo ? maybe(readGoogleTokens().then((t) => t != null)) : Promise.resolve(false),
+}
+
+/**
+ * Settings → Connections. Cheap on purpose: configuration, whether an account is signed in (one
+ * store read each) and what the last page render recorded. It never reads Gmail, Todoist or Hevy.
+ */
+export async function loadConnectionsSettings(
+  off: readonly ConnectionKey[],
+  request: { host: string | null; headers: Headers; recheck: boolean },
+): Promise<ConnectionsSettings> {
+  await syncKeys();
+  const demo = forceMock || isDemoMode();
+  const configured = configuredSources();
+  const [tokens, fatsecret, protection] = await Promise.all([
+    // { t } when the store answered (t null: not signed in); null when it couldn't be read.
+    configured.calendar && !demo ? maybe(readGoogleTokens().then((t) => ({ t }))) : Promise.resolve({ t: null }),
     configured.fatsecret && !demo ? maybe(readDiaryTokens().then((t) => t != null)) : Promise.resolve(false),
     configured.calendar && !demo
       ? checkProtection({ host: request.host, proto: requestProto(request.headers, process.env.VERCEL ? "https" : "http"), force: request.recheck })
       : Promise.resolve(null),
   ]);
+  const google = tokens === null ? null : tokens.t != null;
   const rows = buildRows({ configured, off, records: readRecords(), googleSignedIn: google, fatsecretSignedIn: fatsecret, demo, now: Date.now() });
   const now = Date.now();
   const sources = keySources(inEnvironment, savedTimes());
@@ -88,7 +101,9 @@ export async function loadConnectionsSettings(
   ) as KeysView["vars"];
   const account = demo ? "unavailable" : googleAccount(rows, configured.calendar, google);
   const firstRun = firstRunSteps({ rows, google: account, storage: storeKind(), hosted: Boolean(process.env.VERCEL) });
-  return { rows, google: account, demo, keys: { ...keysStatus(), vars }, firstRun, protection };
+  const connectedAt = typeof tokens?.t?.connectedAt === "number" ? tokens.t.connectedAt : null;
+  const signIn = google ? signInNote(connectedAt, now, config.google.published, (await resolveLocation()).timezone) : null;
+  return { rows, google: account, googleSignIn: signIn, demo, keys: { ...keysStatus(), vars }, firstRun, protection };
 }
 
 /** Settings → About & advanced: the version, storage and the MCP server. */
@@ -96,12 +111,13 @@ export async function loadAdvancedSettings(): Promise<AdvancedSettings> {
   const chatOn = Boolean(oauthConfig());
   let problem: string | null = null;
   const [last, grant] = await Promise.all([
-    config.mcp.token || chatOn ? readMcpLastCall().catch(() => ((problem = "Couldn't read the dashboard's storage"), null)) : Promise.resolve(null),
+    config.mcp.token || config.mcp.readToken || chatOn ? readMcpLastCall().catch(() => ((problem = "Couldn't read the dashboard's storage"), null)) : Promise.resolve(null),
     chatOn ? readGrant().catch(() => ((problem = "Couldn't read the dashboard's storage"), null)) : Promise.resolve(null),
   ]);
   return {
     mcp: mcpStatus({
       token: Boolean(config.mcp.token),
+      readToken: Boolean(config.mcp.readToken),
       remote: config.mcp.remote,
       onVercel: Boolean(process.env.VERCEL),
       writes: config.mcp.writes,
@@ -118,4 +134,23 @@ export async function loadAdvancedSettings(): Promise<AdvancedSettings> {
 function loginMode(): AdvancedSettings["login"] {
   const cfg = loginConfig(process.env);
   return cfg.mode !== "on" ? "off" : cfg.password ? "password" : "proxy";
+}
+
+export interface McpLogView {
+  /** The MCP is set up here (a token, the read-only token, or Claude chat's sign-in). */
+  enabled: boolean;
+  rows: LogRow[];
+  problem: string | null;
+}
+
+/** Settings → Connections: the MCP access log's last calls, in the viewer's time zone. */
+export async function loadMcpLog(timeZone: string, hour12: boolean): Promise<McpLogView> {
+  const enabled = Boolean(config.mcp.token || config.mcp.readToken || oauthConfig());
+  if (!enabled) return { enabled, rows: [], problem: null };
+  try {
+    return { enabled, rows: logRows(await readMcpLog(), timeZone, hour12), problem: null };
+  } catch {
+    console.error("[dashboard] store · MCP access log: couldn't read");
+    return { enabled, rows: [], problem: "Couldn't read the dashboard's storage." };
+  }
 }

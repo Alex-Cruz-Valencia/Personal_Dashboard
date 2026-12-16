@@ -124,6 +124,12 @@
   calendar agenda/row/day/ahead (`CalendarWidget.tsx`, `lib/calendar-agenda.ts`), tasks short/narrow/wide/list,
   messages strip/compact/full/narrow; CSS in "WIDGET FORMS" at the end of `globals.css`. A new size rule
   needs a form, not a squeeze.
+- **Join + unanswered invites** (2026-12-16): the Now/Next readout shows a Join pill (`vcal__join`) from 10 min before a
+  meeting with a call link until it ends; `j` does the same (not in fields/dialogs). `joinTarget` (`lib/meeting-link.ts`)
+  picks the readout's event or the call starting next ("Join Standup"); links come only from `meetingLinkOf` /
+  `safeMeetingLink` (https, known meeting hosts). `AgendaEvent.response` is your own answer; `needsAction` is like `free`:
+  every busy-time read uses `takesTime` (`lib/event-status.ts`), drawn hatched (`vcal__event--invite`), still in the
+  readout. The card's Yes/No/Maybe has undo (PATCH `rsvp: "needsAction"` restores an unanswered one).
 - **Hiding banners:** × on an all-day banner hides it from `DayCalendar` only (`lib/banner-state.ts`,
   localStorage `dashboard_hidden_banners`, 90 days, with undo). Never writes to Google.
 - **All-day events**: `getAllDayEvents()` → `DashboardData.allDay` (banners in `DayCalendar`), and
@@ -203,6 +209,15 @@
     left out) as muted text "Work · School · Personal". No chips or logos (owner found them distracting). Same
     bar height; a one-time settle when the last row clears in the tab. Taller widgets add a centered check.
     `?comms=clear` previews it without touching real messages.
+  - **Later, task+archive, safer AI** (2026-12-16): Later is a split button (`lib/later.ts`, pure, tested): one
+    click = tomorrow at `settings.dayStart`, ▾ for This afternoon / Tonight / Next week, toast states the real
+    return time (`laterToast`). Snoozes are hide id → epoch ms on the server (`later-store.ts`: Redis
+    `dashboard:later` or `.data/later.json`; `GET|POST /api/messages/later`, `rejectCrossSite`, `validLaterKey`,
+    `validUntil`), mirrored in localStorage `dashboard_later` (`laterReply`/`cancelLater`/`syncLater` in
+    `reply-state.ts`); sample rows stay local. An ended snooze shows "Back from Later" at the top for 2 days
+    (`useReturnedIds`). Email "Make task" offers "Add task and archive" (archives the thread, undoable) and
+    "Add task only"; the description links back. AI never gets a one-click archive for a real person's mail
+    (`oneClickAllowed` in `lib/triage-safety.ts`, used by `ReplyQueue`); fail toward "person".
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.
@@ -275,6 +290,22 @@
   **Claude first, the `LLM_*` model as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
   gaps at once but saves only through `writeFallback` (`triage-store.ts`), which never overwrites a Claude entry;
   `get_ai_work` treats an unmarked entry as still pending, so Claude replaces it on its next run.
+- **AI line screen + draft placeholders** (2026-12-16, C73/C74): `lib/llm/summary-guard.ts` (pure) drops a model summary
+  or reason with a phone/link/address the message lacks, urgent security/payment words, or (summaries) a repeat of the
+  preview; used by `parseTriage`, `parseNudge(text, source)`, `parseClarify`'s reason and `attachTriage` (against the row's
+  own text). A held summary is stored as `summaryHeld` so it isn't re-asked. The row's "AI" kicker reads "AI summary · may
+  be wrong" (`AI_LINE_NOTE`). `lib/draft-placeholders.ts` (`findPlaceholders`) blocks saving a draft with `[…]`, `{name}`,
+  TODO and the like: `DraftGaps` lists them under both draft editors and `/draft/save` answers 422. Any new AI text line
+  or draft save goes through these.
+- **MCP access log + read token** (2026-12-16, C66): `route.ts` wraps each tool (`watched`) and appends a content-free
+  entry (`lib/mcp/access-log.ts` pure: time, tool, `via` token/read/chat, ok, `write`, a Todoist write's `taskId`) to
+  `access-log-store.ts` (Redis list `dashboard:mcp:log`, 200, 14 days, or `.data/mcp-log.json`). Settings → Connections
+  shows the last 20 (`McpCallLog`, `loadMcpLog`). `DASHBOARD_MCP_READ_TOKEN` → `via: "read"`, checked before the main token,
+  and `toolsFor("read")` is reads only. Never log arguments, results or text.
+- **Export / import** (2026-12-16, C82, About & advanced → `BackupRow.tsx`, pure `lib/backup.ts`): one JSON of the
+  `dashboard_prefs` settings plus the `LOCAL_PARTS` localStorage keys. Import checks each part with its own parser,
+  previews changes in words (never stored keys), merges (never removes), reloads, and offers Undo from sessionStorage
+  `dashboard_import_undo`. A new `dashboard_*` key the page reads gets a `LOCAL_PARTS` entry with a check.
 - **Learning loop** (2026-12-11, `lib/llm/ai-feedback.ts` pure, `ai-feedback-store.ts`, `/api/ai/feedback`, client
   `lib/ai-feedback-client.ts`, UI `AiLearned.tsx`):
   - **What's recorded.** Acting on a Clarify or Messages suggestion records kept, or a correction (`{source, item, suggested, chosen}`).
@@ -394,6 +425,14 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Overdue group + tab title** (2026-12-16): `TaskList` splits late rows into a foldable "Overdue N" group above today's
+  (`splitOverdue` in `lib/overdue-group.ts`, oldest first; open state in localStorage `dashboard_overdue_open`, open by default).
+  Its header has "Reschedule all to today" (PATCH `date` per task, one `offerUndo` via `revertPatch`) and "One by one"
+  (opens the morning Day review); both hidden in privacy mode or when tasks aren't live. `TabTitle.tsx` writes
+  `tabGlance()` (`lib/tab-title.ts`: "Event in 12m · 2 due · 1 late") to `document.title` on the minute tick
+  (`useNowSeconds(…, 60)`), re-applying it when Next rewrites `<title>`. ⚙ Privacy → Tab title (`settings.tabTitle`,
+  `?tabtitle=counts|names|off`, default counts); privacy mode forces counts; a non-live source adds no part; the demo keeps
+  its title; it stands aside while a Focus session exists (Focus owns the title).
 - **Planning:** task rows are draggable onto `DayCalendar` while the calendar is live (`lib/task-drag.ts`
   holds the task, since drag data is hidden until drop). A drop is `POST /api/events` with `taskId`,
   which tags the event `[todoist:<id>]`; `blockedTasks()` reads that back for the row's "on calendar".
@@ -411,6 +450,13 @@
   Labels, Duration) and the project under a hairline; set chips wear Todoist's colors with an × (date math in
   `lib/task-composer.ts`). `NewTaskForm` ("+ Add task", the Messages task form) and Clarify (a suggested task is
   shown in it, editable in place, and its button adds it) both use it. Any new place that makes a task uses it too.
+- **Quick Add** (2026-12-16, `QuickAdd.tsx`, pure `lib/quick-add.ts`): Q anywhere (not in a field, with a modifier,
+  or while any `dialog[open]`/`[role=dialog]` is up) or ⌘K → "Add a task" (`action: "quick-add"`) opens one line in
+  Todoist's quick-add syntax. `POST /api/tasks/quick` (`rejectCrossSite`, `features.todoist`, `QUICK_ADD_MAX` 500)
+  sends it to Todoist's `/tasks/quick` (`quickAddTask`); Todoist is the parser. `previewQuickAdd` only previews chips
+  (the date as the typed phrase, never a computed day); the toast reads Todoist's answer (`savedSummary`) and Undo
+  deletes the just-made task. Mounted in `Footline` when Todoist is set up and privacy is off. No AI. The one
+  place that makes a task without `TaskComposer`: a single line is the point.
 - **Top row "simple" / "brief" (2026-10-30):** the same `TopUnified` card without the curve
   (`topuni--simple|brief`). Simple: now, high/low, one rain-or-wind line (`simpleOutlook`). Brief:
   up to four lines from `briefLines()` (`src/lib/weather-brief.ts`): rain window against a meeting,
@@ -441,6 +487,16 @@
 - **Ambient** (`Ambient.tsx`): a full-screen clock over the sky (`WeatherScene` page variant with
   `fenced={false}` so meteors aren't cut out), opened by clicking the clock (`AmbientClock`, Enter/Space
   too; no button on the page); any key/click exits.
+  **Glance line** (2026-12-16, pure `lib/ambient-glance.ts`, `glanceSource(data, choice)` → `AmbientClock glance`): next
+  event as relative time + the `attentionChips()` total ("3 need you", minus "It's fine"/snoozed, as the strip counts).
+  Each half only from live data, never the demo. ≤`NEAR_MINUTES` (10) to a start it steps up statically (bold, larger,
+  accent bar; no motion or sound). Tapping the event opens `EventDetail` at the clock; the count focuses `section.attn`;
+  elsewhere exits. ⚙ Privacy → Ambient glance (`settings.ambientGlance`, `?glance=names|times|off`). `?now=` freezes Ambient.
+- **Since you last looked** (2026-12-16, pure `lib/since-last-look.ts`, `SinceLastLook.tsx` under `SourceNotice`):
+  localStorage `dashboard_last_look` holds the last-visible time and FNV hashes of message keys, event keys with
+  start/end, and open task ids — never content. Back after ≥30 min (≤3 days): one dismissible line, "Since 2:10pm:
+  2 new messages, 1 event moved, 3 tasks done or moved." (or "nothing new"). Live slices only; events/tasks same day
+  only; on tab return it waits for the refresh (8s max). Off in privacy mode and the demo.
 - **Top row (2026-10-30):** `settings.topRow` — "simple" is the default since 2026-12-16; "unified" (`TopUnified`: one
   scenic card with greeting, clock, a one-line weather summary and the day's temperature
   curve as a full-width band, sun/moon included) or "classic" (`HelloCard` + `WeatherCard`),
@@ -562,6 +618,15 @@
   `dash_session` (HMAC, 30 days, fingerprint of password+secret), `/login`, `POST /api/login` (rate-limited) and
   `/api/login/logout`; MCP paths (`mcpOnlyPath`) stay open. `DASHBOARD_TRUST_PROXY_HEADER` passes a proxy's header.
   A wrong setting is `broken` → 503 everywhere. Any new open path goes in `openPath`, with a reason.
+- **Google sign-in help** (2026-12-16, `lib/google/sign-in-help.ts`, pure): tokens keep `connectedAt` (refresh carries it,
+  old records lack it → no warning). `signInAge` warns from day 6 to 7 → `DashboardData.googleEnding`, a quiet
+  `SourceNotice` line; past day 7 still working means not Testing; `GOOGLE_OAUTH_PUBLISHED=true` silences it. OAuth
+  errors map to one exact fix + SETUP.md anchor (`SETUP_ANCHORS`; renaming a SETUP heading means updating them); the
+  callback puts only a code in `?google=error:<code>`, never Google's text. A 403 `SERVICE_DISABLED` throws
+  `GoogleApiDisabledError` from `googleFetch`. Connections rows: "Needs attention", "last worked" (`mergeRecord`),
+  and **Test** → `POST /api/connections/test` (`rejectCrossSite`, known id, configured, not demo, 20/min;
+  `lib/connection-test.ts`: one read-only call per source, `classifyError(..., { quiet: true })`, recorded like a read).
+  A new source gets a `CHECKS` entry there.
 - **Docs for newcomers** (2026-12-16): `README.md` is the short public pitch, `docs/SETUP.md` the walkthrough,
   `docs/REFERENCE.md` the full technical reference (the old README), `docs/PRIVACY.md` what a copy reads/stores/sends.
   Settings → Connections shows a "Get started" checklist (`lib/first-run.ts`) linking to SETUP.md anchors; renaming
@@ -570,6 +635,14 @@
   rows; My day hides its card (the other goes full width) and `SetupHint` names it with a link to Connections.
   Only the demo (`DashboardData.demo`, "local" | "hosted") shows sample data, under `DemoBanner`. No
   `DASHBOARD_USER_NAME` → the greeting has no name.
+- **Last good data** (2026-12-16, `lib/last-good.ts`): `dashboard-data.ts` keeps the newest live read of today's
+  tasks and calendar in RAM (one per slice, scoped to day + timezone, 3h max; never Redis or disk). A failed read
+  that has one returns it with `DashboardData.asOf` while the slice stays `mock`, so live-only features stay off;
+  cards show it dimmed under `StaleTag`'s "As of 9:12am", task rows `inert`. The demo returns before it.
+- **Refresh hold** (2026-12-16, `lib/refresh-hold.ts`): `AutoRefresh` waits while there's an explicit hold
+  (`useRefreshHold`: `Popover`, `ConfirmDialog`, `MessageFull`), the pointer is down, an HTML drag, focus in a text
+  field, `dialog[open]`/`[data-refresh-hold]`, or input in the last 2s; it runs once clear (5 idle minutes release
+  any hold). Anything new that opens over the page or reorders rows under the cursor takes a hold.
 - `dashboard-data.ts` marks each slice `live` / `mock` (configured but the
   fetch failed — `SourceNotice` under the top row and `StaleTag` show, and
   `Dashboard` keeps those rows out of `AttentionStrip`) / `off` (nothing

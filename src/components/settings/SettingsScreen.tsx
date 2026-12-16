@@ -6,7 +6,7 @@ import { healthDate } from "@/lib/health";
 import { parseLocationOverride, resolveLocation } from "@/lib/location";
 import { MOCK_WEATHER } from "@/lib/mock-data";
 import { parseSettings, PREFS_COOKIE, readStoredSettings, shownTheme, type DashboardSettings, type Theme } from "@/lib/settings";
-import { loadAdvancedSettings, loadConnectionsSettings } from "@/lib/settings-connections";
+import { loadAdvancedSettings, loadConnectionsSettings, loadMcpLog } from "@/lib/settings-connections";
 import {
   backHref,
   pinnedByUrl,
@@ -25,6 +25,7 @@ import { WeatherScene } from "../WeatherScene";
 import "../health/health.css";
 import { UndoToast } from "../UndoToast";
 import { AdvancedSection } from "./AdvancedSection";
+import { McpCallLog } from "./McpCallLog";
 import { ConnectionsSection } from "./ConnectionsSection";
 import { SectionHeading } from "./SectionHeading";
 import { SettingsSection, type Pins } from "./SettingsSection";
@@ -51,12 +52,15 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
 
   const body =
     open.id === "connections" ? (
-      <ConnectionsSection
-        data={await loadConnectionsSettings(settings.off, await connectionsRequest(query))}
-        off={settings.off}
-        googleParam={typeof query.google === "string" ? query.google : null}
-        returnTo={settingsHref("connections", query, from)}
-      />
+      <div className="setp__groups">
+        <ConnectionsSection
+          data={await loadConnectionsSettings(settings.off, await connectionsRequest(query))}
+          off={settings.off}
+          googleParam={typeof query.google === "string" ? query.google : null}
+          returnTo={settingsHref("connections", query, from)}
+        />
+        <McpCallLog log={await loadMcpLog(look.timezone, settings.timeFormat !== "24-hour")} />
+      </div>
     ) : open.id === "advanced" ? (
       <AdvancedSection data={await loadAdvancedSettings()} />
     ) : (
@@ -141,7 +145,7 @@ async function lookFor(settings: DashboardSettings, query: Query) {
     ? await getWeather(location, { from: settings.weatherStart, to: settings.dayEnd }).catch(() => MOCK_WEATHER)
     : MOCK_WEATHER;
   const theme: Theme = settings.skyTheme === "time" && settings.skyPart === "night" ? "dark" : shownTheme(settings.theme, skyHour(hour, weather, settings), weather);
-  return { weather, hour, today, theme };
+  return { weather, hour, today, theme, timezone: location.timezone };
 }
 
 /** What the protection check needs from this request: its address, and whether Check again was clicked. */

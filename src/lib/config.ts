@@ -89,6 +89,11 @@ export const config = {
       str("GOOGLE_REDIRECT_URI") ??
       `${str("DASHBOARD_BASE_URL") ?? "http://localhost:3000"}/api/auth/google/callback`,
     /**
+     * The Google app is published or a Personal project, so its sign-in doesn't end after 7 days:
+     * no "sign-in ends tomorrow" warning.
+     */
+    published: str("GOOGLE_OAUTH_PUBLISHED") === "true",
+    /**
      * The agenda auto-discovers and merges every calendar this account can
      * see — including one shared from a different Google account —
      * without any extra OAuth consent (`calendar.readonly` already covers
@@ -168,6 +173,11 @@ export const config = {
    */
   mcp: {
     token: str("DASHBOARD_MCP_TOKEN"),
+    /**
+     * Optional second token that only ever gets the read tools, even with writes on: give it to
+     * everyday clients so they never hold write power (`lib/mcp/access.ts`).
+     */
+    readToken: str("DASHBOARD_MCP_READ_TOKEN"),
     remote: str("DASHBOARD_MCP_REMOTE") === "true",
     /** Task writes (create, edit, complete, reopen). Off unless turned on; reads work either way. */
     writes: str("DASHBOARD_MCP_WRITES") === "true",

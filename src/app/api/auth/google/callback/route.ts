@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { exchangeCode } from "@/lib/google/oauth";
+import { googleErrorCode } from "@/lib/google/sign-in-help";
 import { writeGoogleTokens } from "@/lib/google/tokens";
 import { RETURN_COOKIE, STATE_COOKIE } from "../route";
 
@@ -16,7 +17,8 @@ export async function GET(request: Request) {
   jar.delete(RETURN_COOKIE);
 
   if (error) {
-    home.searchParams.set("google", `error:${error}`);
+    // Only a known code goes in the address, never Google's text; the page turns it into the fix.
+    home.searchParams.set("google", `error:${googleErrorCode(error)}`);
     return NextResponse.redirect(home);
   }
 
@@ -33,7 +35,8 @@ export async function GET(request: Request) {
     await writeGoogleTokens(tokens);
     home.searchParams.set("google", "connected");
   } catch (err) {
-    home.searchParams.set("google", `error:${(err as Error).message}`);
+    console.error(`[dashboard] google · sign-in: ${googleErrorCode((err as Error).message)}`);
+    home.searchParams.set("google", `error:${googleErrorCode((err as Error).message)}`);
   }
 
   return NextResponse.redirect(home);

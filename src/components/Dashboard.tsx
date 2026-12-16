@@ -18,13 +18,17 @@ import { ClockCard } from "./ClockCard";
 import { DayCalendar } from "./DayCalendar";
 import { FocusProvider } from "./Focus";
 import { EventAlerts } from "./EventAlerts";
+import { TabTitle } from "./TabTitle";
 import { EventDetailProvider } from "./EventDetail";
 import { Footline } from "./Footline";
 import { AmbientClock } from "./Ambient";
+import { glanceSource } from "@/lib/ambient-glance";
+import { SinceLastLook } from "./SinceLastLook";
 import { HelloCard } from "./HelloCard";
 import { TaskDetailProvider } from "./TaskDetail";
 import { ReviewPrompt } from "./ReviewPrompt";
 import { cardError, SourceNotice } from "./SourceNotice";
+import type { GoogleErrorHelp } from "@/lib/google/sign-in-help";
 import { TaskList } from "./TaskList";
 import { TopUnified } from "./TopUnified";
 import { UndoToast } from "./UndoToast";
@@ -40,7 +44,8 @@ interface DashboardProps {
   data: DashboardData;
   settings: DashboardSettings;
   /** Coming back from a Google sign-in that didn't work. */
-  connectFailed?: boolean;
+  /** The Google sign-in that just failed, in words (from `?google=error:<code>`). */
+  connectError?: GoogleErrorHelp | null;
   /** `?comms=preview`: Messages with sample Slack, work and school rows, before Composio is set up. */
   commsPreview?: boolean;
   /** `?comms=clear`: Messages as it looks with nothing waiting, without touching a real message. */
@@ -51,7 +56,7 @@ interface DashboardProps {
  * The full morning view. Layout and class names mirror the Claude Design
  * source exactly — see `globals.css` for the ported stylesheet.
  */
-export function Dashboard({ data, settings: chosen, connectFailed = false, commsPreview = false, commsClear = false }: DashboardProps) {
+export function Dashboard({ data, settings: chosen, connectError = null, commsPreview = false, commsClear = false }: DashboardProps) {
   // Messages replaces "Needs attention" once Composio is set up; `?comms=preview` shows it with sample rows,
   // `?comms=clear` with none (its rows are only left out of this render; nothing is archived or marked read).
   const comms = data.comms || commsPreview || commsClear;
@@ -80,11 +85,17 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
   const channels = (commsPreview || commsClear) && !data.comms ? CHANNELS.map((c) => c.id) : data.channels;
   // A failed source shows why, never sample rows that look like yours; one that isn't set up has no card.
   const stage = setupStage(data.sources, data.demo ?? null);
+  // A failed read with a last good copy (`lib/last-good.ts`) shows that copy, labeled "As of …".
+  const calAsOf = data.sources.calendar === "mock" ? data.asOf?.calendar ?? null : null;
+  const tasksAsOf = data.sources.tasks === "mock" ? data.asOf?.tasks ?? null : null;
+  const calShown = data.sources.calendar === "mock" && !calAsOf ? [] : data.agenda;
+  const tasksShown = data.sources.tasks === "mock" && !tasksAsOf ? [] : data.tasks;
   const calendarCard = (
     <DayCalendar
       headExtra={comms && data.sources.calendar === "live" ? <CalendarAlerts agenda={data.agenda} okShared={data.okConflicts} nowHour={data.today.nowHour} todayIso={data.today.iso} theme={settings.theme} use24={use24} /> : null}
-      agenda={data.sources.calendar === "mock" ? [] : data.agenda}
+      agenda={calShown}
       error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
+      asOf={calAsOf}
       allDay={data.allDay}
       arc={data.arc}
       today={data.today}
@@ -99,7 +110,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
     />
   );
   const taskCard = (
-    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
   );
   return (
     <PrivacyProvider on={privacy}>
@@ -154,7 +165,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
                   ) : null
                 }
               >
-                <AmbientClock today={data.today} weather={data.weather} use24={use24} theme={settings.theme} frozen={frozen} settings={settings}>
+                <AmbientClock today={data.today} weather={data.weather} use24={use24} theme={settings.theme} frozen={frozen} settings={settings} glance={glanceSource(data, settings.ambientGlance)}>
                   <ClockCard
                     today={data.today}
                     use24={use24}
@@ -173,7 +184,29 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           )}
 
           {data.demo ? <DemoBanner kind={data.demo} /> : null}
-          <SourceNotice issues={data.issues} connectFailed={connectFailed} />
+          <SourceNotice issues={data.issues} connectError={connectError} googleEnding={data.googleEnding ?? null} />
+          {/* Ids and times only, from live slices; previews and the demo aren't real rows to compare. */}
+          <SinceLastLook
+            todayIso={data.today.iso}
+            timeZone={data.today.timezone}
+            use24={use24}
+            off={privacy || Boolean(data.demo)}
+            messages={
+              commsPreview || commsClear
+                ? null
+                : comms
+                  ? messageList.map((m) => m.key)
+                  : data.sources.email === "live"
+                    ? data.replies.map((r) => r.id ?? r.subject)
+                    : null
+            }
+            events={
+              data.sources.calendar === "live"
+                ? data.agenda.filter((e) => e.end - e.start < 12).map((e) => ({ key: e.id ?? `n:${e.name}`, start: e.start, end: e.end }))
+                : null
+            }
+            tasks={data.sources.tasks === "live" ? data.tasks.map((t) => t.id ?? `n:${t.name}`) : null}
+          />
 
           {data.sources.tasks === "live" && !privacy ? (
             <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} />
@@ -186,6 +219,9 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
               channels={channels}
               canTask={data.canAddTasks && !privacy}
               todayIso={data.today.iso}
+              timeZone={data.today.timezone}
+              dayStart={settings.dayStart}
+              use24={use24}
               waiting={waitingList}
               nudges={data.nudges}
               aiDraft={data.ai && !privacy}
@@ -232,6 +268,9 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
                     channels={channels}
                     canTask={data.canAddTasks && !privacy}
                     todayIso={data.today.iso}
+                    timeZone={data.today.timezone}
+                    dayStart={settings.dayStart}
+                    use24={use24}
                     waiting={waitingList}
                     nudges={data.nudges}
                     aiDraft={data.ai && !privacy}
@@ -242,7 +281,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
                   <CalendarWidget
                     key="calendar"
                     day={calendarCard}
-                    agenda={data.sources.calendar === "mock" ? [] : data.agenda}
+                    agenda={calShown}
                     allDay={data.allDay}
                     today={data.today}
                     windDown={settings.windDown}
@@ -251,6 +290,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
                     source={data.sources.calendar}
                     reconnect={data.googleReconnect}
                     error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
+                    asOf={calAsOf}
                     frozen={frozen || data.today.preview === true}
                   />
                 ),
@@ -284,7 +324,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           )}
 
           <Footline
-            left={stage.calendar ? footLeft(data.agenda, data.today.nowHour) : ""}
+            left={stage.calendar ? footLeft(calShown, data.today.nowHour) : ""}
             page="day"
             settings={chosen}
             shownTheme={settings.theme}
@@ -294,6 +334,17 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           <UndoToast />
           <PrivacyControl on={privacy} />
           {data.sources.calendar === "live" ? <EventAlerts agenda={data.agenda} today={data.today} use24={use24} /> : null}
+          {/* The demo has nothing live to glance at, so its tab keeps the page's own title. */}
+          {data.demo ? null : (
+            <TabTitle
+              mode={settings.tabTitle}
+              privacy={privacy}
+              agenda={data.sources.calendar === "live" ? data.agenda : null}
+              tasks={data.sources.tasks === "live" ? data.tasks : null}
+              today={data.today}
+              frozen={data.today.preview === true}
+            />
+          )}
           </div>
           </div>
         </div>

@@ -25,6 +25,217 @@ Newest first. Each entry:
 **Alternatives.** OIDC sign-in (more code and secrets for a solo maintainer; proxies already provide it). Probing only once at deploy time (domains get added later). Blocking the whole dashboard when unprotected (would break the keyless public demo, which has nothing to protect; it has no Google keys, so it never runs the check).
 
 **Tradeoffs.** The probe costs one request per address per 10 minutes on the Connections page. A host that can't reach its own address reads "couldn't verify" until the override or a login is set. The rate limit is per server instance. The proxy header trusts that the proxy is the only way in, which the docs spell out. The owner's private deployment needs nothing new: Vercel Authentication answers the probe with a sign-in.
+## 2026-12-16 — Messages: Later that says when, "Add task and archive", and no one-click AI archive for people
+
+**Problem / trigger** — Three gaps from the research sweep (C28, C31, C72), all on a Messages row:
+- **Later lied a little.** The toast said "tomorrow" but meant 24 hours from now, and the snooze lived in one
+  browser, so the laptop hid a message the iPad still showed.
+- **"Make task" left the email live.** The task went to Todoist but the conversation stayed in the inbox, so it
+  was handled twice, on every device.
+- **AI archive was one click away for real people.** The reply queue's suggestion button could clear a
+  colleague's email on the model's say-so.
+
+**Decision** —
+- **Later is a split button.** One click still puts it off, now until *tomorrow morning* (the day's start);
+  the caret offers This afternoon (1pm, before noon only), Tonight (7pm, before 5pm only), Tomorrow morning
+  and Next week (Monday at the day's start), each showing the real time it comes back. The toast says it:
+  "Back tomorrow at 7:00am: Sam Lee", replacing both "Hidden until tomorrow" and "Hidden for 24 hours".
+- **Snoozes are kept server-side**, keys and times only (`dashboard:later` in Redis, or `.data/later.json`),
+  through `GET|POST /api/messages/later` (cross-site refused, ids and times validated, 9 days at most). The
+  browser keeps a copy so the row hides at once and the demo still works; it syncs on load, on focus and every
+  two minutes. Nothing touches Gmail or Slack.
+- **It comes back marked.** When the time comes (on time, without a reload) the row returns to the top of the
+  list with a "Back from Later" tag, kept two days or until it's dealt with.
+- **"Add task and archive"** is the task form's main button on email rows, with "Add task only" beside it. The
+  task's description links back to the email. Then the whole conversation is archived through the existing
+  archive route (personal or Composio), with Undo for the archive. Slack rows keep "Add to Todoist".
+- **AI never offers one-click archive for mail from a person** (`lib/triage-safety.ts`). The suggestion still
+  shows, with "From a person, so it's your call"; the row's own Archive button does it. Bulk mail, lists and
+  no-reply, notification or bot senders keep the one click. When unsure, a sender counts as a person.
+
+**Reasoning** — A snooze is a promise about time, so it should name the time (Gmail, Superhuman and Spark all
+do) and keep it on every device. The one-click default keeps Later as fast as before; the picker is only for
+when tomorrow morning is wrong. Turning an email into a task is a handoff (Bellotti et al., "Taking Email to
+Task", CHI 2003): once the task exists, the email has done its job. Cognitive-forcing research (Buçinca et al.
+2021) says the costly mistakes come from accepting an AI suggestion without looking; clearing a person's
+email is where that costs most, and the cheapest fix is to remove the shortcut, not the suggestion.
+
+**Alternatives considered** — Keeping 24 hours and only fixing the toast (still drifts across devices);
+"After my next meeting" and "Before my next meeting with this sender" presets (need calendar matching; left
+for later); a "Snoozed (n)" view (deferred to the backlog); a confirm dialog on AI archive (one more click
+people learn to dismiss); a setting to turn the safety off (not asked for; the row's button already exists).
+The task brief called the AI action "Trash", but email is archived, never deleted here (2026-12-11), so the
+guard applies to archive.
+
+**Tradeoffs** — A Later on a device that can't reach the server stays on that device. "Back from Later" rows
+jump to the top, out of newest-first order, on purpose. Almost all AI-triaged mail is from people (bulk mail
+isn't triaged), so the reply queue's one-click archive now shows mostly for automated senders.
+
+## 2026-12-16 — Overdue tasks get their own group; the tab title becomes a glance
+
+**Problem.** Late tasks were mixed into the P1→P4 list, so a three-day-old P4 sat below today's P1s and was easy to keep ignoring, and clearing several meant one menu per task. Separately, the dashboard lives in a pinned tab all day, but its tab said only "Morning Dashboard": you had to switch to it to learn the next meeting was in ten minutes.
+
+**Decision.**
+- **Overdue group (C12).** Late tasks fold into one "Overdue N" group above today's, oldest first (ties keep the P1→P4 order), like Todoist's Today view. It's open by default and its folded state is remembered per browser (localStorage `dashboard_overdue_open`); anything unreadable counts as open so late tasks never hide by accident. The header has "Reschedule all to today": one PATCH `date` per task through the normal task route (time and repeat kept), stopping at the first failure so nothing moves twice, then one undo that puts every date back. Beside it, "One by one" opens the morning Day review, the existing way to decide each task. The OverdueChip and the review banner are unchanged: they announce, the group is where the tasks are. Actions hide in privacy mode and when tasks aren't live.
+- **Tab title (C41).** While no Focus session exists, My day's tab reads like "Event in 12m · 2 due · 1 late" ("ends in" during an event), on the page's existing minute tick. Counts only is the default, so a shared screen shows no names; ⚙ Privacy → Tab title adds the event's name (cut at 24 characters) or turns it off. Privacy mode always uses counts. A part only shows when its source is live, the demo keeps the page's title, and Focus's countdown always wins.
+
+**Alternatives.** A Reschedule menu with Tomorrow / Next week / pick a day, as the research suggested: the Day review already offers those one task at a time, and "today" is the one-click batch most mornings need. Keeping P1 and deadline rows visible while the group is folded: folding is a deliberate choice, so it hides everything and the count stays in the header. A favicon dot and the app badge (also in C41): left for later, since the title alone covers the glance. Putting the event name in by default: rejected for screen sharing.
+
+**Tradeoffs.** On mornings with late tasks, "overdue" now shows in three places (banner, chip, group header), but each does a different job. Batch reschedule moves tasks one request at a time, which is slower than a bulk call but goes through the same checked route as every other task write. Next writes its metadata title back after hydration and refreshes, so the glance watches `<head>` and puts itself back.
+
+
+## 2026-12-16 — AI lines are screened for injected content; drafts with [placeholders] can't be saved
+
+**Problem.** The AI's one-line summaries and reasons are written by a model that just read an untrusted email. Hidden text in a message can make a summary say "Security alert: call 1-800-…" in the dashboard's own voice (0DIN's Gemini summary phishing disclosure, research C73). Separately, the drafter is told to write "[new date]" rather than invent facts, so a reply or follow-up draft could reach Gmail drafts with holes in it, one click from Send (C74).
+
+**Decision.**
+- `lib/llm/summary-guard.ts` (pure) drops a summary or reason that names a phone number, link or email address the message doesn't contain, or that uses urgent security or payment language (verify your account, wire, gift card, one-time code, account locked, act now…). Summaries are also dropped when they only repeat the preview. It runs in `parseTriage`, `parseNudge` (against my own sent message), `parseClarify`'s reason, and again in `attachTriage` against the text the row actually shows, so entries stored before the screen, or saved by Claude through the MCP, are checked too.
+- A held summary is stored as `summaryHeld`, so the background pass doesn't ask the model again on every render.
+- The "AI" kicker on a message row says "AI summary · may be wrong" on hover and to screen readers.
+- `lib/draft-placeholders.ts` finds `[...]`, `{name}`, `<your name>`, `(insert …)`, TODO/FIXME/XXX, `___` and lorem ipsum. Both draft editors list them as highlighted chips under the text (a click selects the spot), Save stays off until they're gone, and `/api/replies/[id]/draft/save` refuses with 422 too.
+
+**Reasoning.** Drop, don't edit: a line with a hole ("Call  to confirm") reads worse than no line, and the sender's own text is right above it. Alarm words are refused even when the email contains them, because injected text lives in the email; a real security email is still readable in its preview. Contacts are allowed when the message has them, since "Dana wants a call back on 555-…" is useful.
+
+**Alternatives.** Rewriting suspicious lines; a second model call as a classifier (cost, and it reads the same injection); hiding all AI lines behind a click. For drafts: highlighting inside the textarea with a mirrored backdrop (fragile across fonts and scroll), or warning but allowing the save.
+
+**Tradeoffs.** Some genuine summaries are lost (a real "verify your email" sign-up, a phone number only in the body). "TBD" and lowercase "todo" aren't placeholders: they're normal writing. Markdown links and `[1]` footnotes aren't flagged.
+
+## 2026-12-16 — Export and import this browser's settings and saved state (C82)
+
+**Problem.** Settings live in a cookie and the rest (health check-ins, hidden banners, snoozes, alerts, Clarify's "later") in localStorage, so every device and every fresh browser starts over, and clearing site data loses check-ins for good.
+
+**Decision.** Settings → About & advanced → Back up settings: **Export** downloads one versioned JSON file (`lib/backup.ts`) with the saved settings and every `dashboard_*` key the page reads. **Import** reads a file, runs each part through the parser that key already uses (`readStoredSettings`, `readHealthJournal`, `readLater`, each reader's own shape check), lists what would change in words, and applies it on a click. The page then reloads, because several cards hold these values in memory, and offers "Undo import" from a per-tab snapshot in sessionStorage.
+
+**Reasoning.** Import only adds or replaces, never removes: a part the file lacks is left alone, so an export from a device with no check-ins can't wipe this one's. The preview shows labels and counts ("Hidden all-day banners: Nothing → 3 items"), never the stored keys, which can hold event names. Nothing from the server goes in the file: no keys, tokens, mail, tasks or events.
+
+**Alternatives.** Server sync (Redis): convenient, but it moves browser-only data (health check-ins) to the server, which this project avoids. Passphrase encryption and a `?preset=` link (both in the research write-up): later, if wanted. Undo through the normal toast: lost on the reload that makes cards read the new values, hence the sessionStorage snapshot.
+
+**Tradeoff.** `dashboard_alerted` (alerts already shown today) stays out; importing it could silence an alert.
+
+## 2026-12-16 — MCP access log and a separate read-only token (C66)
+
+**Problem.** Claude can write Todoist tasks through the MCP when writes are on, but nothing showed what it called, and every client held the one token that could write.
+
+**Decision.** Every tool call goes into a content-free log (`lib/mcp/access-log.ts`): time, tool, caller, ok or failed, and for a Todoist write the task id. Never arguments, results or text. 14 days, capped at 200, in Redis or `.data/`. Settings → Connections shows "Claude · last 20 calls". `DASHBOARD_MCP_READ_TOKEN` is an optional second token that only gets the read tools, whatever `DASHBOARD_MCP_WRITES` says. It's checked first, so setting both to the same value makes that token read-only (fail closed).
+
+**Reasoning.** OWASP's MCP guidance and the "lethal trifecta" argument: an agent that reads third-party text and can write should hold write power only where it's needed, and its actions should be reviewable. The task id is the one detail kept, so a surprising write can be found and reversed in Todoist.
+
+**Alternatives.** Undo buttons on write rows (C66's write-up): left for later; the ids make manual undo possible today. Logging refused (401/403) requests: skipped, since anyone can send them and each would cost a store write on a public MCP deployment. Writes behind a click (C67): conflicts with the opt-in write switch the owner chose; the token split covers most of the risk.
+
+## 2026-12-16 — Quick Add: press Q, type one line, Todoist parses it
+
+**Problem / trigger** — Capturing a task is the most frequent action on the page, and it took the most
+clicks: "+ Add task" opens the full composer, where date, priority and project are each their own chip and
+menu. Ramble covers speech but needs the AI model. Todoist's own app has a one-line Quick Add ("Call dentist
+tomorrow 3pm p2 #Personal") that its users already type from muscle memory.
+
+**Decision** — Press Q anywhere (or ⌘K → "Add a task") for a one-line box. The line goes to a new
+`POST /api/tasks/quick`, which hands it to Todoist's own quick-add endpoint, so Todoist does the real parsing.
+Before Enter, chips preview what the words will set (date, P1–P3, #project, /section, @label, {deadline}),
+from a small pure parser (`lib/quick-add.ts`) that mirrors Todoist's tokens. After adding, the toast says
+what Todoist actually saved ("Added “Call dentist” · Dec 17 3:00 PM · P2"), read from Todoist's answer, and
+Undo deletes the task just made.
+
+**Reasoning** —
+- *Todoist stays the parser.* A second date parser would drift from Todoist's and save the wrong day. The
+  preview only reads, and the toast reports Todoist's own result, so a guess the preview got wrong is visible
+  at once and is one Undo away.
+- *The date chip shows the phrase, not a computed day.* Working out "next friday" locally would be a claim
+  the dashboard can't back; the phrase plus the toast's real date is honest.
+- *Undo deletes.* The undo rules keep a confirm on deleting an existing task because that can't be reversed.
+  A task created eight seconds ago is different: deleting it returns things exactly as they were, the same
+  undo Clarify already uses for the tasks it creates. Closing it instead would leave a completed stray.
+- *Q, not ⌘K.* ⌘K is already the command menu, and browsers own many modifier shortcuts. Q is Todoist's
+  own key. It's ignored inside fields, with a modifier, on key repeat and while any dialog or popover is open.
+- *The preview is conservative.* Abbreviated weekdays only count after "next/this/on" ("Buy sun cream" is
+  not a Sunday), and short forms like "tom" are left out ("Call Tom"). A missed chip costs nothing, since
+  Todoist still reads it; a wrong one would mislead.
+
+**Alternatives** — Our own parser writing structured fields (drifts from Todoist, more to maintain); the
+LLM (needs a key, slower, and not needed for a syntax Todoist already parses); a persistent capture field on
+the task card (takes room on the first screen for something a key can summon).
+
+**Tradeoffs** — The preview can miss phrases Todoist understands (the toast shows them). Quick Add only
+exists where Todoist is set up and privacy mode is off, like every other way of adding a task. Health gained
+the undo toast so Q works there too.
+
+## 2026-12-16 — Warn before Google's weekly sign-in ends; exact fixes for sign-in errors; a Test button per connection
+
+**Problem / trigger** — A Google app left in Testing (what the setup guide tells newcomers to do) gets sign-ins that
+Google ends 7 days after consent. The dashboard only noticed once reads failed: in week one, a newcomer's calendar
+and mail cards broke with a generic "Reconnect Google". Sign-in errors were worse: the callback put Google's raw
+error text in the address bar and every cause read the same, though `redirect_uri_mismatch`, `invalid_client`, a
+test-user `access_denied` and a disabled API each have one specific fix. And Settings → Connections could only
+say what the last page render saw; there was no way to ask "does this work right now?".
+
+**Decision** —
+- The token store keeps `connectedAt` (the consent time; a refresh carries it over; older records lack it and get
+  no warning). From day 6 to day 7 My day shows one quiet line in the source notice: "Google sign-in ends tomorrow
+  at 9:05am · Reconnect · Why?". Settings → Connections shows the sign-in's age under the Google heading.
+- Past day 7 nothing is said: a Testing sign-in would have failed by then, so one still working means the app is
+  published or Personal. `GOOGLE_OAUTH_PUBLISHED=true` silences the day-6 line for those from the start.
+- `lib/google/sign-in-help.ts` maps each OAuth cause to one exact fix sentence and the setup-guide section. The
+  callback only ever puts a known code in the URL (`?google=error:<code>`); My day's notice and Settings show the
+  fix. A Calendar/Gmail 403 `SERVICE_DISABLED` becomes its own error ("enable the API"), not a reconnect.
+- Each Connections row shows "Needs attention" with the cause and fix, "last worked N ago" through failures, and a
+  **Test** button: one small read-only call (`POST /api/connections/test`, same-site only, 20 a minute, demo off),
+  whose answer is in words — never a token, body or raw error — and is recorded like a page read.
+- SETUP.md 5.6 explains the 7 days and the two ways out (a Personal project for new apps; publishing), citing
+  Google's pages and saying what we haven't verified.
+
+**Reasoning** — The cheapest moment to reconnect is the day before it breaks, not after a morning of empty
+cards. One line, no modal, no colour alarm: it's a chore, not an incident. Exact fixes matter most to newcomers,
+who can't map "invalid_client" to a field in Google Cloud. A Test button replaces "reload My day and look",
+and keeping "last worked" separates a fresh failure from a long-dead connection.
+
+**Alternatives** — Asking Google whether the app is in Testing (no API for it). Warning from day 1 or showing a
+countdown everywhere (nagging; most days nothing needs doing). Making Personal the setup default (Google says an
+existing app can't switch and we couldn't verify every account type, so it's documented as an option). Testing
+every source on page load (costly, and Settings is deliberately cheap).
+
+**Tradeoffs** — A published app connected without the env var sees one day of an unneeded warning per
+reconnect. A sign-in made before this change shows no warning until the next reconnect. Test records live in
+this server's memory like page reads, so another instance may not show them.
+
+## 2026-12-16 — Last good data "as of", and the auto-refresh waits while you're mid-action
+
+**Problem / trigger** — Two ways the page let the user down at the moment they looked at it. (1) A single
+failed read (Todoist or Google timing out for one refresh) blanked the task or calendar card into an error,
+even though the same data had loaded a minute earlier. (2) The 60-second `router.refresh()` fired whenever
+it came due, so a row could move under the cursor between aiming and clicking, or the list could re-sort
+behind an open task editor. Research candidates C64 and C43.
+
+**Decision** —
+- **Last good data.** Each instance keeps the newest live read of today's tasks and today's calendar in
+  server memory (`lib/last-good.ts`, one copy per slice, scoped to the day and timezone). When a later read
+  fails, the card shows that copy, dimmed, with the tag "As of 9:12am" in place of "Not loading". The
+  source notice at the top still names the failure. The slice stays `mock`, so everything that needs
+  current data (conflict chips, event alerts, editing and dragging, AI, the MCP) still treats it as
+  missing. The task rows are `inert`, so nothing can be checked off or moved from an old copy. After 3
+  hours the copy is dropped and the card shows its error, as before.
+- **Refresh hold.** `AutoRefresh` asks `lib/refresh-hold.ts` before each refresh. It waits while a popover,
+  confirm dialog or opened message is up (explicit holds through `useRefreshHold`), while the pointer is
+  pressed, during an HTML drag, while focus is in a text field, and for 2 seconds after any input. When
+  that clears, the waiting refresh runs within half a second. If nobody has touched the page for 5
+  minutes, a hold is treated as forgotten and the refresh runs anyway.
+
+**Reasoning** — A morning glance is worth more with nine-minute-old tasks clearly labeled than with an
+empty card. "Nothing fails quietly" still holds: the label, the dimming and the notice all say the data
+is old. RAM only, like the Hevy cache, because mail, tasks and events must never be persisted. The demo
+returns before any of this runs, so it never shows. For the refresh, waiting for the user follows WCAG
+2.2.2 (content that updates on its own shouldn't move while someone is using it). Holding until the user
+is done is simpler and more predictable than diffing rows.
+
+**Alternatives considered** — Redis or disk for the last good copy (rejected: it would persist personal
+data). Showing old rows without a label (rejected: they would look current). Keeping the data but leaving
+writes on (rejected: you could act on a task that has changed since). A fixed cap that forces the refresh
+after N minutes even while you're typing (rejected: it brings back the shuffle; the idle release covers a
+forgotten hold). A "3 new · show" pill and a ⚙ live-updates setting (deferred: the hold fixes the shuffle
+on its own).
+
+**Tradeoffs** — The copy is per server instance, so on Vercel a failure on a cold instance still shows the
+error. Week-ahead, all-day banners and mail don't fall back. A page left with a popover open refreshes only
+after 5 idle minutes.
 
 ## 2026-12-16 — The theme default follows the device (System), not Daylight
 
@@ -2820,6 +3031,7 @@ of history for focus on what's ahead. The tint is deliberately faint,
 especially in dark mode. Only checked at night (everything past): the
 now/soon states and day/dusk colours were verified by forcing classes, not
 by waiting for them.
+
 ## 2026-10-28 — Email to task, and an expanded week
 
 **Problem** — "What did I miss?" ends in a dead end: an email that needs doing
@@ -4614,6 +4826,7 @@ Decision: add a shared weekly timeline with aligned training, protein, sleep and
 Keep the FatSecret adapter honest: until user delegation is available it returns an authorization-pending state and no nutrition records, without token requests during every render. Missing diary days remain null, not zero or assumed fasting. Manual sleep is aligned to its check-in date (the preceding night), with this convention visible. Standalone water overrides historical check-in water for the same date. Training availability and sample provenance remain explicit. Coverage describes logged data, not adherence or causation.
 
 Alternatives: fabricate a nutrition demo, block all UI work on missing diary credentials, or infer targets from workouts. Instead, complete the unified UX and typed data boundary now, while keeping the external authorization requirement visible. Tradeoff: nutrition plots and meal rows remain empty in the real dashboard until a genuinely authorized diary adapter is implemented. This phase is the integrated presentation and data contract, not a completed personal FatSecret sync.
+
 ## 2026-11-07 — No "Focus 25" button on the calendar
 
 **Problem.** The calendar header carried a "Focus 25" button next to Now/Next. It was never
@@ -5006,6 +5219,7 @@ page's hover language.
 **Tradeoffs.** Hovered fills look a little heavier in light and a little paler in dark than
 before. Dark's faint text is slightly brighter everywhere, which slightly narrows the gap between
 faint and soft text.
+
 ## 2026-12-11 — Follow-up: personal mail shows the last 14 days
 
 **Problem.** With Promotions and Social left out and no age limit, the personal list still read as
@@ -5177,3 +5391,72 @@ touch); moving Health into the ⌘K menu only (already there, but not a visible 
 
 **Tradeoffs.** Health and Settings are one click deeper from My day (⚙ → Health) and no longer visible at a glance;
 My day has no on-screen sign that a Health page exists until the ⚙ menu is opened.
+
+## 2026-12-16 — Join from the calendar's readout; unanswered invites hold no time
+
+**Problem.** Joining a call meant opening the event card and finding its link, several times a day; the Join pill
+lived only on the archived `PlanCard`. Separately, an invitation not yet answered counted exactly like an accepted
+meeting: it raised conflicts against meetings already accepted, turned turnarounds "tight", ate the free gaps and
+pushed days to "heavy". Google itself treats invitations needing a response separately.
+
+**Decision.** Join: the Now/Next readout gets a filled Join pill from ten minutes before a meeting with a call link
+until it ends, and `j` opens it (ignored in fields, dialogs and with modifiers). If the readout shows a different
+event (back to back: "Now Deep work", the Standup starting in 9 minutes) the pill names the call: "Join Standup".
+Only https links on known meeting hosts are used (`lib/meeting-link.ts`: Google's Meet link, its conference entry,
+then a Zoom/Teams/Meet/… URL in the location or description), since the key opens it in one press. Invites:
+`AgendaEvent.response` carries your own answer; `needsAction` is handled like `free` (`takesTime` in
+`lib/event-status.ts`): out of conflicts, tight turnarounds, free gaps, booked hours and the Clarify clash checks.
+It's drawn with a dashed edge and a faint ink hatch (tokens only, every palette, no blue), still gets the readout
+and Join, and the event card says "Not answered yet. Going?" above Yes / No / Maybe (`sendUpdates=none`), now with
+Undo that restores the previous answer.
+
+**Reasoning.** Function first: Join is the most frequent calendar action and costs nothing to show near the time.
+An unanswered invite is a question, not a commitment, so it shouldn't produce false conflicts; answering it is one
+click from the block. Maybe stays busy: it's a soft yes, and hiding it would hide real clashes.
+
+**Alternatives.** Join on every block (noise all day); a separate "Invites N" chip (deferred; the hatch already
+marks them in place); a setting to count tentative as free (deferred until it's asked for); outlined vs hatched
+for different answers (one look is easier to learn).
+
+**Tradeoffs.** A link on an unknown host (a company's own video tool) gets no Join pill or key, and no "Join call"
+row in the card; the event still opens in Google Calendar. An unanswered invite that overlaps an accepted meeting
+shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
+hatched too but can't be answered here.
+
+## 2026-12-16 — "Since you last looked" line, and a glance line under Ambient's clock
+
+**Problem.** Coming back to the dashboard after an hour, nothing said what had changed: every count looked the same
+whether it was new or had sat there all morning (research C42). Ambient, the full-screen clock, was decorative: left
+up on a spare screen it couldn't tell you a meeting was about to start or that something needed you (C36, C44).
+
+**Decision.**
+- *Since you last looked.* The browser keeps one small snapshot in localStorage (`dashboard_last_look`): when the
+  page was last visible and short FNV hashes of the ids it showed (messages, today's events with their start/end,
+  open tasks). After 30 minutes or more away (and under three days), one dismissible line appears under the source
+  notice: "Since 2:10pm: 2 new messages, 1 event moved, 3 tasks done or moved." When nothing changed it says
+  "nothing new". Only live slices are compared, events and tasks only within one day, and on a tab return the line
+  waits for the refresh (or 8s) so it never compares stale data with itself. Off in privacy mode and the demo.
+- *Ambient glance.* One low-contrast line under the clock's date: the next event as relative time ("Standup in
+  12 min", or "Review · 30 min left" while it's on) and the attention strip's rolled-up count ("3 need you", the
+  same `attentionChips()` total, minus "It's fine" conflicts and snoozed replies). At 10 minutes or less to a start
+  the line steps up — full strength, larger, bold, with an accent bar — statically: no animation, no sound. Each half
+  shows only when its data is live (never in the demo or after a failed read). Tapping the event leaves Ambient and
+  opens its detail card; tapping the count leaves and focuses the Messages/attention strip; tapping anywhere else
+  still just exits. ⚙ Privacy → **Ambient glance**: Names and times (default), Times only ("Next event in 12 min"),
+  or Off. A `?now=` preview now holds Ambient at that hour, so the glance can be previewed.
+
+**Reasoning.** Peripheral displays work when change is visible and the rest stays quiet (Matthews; Weiser & Brown):
+one line of deltas and one line of "what's next" beat re-scanning every card. Hashing ids keeps the snapshot useless
+to anyone reading storage, and storing times only for events is what lets "moved" be told apart from "new". "Done
+or moved" is honest: a task leaving today's list may have been rescheduled, and the snapshot can't tell which.
+The accent goes on a bar, not the text, so the step-up reads on every sky. Times only is for an Ambient screen
+others can see, without switching the whole page into privacy mode.
+
+**Alternatives.** Marking each changed row with an accent (more precise, but touches every card and gets noisy;
+deferred); a server-side "last seen" (would follow you across devices, but means storing activity on the server);
+the full C44 salience ladder and a needs-you line on the main page (duplicates the Messages strip and chips, which
+already sit on the first screen); a gentle pulse or chime near a meeting (rejected: calm, and reduced motion).
+
+**Tradeoffs.** The comparison is per browser: looking on the phone doesn't reset the laptop's line. Message rows
+from a Composio inbox that failed to read and then came back count as new. In Messages mode the count is the
+attention chips' (conflicts, tight turnarounds, overdue, personal replies, waiting on), not every Slack or work row.

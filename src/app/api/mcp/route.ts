@@ -1,28 +1,34 @@
 import { after, NextResponse } from "next/server";
 import { config } from "@/lib/config";
+import type { McpVia } from "@/lib/connections";
 import { mcpAccess } from "@/lib/mcp/access";
+import { logEntry, type McpLogEntry } from "@/lib/mcp/access-log";
+import { appendMcpLog } from "@/lib/mcp/access-log-store";
 import { recordMcpCall } from "@/lib/mcp/last-call";
 import { challengeHeader } from "@/lib/mcp/oauth";
 import { accessTokenOk, oauthConfig } from "@/lib/mcp/oauth-store";
 import { handleRpc, PARSE_ERROR } from "@/lib/mcp/protocol";
+import type { McpTool } from "@/lib/mcp/protocol";
 import { MCP_SERVER, toolsFor } from "@/lib/mcp/tools";
 
 /**
  * The dashboard's MCP server (Streamable HTTP, stateless, JSON answers). Read-only tools in
- * `lib/mcp/tools.ts`; who may call it in `lib/mcp/access.ts`. Nothing here is logged.
+ * `lib/mcp/tools.ts`; who may call it in `lib/mcp/access.ts`. Each tool call goes in the access log
+ * (`lib/mcp/access-log.ts`): time, tool, caller, ok or not, a task write's id; never arguments or results.
  */
 export const dynamic = "force-dynamic";
 
 /** Requests are a few hundred bytes; anything far bigger isn't an MCP client. */
 const MAX_BODY = 64 * 1024;
 
-type Caller = { via: "token" | "chat" };
+type Caller = { via: McpVia };
 
 /** Who's calling, or the response that turns them away. */
 async function caller(request: Request): Promise<Caller | NextResponse> {
   const oauth = oauthConfig();
   const access = mcpAccess(request.headers, {
     token: config.mcp.token,
+    readToken: config.mcp.readToken,
     oauth: Boolean(oauth),
     remote: config.mcp.remote,
     onVercel: Boolean(process.env.VERCEL),
@@ -50,7 +56,9 @@ async function caller(request: Request): Promise<Caller | NextResponse> {
 export async function POST(request: Request) {
   const who = await caller(request);
   if (who instanceof NextResponse) return who;
-  const tools = toolsFor(who.via);
+  // Each tool reports how its call went, for the access log.
+  let logged: McpLogEntry | null = null;
+  const tools = toolsFor(who.via).map((t) => watched(t, who.via, (e) => (logged = e)));
   const raw = await request.text();
   if (raw.length > MAX_BODY) return NextResponse.json({ error: "Too large." }, { status: 413 });
   let message: unknown;
@@ -63,8 +71,28 @@ export async function POST(request: Request) {
   // The Connections window shows when Claude last used a tool: only its name and the time.
   const called = calledTool(message, tools);
   if (called) after(() => recordMcpCall(called, who.via).catch(() => console.error("[dashboard] store · MCP last call: couldn't save")));
+  const entry = logged as McpLogEntry | null;
+  if (entry) after(() => appendMcpLog(entry).catch(() => console.error("[dashboard] store · MCP access log: couldn't save")));
   if (answer === null) return new NextResponse(null, { status: 202 });
   return NextResponse.json(answer, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** The same tool, telling `report` how its call went: only what `logEntry` keeps. */
+function watched(tool: McpTool, via: McpVia, report: (e: McpLogEntry) => void): McpTool {
+  const write = tool.annotations?.readOnlyHint === false;
+  return {
+    ...tool,
+    run: async (args) => {
+      try {
+        const result = await tool.run(args);
+        report(logEntry({ at: Date.now(), tool: tool.name, via, ok: true, write, args, result }));
+        return result;
+      } catch (err) {
+        report(logEntry({ at: Date.now(), tool: tool.name, via, ok: false, write, args, result: null }));
+        throw err;
+      }
+    },
+  };
 }
 
 /** The name of a known tool this request calls, if it is a tools/call. */
