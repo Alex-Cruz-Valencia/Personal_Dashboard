@@ -12,7 +12,8 @@
 import "server-only";
 import { config } from "@/lib/config";
 import { formatHour } from "@/lib/format";
-import { decimalHourForTimestamp, isoDateInZone, sameClockOnDay } from "@/lib/time";
+import { pickDoneToday, type CompletedItem, type DoneTask } from "@/lib/done-today";
+import { dayBoundsUtc, decimalHourForTimestamp, isoDateInZone, sameClockOnDay } from "@/lib/time";
 import type { ClarifyItem, Priority, Project, Section, Task, WeekTask } from "@/lib/types";
 
 const API = "https://api.todoist.com/api/v1";
@@ -574,4 +575,23 @@ export async function getWeekTasks(
     list.sort((a, b) => a.priority - b.priority || (a.dueHour ?? 99) - (b.dueHour ?? 99) || a.name.localeCompare(b.name));
   }
   return byDay;
+}
+
+/**
+ * What was finished today, for "N done today" and the night review's "Today in review". Read
+ * only: one GET of Todoist's completed tasks between the viewer's midnights (it pages at 200,
+ * which is plenty for a day).
+ */
+export async function getDoneToday(todayIso: string, timezone: string): Promise<DoneTask[]> {
+  if (!config.todoist.token) throw new Error("Todoist not configured");
+  const { timeMin, timeMax } = dayBoundsUtc(todayIso, timezone);
+  const query = `since=${encodeURIComponent(timeMin)}&until=${encodeURIComponent(timeMax)}&limit=200`;
+  const res = await fetch(`${API}/tasks/completed/by_completion_date?${query}`, {
+    headers: { Authorization: `Bearer ${config.todoist.token}` },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Todoist completed tasks responded ${res.status}`);
+  const page = (await res.json()) as { items?: CompletedItem[] };
+  return pickDoneToday(page.items ?? [], todayIso, timezone);
 }

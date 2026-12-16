@@ -234,7 +234,7 @@ function TaskDetailCard({
           className="taskedit__focus"
           onClick={() => {
             const m = task.durationMinutes && task.durationMinutes > 0 ? Math.min(120, Math.max(5, task.durationMinutes)) : 25;
-            focus.start(task.name, m);
+            focus.start(task.name, m, task.id);
             onClose();
           }}
         >

@@ -26,6 +26,9 @@ import { HighlightPin } from "./Highlight";
 import { freeSpans } from "@/lib/attention";
 import { SourceMark } from "./SourceMark";
 import { usePrivacy } from "./Privacy";
+import { ResumePrompt } from "./ResumePrompt";
+import { resumeNoteOf } from "@/lib/resume-note";
+import { doneTodayLabel, type DoneTask } from "@/lib/done-today";
 
 interface TaskListProps {
   /** Extra controls in the header (PROTOTYPE: the overdue chip). */
@@ -51,9 +54,11 @@ interface TaskListProps {
   agenda: AgendaEvent[];
   /** The calendar is live, so a task can be dragged onto it. */
   canPlan: boolean;
+  /** What was finished today (Todoist), for the faint "N done today"; null when not read. */
+  doneToday?: DoneTask[] | null;
 }
 
-export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
+export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan, doneToday = null }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -61,6 +66,8 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
   const [error, setError] = useState<string | null>(null);
   const reviewing = useReviewOpen();
   const privacy = usePrivacy();
+  const [showDone, setShowDone] = useState(false);
+  const doneLabel = doneTodayLabel(doneToday?.length ?? 0);
 
   // Sample tasks keep their reference labels ("EOD"); live ones follow ⚙ Time.
   const use24 = use24Hour(settings); // a plain function, but named like a hook: call it unconditionally
@@ -164,6 +171,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
     const canCheck = Boolean(id) && !isBusy && !isDone;
     const task = tasks.find((x) => x.id === id);
     const block = blocked.get(id);
+    const resume = resumeNoteOf(task?.description);
     return (
       <li
         key={id || `task${i}`}
@@ -217,6 +225,11 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
           }}
         >
           <div className="task__name">{t.name}</div>
+          {resume ? (
+            <div className="task__resume">
+              <span aria-hidden>↪</span> {resume}
+            </div>
+          ) : null}
           <div className="task__meta">
             {t.dueShown ? <span className="task__when">{t.dueShown}</span> : null}
             {block ? <span className="task__block">{formatHour(block.start, use24)} on calendar</span> : null}
@@ -246,7 +259,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
     const mode = reviewMode(nowHour, settings.windDown);
     return (
       <section className="card column--tasks">
-        <DayReview tasks={reviewTasks(tasks, mode)} allTasks={tasks} mode={mode} todayIso={todayIso} nowHour={nowHour} tomorrow={tomorrow} use24={use24} onExit={() => setReviewOpen(false)} />
+        <DayReview tasks={reviewTasks(tasks, mode)} allTasks={tasks} mode={mode} todayIso={todayIso} nowHour={nowHour} tomorrow={tomorrow} use24={use24} doneToday={doneToday} onExit={() => setReviewOpen(false)} />
       </section>
     );
   }
@@ -263,6 +276,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
         <StaleTag source={source} asOf={asOf} timezone={timezone} use24={use24} />
       </div>
       <div className="card__body">
+        {privacy || source === "mock" ? null : <ResumePrompt tasks={tasks} />}
         {failed ? (
           <p className="card__error" role="alert">
             Couldn&rsquo;t load your tasks from Todoist. {loadError ?? "See the notice above."}
@@ -322,11 +336,26 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
           {todayRows.map(row)}
         </ul>
         {error ? <p className="tasks__error">{error}</p> : null}
+        {showDone && doneLabel && doneToday ? (
+          <ul className="tasks__donelist" aria-label="Done today">
+            {doneToday.map((d) => (
+              <li key={d.id} className="tasks__doneitem">
+                <span className="tasks__donename">{d.name}</span>
+                <span className="tasks__donewhen">{formatHour(d.at, use24)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       {/* Privacy mode: nothing to add or sort here, just the list as it stands. */}
       {privacy ? null : <div className="tasks__adds">
         <AddTask theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} />
         {ai && source === "live" ? <RambleButton theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} /> : null}
+        {doneLabel ? (
+          <button type="button" className="tasks__add tasks__done" aria-expanded={showDone} onClick={() => setShowDone((s) => !s)}>
+            {doneLabel}
+          </button>
+        ) : null}
         {clarifyCount ? (
           <button type="button" className="tasks__add tasks__clarify" title={`${clarifyCount} in your Inbox and to-do emails to go through`} onClick={() => setClarifyOpen(true)}>
             Clarify

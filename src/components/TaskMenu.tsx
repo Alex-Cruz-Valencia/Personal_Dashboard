@@ -8,6 +8,7 @@ import { blockedTasks, minutesLabel, taskMinutes } from "@/lib/plan";
 import { loadTaskMeta, type TaskMeta } from "@/lib/task-meta";
 import { changeText, revertPatch } from "@/lib/task-undo";
 import { offerUndo, write } from "@/lib/undo";
+import { askResume } from "@/lib/resume-prompt";
 import type { Theme } from "@/lib/settings";
 import type { AgendaEvent, Project, Section, Task } from "@/lib/types";
 import { Popover } from "./Popover";
@@ -281,6 +282,15 @@ export function TaskMenu({
             ) : null}
             <Group>
               <Item icon={<IconDeadline />} label="Deadline" keys="D" onClick={() => setView("deadline")} />
+              <Item
+                icon={<IconResume />}
+                label="Where I left off…"
+                title="One line on the task's next step, saved to its description"
+                onClick={() => {
+                  askResume({ id, name: task.name });
+                  onClose();
+                }}
+              />
               <Item icon={<IconAlarm />} label="Reminders" keys="↗" title="Reminders are set in Todoist" onClick={() => openTodoist(`task/${id}`)} />
               {planning ? <Item icon={<IconCalendar />} label="Put on calendar…" keys="C" onClick={() => setView("calendar")} /> : null}
             </Group>
@@ -949,6 +959,13 @@ const S = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "
 
 const IconCalendar = () => (
   <svg {...S}><rect x="4" y="5.5" width="16" height="14" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /><path d="M12 13v3.5M10.25 14.75h3.5" /></svg>
+);
+
+const IconResume = () => (
+  <svg {...S}>
+    <path d="M9 7l-4 4 4 4" />
+    <path d="M5 11h9a5 5 0 0 1 5 5v1" />
+  </svg>
 );
 
 const IconEdit = () => (
