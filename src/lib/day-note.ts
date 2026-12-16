@@ -22,13 +22,15 @@ export interface DayNoteOptions {
   /** From this hour the note only suggests winding down (settings.windDown). */
   windDown?: number;
   use24?: boolean;
+  /** The day's one thing: the note names it instead of choosing a task itself, while it's still open. */
+  highlight?: { taskId: string } | null;
 }
 
 export function deterministicDayNote(
   nowHour: number,
   tasks: Task[],
   agenda: AgendaEvent[],
-  { style = "timely", dayEnd: lastHour = 22, windDown = WIND_DOWN_HOUR, use24 = false }: DayNoteOptions = {},
+  { style = "timely", dayEnd: lastHour = 22, windDown = WIND_DOWN_HOUR, use24 = false, highlight = null }: DayNoteOptions = {},
 ): string {
   // From wind-down on, the note stops pointing at work at all — and before
   // it, free time only counts up to wind-down, not the end of the day.
@@ -38,15 +40,23 @@ export function deterministicDayNote(
   const firstMeeting = agenda
     .filter((e) => e.kind === "meeting" && e.start > nowHour)
     .sort((a, b) => a.start - b.start)[0];
-  // Best task to point at: urgent, then normal, then someday — only an
+  // The picked one thing comes first, while it's still on today's list.
+  const picked = highlight ? tasks.find((t) => t.id === highlight.taskId) : undefined;
+  // Otherwise the best task to point at: urgent, then normal, then someday — only an
   // empty list leaves the note without one.
   const topTask =
+    picked ??
     tasks.find((t) => t.priority === 1) ??
     tasks.find((t) => t.priority === 2) ??
     tasks[0];
   // No quotes around names (they read heavy); the task is wrapped in
   // **…** so HelloCard can set it in bold — see `splitNote`.
-  const task = topTask ? `**${topTask.name.replace(/\*\*/g, "")}**` : "";
+  const bold = topTask ? `**${topTask.name.replace(/\*\*/g, "")}**` : "";
+  const task = picked ? `your one thing, ${bold}` : bold;
+  // Mid-sentence the aside closes with a comma.
+  const taskMid = picked ? `${task},` : bold;
+  // Plain style says what it is: "top priority" for the list's pick, "one thing" for yours.
+  const top = picked ? "one thing" : "top priority";
 
   if (firstMeeting) {
     const window = minutesLabel(Math.max(1, Math.round((firstMeeting.start - nowHour) * 60)));
@@ -66,7 +76,7 @@ export function deterministicDayNote(
       case "gentle":
         return `${window} until ${meeting}. Good time for ${task}.`;
       case "plain":
-        return `${window} until ${meeting}; top priority is ${task}.`;
+        return `${window} until ${meeting}; ${top} is ${bold}.`;
       default:
         return fits
           ? `${window} before ${meeting} — focus on ${task}.`
@@ -95,18 +105,18 @@ export function deterministicDayNote(
   if (free === 0) {
     switch (style) {
       case "gentle":
-        return `Wind down when you can — ${task} will keep for tomorrow.`;
+        return `Wind down when you can — ${taskMid} will keep for tomorrow.`;
       case "plain":
-        return `Day's nearly over; top priority is still ${task}.`;
+        return `Day's nearly over; ${top} is still ${bold}.`;
       default:
-        return `The day's almost done — ${task} is still open.`;
+        return `The day's almost done — ${taskMid} is still open.`;
     }
   }
   switch (style) {
     case "gentle":
       return `The rest of the day is yours. Start with ${task}.`;
     case "plain":
-      return `No meetings left; your top priority is ${task}.`;
+      return `No meetings left; your ${top} is ${bold}.`;
     default:
       return taskMinutes(topTask) <= free
         ? `${minutesLabel(free)} free until ${until} — focus on ${task}.`
