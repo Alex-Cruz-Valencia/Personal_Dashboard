@@ -356,6 +356,9 @@ export interface DashboardData {
    *  configurable start (see `DashboardSettings.weatherStart`). */
   weatherArc: ArcWindow;
   sources: SourceStatus;
+  /** A failed slice showing its last good read instead (`lib/last-good.ts`): when that read was
+   *  (epoch ms). Only set on a `mock` slice; never in the demo. */
+  asOf?: { tasks?: number; calendar?: number };
   /** Every read that failed this render: what's missing, why, and the fix. Empty in demo mode. */
   issues: SourceIssue[];
   /** Google is configured but its stored connection is dead (revoked or

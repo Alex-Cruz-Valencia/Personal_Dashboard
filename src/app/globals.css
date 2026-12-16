@@ -591,6 +591,10 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .card__head .stale-tag { margin-left: 8px; }
 .stale-tag--link { text-decoration: none; cursor: pointer; }
 .stale-tag--link:hover { text-decoration: underline; }
+/* Last good data: the read failed, so the card shows its previous read under "As of 9:12am".
+   The rows stay readable but dimmed, and the task list is inert (no writes on old rows). */
+.stale-tag--asof { text-transform: none; letter-spacing: 0; font-size: 11px; }
+.tasks--stale, .vcal--stale .vcal__event, .vagenda--stale .vagenda__body { opacity: 0.66; }
 
 /* The page-wide version: a source is down and some of what's below is made up. */
 .source-notice {
