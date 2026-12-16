@@ -586,7 +586,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
       </div>
       {source === "mock" ? (
         <p className="card__error vcal__error" role="alert">
-          Couldn&rsquo;t load today&rsquo;s events from Google. {error ?? "See the notice above."}
+          Couldn&rsquo;t load today&rsquo;s events. {error ?? "See the notice above."}
         </p>
       ) : null}
       {allDay.length ? (

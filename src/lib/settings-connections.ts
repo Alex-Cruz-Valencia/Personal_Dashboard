@@ -51,6 +51,7 @@ export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Pr
   const configured: Record<SourceId, boolean> = {
     todoist: features.todoist,
     calendar: features.google,
+    ical: features.ical,
     gmail: features.google,
     slack: features.composio && Boolean(config.composio.slack),
     workMail: features.composio && Boolean(config.composio.workMail),

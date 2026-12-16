@@ -361,6 +361,9 @@ export interface DashboardData {
   /** Google is configured but its stored connection is dead (revoked or
    *  expired refresh token) — the cards offer a "Reconnect" link. */
   googleReconnect: boolean;
+  /** Events can be dropped, edited and planned here: Google's calendar is live. False with only a
+   *  read-only calendar link (`ICAL_URLS`); left out in the demo. */
+  calendarWritable?: boolean;
   /** Today + the next six days; null when neither calendar nor tasks are connected. */
   week: WeekDay[] | null;
   /** AI features are available (model + Google both configured). */

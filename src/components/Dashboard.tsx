@@ -55,6 +55,8 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
   // Messages replaces "Needs attention" once Composio is set up; `?comms=preview` shows it with sample rows,
   // `?comms=clear` with none (its rows are only left out of this render; nothing is archived or marked read).
   const comms = data.comms || commsPreview || commsClear;
+  // A calendar made only of read-only links (ICAL_URLS) can't take drops or edits.
+  const calendarWritable = data.sources.calendar === "live" && data.calendarWritable !== false;
   // "timed" resolves to light or dark by the sun for this render; AutoRefresh's
   // minute re-render flips it at sunrise / sunset. The panel still sees the choice.
   // Picking Night under ⚙ Sky time always shows the dark page, since that's what the night sky is made for.
@@ -90,7 +92,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
       today={data.today}
       settings={settings}
       frozen={frozen || data.today.preview === true}
-      editable={data.sources.calendar === "live" && !privacy}
+      editable={calendarWritable && !privacy}
       source={data.sources.calendar}
       reconnect={data.googleReconnect}
       tomorrow={tomorrow}
@@ -99,7 +101,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
     />
   );
   const taskCard = (
-    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={calendarWritable && !privacy} />
   );
   return (
     <PrivacyProvider on={privacy}>

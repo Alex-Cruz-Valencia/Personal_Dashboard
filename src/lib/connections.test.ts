@@ -22,6 +22,7 @@ describe("issueConnection", () => {
     expect(issueConnection(issue({ service: "composio", what: "School calendar" }))).toBe("schoolCalendar");
     expect(issueConnection(issue({ service: "composio", what: "Slack messages" }))).toBe("slack");
     expect(issueConnection(issue({ service: "store", what: "Conflicts marked fine" }))).toBe("storage");
+    expect(issueConnection(issue({ service: "ical", what: "Calendar link 2" }))).toBe("ical");
   });
 });
 

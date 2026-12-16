@@ -118,7 +118,7 @@ function CalendarAgenda({
       </div>
       {source === "mock" ? (
         <p className="card__error" role="alert">
-          Couldn&rsquo;t load today&rsquo;s events from Google. {error ?? "See the notice above."}
+          Couldn&rsquo;t load today&rsquo;s events. {error ?? "See the notice above."}
         </p>
       ) : (
         <div className="vagenda__body">

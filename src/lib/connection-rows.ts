@@ -26,9 +26,10 @@ export interface SourceMeta {
   switchable: boolean;
 }
 
-export type GroupId = "google" | "tasks" | "composio" | "health" | "other";
+export type GroupId = "google" | "links" | "tasks" | "composio" | "health" | "other";
 export const GROUPS: readonly { id: GroupId; title: string; blurb: string }[] = [
   { id: "google", title: "Google", blurb: "Your personal calendar and mail, through one Google sign-in." },
+  { id: "links", title: "Calendar link", blurb: "Read-only events from a secret iCal address (Google, Apple or Outlook). No sign-in; the quick way to see your calendar." },
   { id: "tasks", title: "Tasks and notes", blurb: "" },
   { id: "composio", title: "Work and school, through Composio", blurb: "Accounts already connected in your Composio project. Read, mark read and archive only." },
   { id: "health", title: "Health", blurb: "Read on the Health page only." },
@@ -39,6 +40,7 @@ const COMPOSIO = (v: string) => ({ kind: "env", vars: ["COMPOSIO_API_KEY", v] })
 
 export const SOURCES: Record<SourceId, SourceMeta> = {
   calendar: { name: CONNECTION_NAMES.calendar, does: "Today, the week strip and event editing", group: "google", switchable: true, setup: { kind: "signin", account: "google", vars: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] } },
+  ical: { name: CONNECTION_NAMES.ical, does: "Read-only events on Today and the week strip", group: "links", switchable: true, setup: { kind: "env", vars: ["ICAL_URLS"] } },
   gmail: { name: CONNECTION_NAMES.gmail, does: "Messages, Waiting on and Clarify's to-do emails", group: "google", switchable: true, setup: { kind: "signin", account: "google", vars: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] } },
   todoist: { name: CONNECTION_NAMES.todoist, does: "Tasks and Clarify's Inbox", group: "tasks", switchable: true, setup: { kind: "env", vars: ["TODOIST_API_TOKEN"] } },
   notion: { name: "Notion", does: "Clarify's notes in-tray, read when Clarify opens", group: "tasks", switchable: false, setup: { kind: "env", vars: ["NOTION_TOKEN", "NOTION_INTRAY_SOURCE"] } },

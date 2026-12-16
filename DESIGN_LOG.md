@@ -5160,3 +5160,40 @@ touch); moving Health into the ⌘K menu only (already there, but not a visible 
 
 **Tradeoffs.** Health and Settings are one click deeper from My day (⚙ → Health) and no longer visible at a glance;
 My day has no on-screen sign that a Health page exists until the ⚙ menu is opened.
+
+## 2026-12-16 — Get started runs fastest first; a calendar link gives a read-only calendar in 2 minutes
+
+**Problem.** A newcomer's first half hour went into the Google step: a Cloud project, a consent screen, test users,
+credentials and an "unverified app" warning, all before any of their own day showed up. The Get started checklist
+and SETUP.md put that step second, with no idea of how long anything takes, so the slowest step blocked the quick
+ones and some people would stop there. And without Google there was no calendar at all, even for Apple and Outlook
+users who could never use the Google path anyway.
+
+**Decision.** Two parts (research candidates C61 and C58).
+- *Fastest first, with times.* The checklist and SETUP.md now run Redis (hosted only, 3 min), Weather (1 min),
+  Todoist (2 min), Calendar link (2 min), then Google (~15 min, marked Optional). Each row shows its time; the
+  count ("3 of 4 done") and the strip's disappearance only consider required steps. "Add your calendar" is done
+  by either a working calendar link or a connected Google, so an owner with Google never sees a nag about links.
+- *A read-only calendar link.* `ICAL_URLS` takes secret iCal addresses (Google, iCloud, Outlook). A small reader
+  (`lib/ical/parse.ts`) turns VEVENTs into Google-shaped events, expanding common RRULEs only over today and the
+  week, honouring time zones (IANA, Outlook's Windows names, floating), EXDATE and moved/cancelled occurrences.
+  They join the agenda, banners and week strip through `mergeAgendas` with no `id`, so they're read-only like
+  Composio's calendars, and Google's editable copy of the same meeting wins. With only links the card is live
+  but takes no drops or edits (`calendarWritable`). It's its own Connections row ("Calendar link"), switchable,
+  and each link fails on its own as a `SourceIssue` labelled by position, never by address.
+
+**Reasoning.** Time to value decides whether someone gets past setup: two minutes to see your own calendar beats
+thirty, and doing the quick steps first gives early progress (endowed progress) before the long one. Honest times
+set expectations so the Google step reads as a choice, not a wall. Reusing the Google event shape means every
+existing view (conflicts, free gaps, next-up, week strip) works on link events with no new code paths.
+
+**Alternatives.** A maintained iCal library (node-ical, ical.js): larger, pulls in RRULE/moment-style dependencies,
+and mostly server-only quirks to wrap anyway; the subset feeds actually use is small and now fully tested here.
+Entering the link in Settings (sealed like other keys): useful later, but the address is a password and the env
+route keeps it off the page entirely for now. Ignoring links once Google is connected: the merge already de-dupes,
+and someone may add a calendar Google can't see (an Outlook one), so both stay on.
+
+**Tradeoffs.** Link events can't be edited, dragged onto or answered; that's what Google is for, and the guide
+says so. Feeds can lag (Google updates its iCal export every few hours) and the server keeps each for 5 minutes.
+Rare RRULE parts (HOURLY, RDATE, BYWEEKNO) fall back to the first occurrence. The address in the environment is a
+secret the owner must protect; the guide tells them how to reset it.
