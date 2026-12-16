@@ -67,6 +67,7 @@ function redactEvent(e: AgendaEvent, name: string): AgendaEvent {
     ...(e.color ? { color: e.color } : {}),
     ...(e.allDay ? { allDay: true } : {}),
     ...(e.free ? { free: true } : {}),
+    ...(e.response ? { response: e.response } : {}),
   };
 }
 

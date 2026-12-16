@@ -120,8 +120,10 @@ export function buildTasks(tasks: Task[], density: Density, use24?: boolean): Ta
     });
 }
 
-export function taskCountLabel(tasks: TaskVM[]): string {
+/** `all` is every task before Focused view hid the low-priority ones, so the count stays honest. */
+export function taskCountLabel(tasks: TaskVM[], all = tasks.length): string {
   const urgent = tasks.filter((t) => t.priority === 1).length;
+  if (all > tasks.length) return `${urgent} urgent · ${tasks.length} shown of ${all}`;
   return `${urgent} urgent · ${tasks.length} total`;
 }
 
