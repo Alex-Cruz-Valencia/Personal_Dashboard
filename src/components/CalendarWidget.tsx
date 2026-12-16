@@ -34,6 +34,7 @@ export function CalendarWidget({
   error = null,
   asOf = null,
   frozen = false,
+  googleMark = true,
 }: {
   day: ReactNode;
   agenda: AgendaEvent[];
@@ -47,6 +48,8 @@ export function CalendarWidget({
   error?: string | null;
   asOf?: number | null;
   frozen?: boolean;
+  /** The Google Calendar logo: only when Google is a source, not for a calendar made only of links. */
+  googleMark?: boolean;
 }) {
   const size = useWidgetSize();
   if (!size) return <>{day}</>;
@@ -63,6 +66,7 @@ export function CalendarWidget({
         error={error}
         asOf={asOf}
         frozen={frozen}
+        googleMark={googleMark}
         row={size.form.includes("row")}
       />
     );
@@ -89,6 +93,7 @@ function CalendarAgenda({
   error,
   asOf,
   frozen,
+  googleMark,
   row,
 }: {
   agenda: AgendaEvent[];
@@ -101,6 +106,7 @@ function CalendarAgenda({
   error: string | null;
   asOf: number | null;
   frozen: boolean;
+  googleMark: boolean;
   row: boolean;
 }) {
   const { open, isSelected } = useEventDetail();
@@ -118,7 +124,7 @@ function CalendarAgenda({
     <section className={`card vagenda${row ? " vagenda--row" : ""}${asOf ? " vagenda--stale" : ""}`} aria-label="Today's calendar">
       <div className="card__head vagenda__head">
         <h2 className="card__title">
-          <SourceMark source="gcal" />
+          {googleMark ? <SourceMark source="gcal" /> : null}
           Today
           <StaleTag source={source} reconnect={reconnect} asOf={asOf} timezone={today.timezone} use24={use24} />
         </h2>

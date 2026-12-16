@@ -443,6 +443,7 @@ export async function getDashboardData(
     googleReconnect: (use.calendar || use.gmail) && Boolean(agenda.authExpired || replies.authExpired),
     // Calendar links are read-only: only Google's calendar can take a drop or an edit.
     calendarWritable: use.calendar && agenda.live,
+    googleCalendar: use.calendar,
     googleEnding: (use.calendar || use.gmail) && !(agenda.authExpired || replies.authExpired) ? await googleEnding(location.timezone) : null,
     week,
     ai: use.ai && features.google,

@@ -613,7 +613,7 @@
   `lib/ical/feed.ts` (10s timeout, 5 MB cap via `readCapped`, 5-min RAM cache, errors scrubbed of the address) and
   parsed by pure `lib/ical/parse.ts` into `GCalEvent`s (RRULE expanded over today…+6 only). They join as extra
   calendars with no `id` through `mergeAgendas`; with only links, `agenda` is live from them and
-  `DashboardData.calendarWritable` is false (no drops/edits). Connection key `ical` ("Calendar link", group `links`),
+  `DashboardData.calendarWritable` is false (no drops/edits) and `googleCalendar` false (no Google logo by "Today"). Connection key `ical` ("Calendar link", group `links`),
   `IssueService` "ical", labelled "Calendar link N" — never log or show an address.
 - **Setup stages** (2026-12-16, `lib/setup-stage.ts`): a slice that's `off` (not set up) is empty, never sample
   rows; My day hides its card (the other goes full width) and `SetupHint` names it ("A calendar" for Google or a link) with a link to Connections.

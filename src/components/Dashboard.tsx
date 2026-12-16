@@ -105,6 +105,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
       editable={calendarWritable && !privacy}
       source={data.sources.calendar}
       reconnect={data.googleReconnect}
+      googleMark={data.googleCalendar !== false}
       tomorrow={tomorrow}
       sunset={data.weather.sunset}
       forecast={data.weather.tomorrow}
@@ -284,6 +285,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
                     week={data.week}
                     source={data.sources.calendar}
                     reconnect={data.googleReconnect}
+                    googleMark={data.googleCalendar !== false}
                     error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
                     asOf={calAsOf}
                     frozen={frozen || data.today.preview === true}
