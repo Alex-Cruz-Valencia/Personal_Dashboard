@@ -538,7 +538,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
         </h2>
         {headExtra}
         {focus.session ? (
-          <div className="vcal__status vcal__focus-status" aria-live="polite">
+          <div className="vcal__status vcal__focus-status" role="timer" aria-live="off">
             <span className="vcal__tag">Focus</span>
             <span className="vcal__name">{focus.session.name}</span>
             <span className="vcal__when">
@@ -562,7 +562,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
           // Its own line under the heading: the event's color bar, a quiet label, the name, then the
           // clock time before the countdown. A click scrolls to the event and makes it pulse; × hides
           // the line for this event (this browser, today), with undo.
-          <div className="vcal__status vcal__upnext" aria-live="polite">
+          <div className="vcal__status vcal__upnext" role="timer" aria-live="off">
             <div className={`vcal__upnext-btn vcal__upnext--${readout.event.kind}`} data-color={readout.event.color}>
               <button
                 type="button"
