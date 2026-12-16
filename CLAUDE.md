@@ -39,13 +39,12 @@
   exercise and rep count using actual dates; warm-ups/assistance are excluded.
   Keep empty/unavailable states distinct from demo. Sleep comes from manual
   check-ins in the connected view, not the sample curve. Nutrition and
-  sleep/activity integrations are deferred. `DashboardNav` is a subtle,
-  icon rail on every page (calendar / heart / gear for Settings), inside `.dashboard-shell`
-  beside `.dashboard-content`. Labels appear on hover/focus without moving
-  content; Escape dismisses them. Links retain accessible names and 44px
-  targets. It stays on the left on phones too. It preserves
-  the same presentation/location params Settings carries (`CARRIED_PARAMS`); its Settings link
-  passes `?from=health` from Health. One footer everywhere: `Footline` (`left`, `page`, optional `health`
+  sleep/activity integrations are deferred. **Navigation** (2026-12-15): the left icon rail
+  `DashboardNav` is archived (kept, not rendered); `.dashboard-content` takes the full width (`page-shell.css`,
+  imported by `Footline`). The footer ⚙ ("Pages and settings", `SettingsPanel`) lists the other pages first
+  (`placeLinks(here, query, from)` in `settings-registry.ts`: My day / Health / Settings minus the current one,
+  44px rows, `CARRIED_PARAMS` kept, `?from=health` to Settings), focus moves in on open and back to the ⚙ on Esc.
+  Health has "← My day" above its title (`PageBack.tsx`), like Settings' back link. One footer everywhere: `Footline` (`left`, `page`, optional `health`
   dot and `stamp`); only My day has the Connections dot and "Refreshed", since only it loads every source.
 
 - **FatSecret** (`lib/fatsecret/client.ts`): server-only OAuth 2.0 app-token
@@ -309,7 +308,7 @@
 - **Settings page** (2026-12-11, `/settings` and `/settings/<section>`, `components/settings/`): a section list
   (General, Appearance, Scenery, Calendar, Privacy, Connections, About & advanced) beside the open section; on
   phones `/settings` is the list and a section its own screen. It renders in the same shell as My day and Health
-  (`.morning` + data attributes, page scene, `DashboardNav` with the gear active, `.card`s, `rq__btn` buttons,
+  (`.morning` + data attributes, page scene, `.card`s, `rq__btn` buttons,
   footer); its CSS block only lays them out, so never give it styles of its own. Every setting is defined once in
   `lib/settings-registry.ts` (section, label, one-line description, options, URL params, `pages`, `quick`,
   `when`/`hiddenNote` for options that only show when another is set); a new setting goes there, and its test
@@ -459,11 +458,16 @@
   Now/Next readout and Focus timer controls) beside `TaskList` in `.twocol` (`SplitColumns`, 2026-12-10: a hidden handle in the gap, shown on
   hover/focus, drags or arrow-keys the calendar's share, 35–70%, default 56%; double-click/Enter resets; `settings.split`
   in the cookie, `?split=`, pure logic in `lib/split.ts`; no handle when the cards stack), then
-  `WeekStrip`. **Archived (kept in the repo, not rendered):** `DayArc` (the
+  `WeekStrip`. **Archived (kept in the repo, not rendered):** `DashboardNav` (the left icon rail, 2026-12-15), `DayArc` (the
   horizontal arc and its `.dayarc*` CSS), `PlanCard` (so "Plan with AI" has no UI;
   `/api/plan/suggest` still exists), and `EmailList` (replies are reachable only via
   the attention strip's `ReplyQueue` popover). The server still fetches mail and the
   week-ahead data. To bring one back, render it in `Dashboard.tsx`.
+- **Tablets** (2026-12-15, "TABLET" block at the end of `globals.css`): portrait 700–1100px stacks calendar
+  over tasks (calendar `clamp(380px, 44svh, 620px)`, tasks below at their own height, no split handle) so both
+  are on the first screen; the top card stays one row there and in touch landscape ≤900px tall. `pointer: coarse`
+  ≥700px gets larger row type, 44px buttons/tabs/links, no sticky task hover and a softer dark ink. Phones
+  (<700) and pointer desktops are untouched.
 - **Changed from the reference:** the accent is teal in dark (`--accent`
   #4DC3C4) and **sage in light** (#4F725C, since 2026-10-29), instead of the
   source's green. Light mode has no blue at all: someday priority and meetings

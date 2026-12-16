@@ -2,16 +2,19 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { DashboardSettings, Theme } from "@/lib/settings";
 import type { ConnectionsView } from "@/lib/connections";
-import type { PageId } from "@/lib/settings-registry";
+import type { PageId, PlaceId } from "@/lib/settings-registry";
 import { ConnectionsLink } from "./ConnectionsLink";
 import { SettingsPanel } from "./SettingsPanel";
 import { CommandMenu } from "./CommandMenu";
+import "./page-shell.css";
 
 interface FootlineProps {
   /** The page's own line on the left: My day's "clear before…", the date elsewhere. */
   left: ReactNode;
   /** The page the ⚙ quick menu and the Connections link return to. */
   page: PageId;
+  /** The page actually showing, when it isn't `page` (Settings); the ⚙ menu leaves it out. */
+  here?: PlaceId;
   settings: DashboardSettings;
   /** The theme actually rendered (settings.theme may be "timed"). */
   shownTheme: Theme;
@@ -22,7 +25,7 @@ interface FootlineProps {
 }
 
 /** The one footer of My day, Health and Settings. */
-export function Footline({ left, page, settings, shownTheme, health, stamp }: FootlineProps) {
+export function Footline({ left, page, here, settings, shownTheme, health, stamp }: FootlineProps) {
   return (
     <footer className="footline">
       <div>{left}</div>
@@ -34,7 +37,7 @@ export function Footline({ left, page, settings, shownTheme, health, stamp }: Fo
         <ConnectionsLink health={health} from={page} />
         {/* keyed on the text, so each refresh remounts it and replays the pulse */}
         {stamp ? <span key={stamp} className="footline__stamp"><i aria-hidden />{stamp}</span> : null}
-        <SettingsPanel settings={settings} shownTheme={shownTheme} page={page} />
+        <SettingsPanel settings={settings} shownTheme={shownTheme} page={page} here={here} />
       </div>
       <CommandMenu settings={settings} page={page} />
     </footer>

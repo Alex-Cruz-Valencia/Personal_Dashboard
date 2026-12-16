@@ -225,6 +225,30 @@ export function backHref(query: Query, from: PageId): string {
   return `${from === "health" ? "/health" : "/"}${carriedQuery(query)}`;
 }
 
+/** A page you can be on: the two dashboards, or Settings. */
+export type PlaceId = PageId | "settings";
+
+export interface PlaceLink {
+  id: PlaceId;
+  label: string;
+  href: string;
+}
+
+/**
+ * Where the footer's ⚙ menu can take you from `here`: My day, Health and Settings, minus the page
+ * you're on. Links keep the presentation and location overrides (`CARRIED_PARAMS`), never preview or
+ * auth parameters; Settings remembers which dashboard opened it (`from`) so its back link returns there.
+ */
+export function placeLinks(here: PlaceId, query: Query, from: PageId): PlaceLink[] {
+  const carried = carriedQuery(query);
+  const all: PlaceLink[] = [
+    { id: "day", label: "My day", href: `/${carried}` },
+    { id: "health", label: "Health", href: `/health${carried}` },
+    { id: "settings", label: "Settings", href: settingsHref(null, query, here === "settings" ? from : here) },
+  ];
+  return all.filter((l) => l.id !== here);
+}
+
 /** The same page without one parameter: "use my saved setting" for a pinned one. */
 export function withoutParam(path: string, query: Query, param: string): string {
   const p = new URLSearchParams();

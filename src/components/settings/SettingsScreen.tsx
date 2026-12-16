@@ -19,7 +19,6 @@ import {
 } from "@/lib/settings-registry";
 import { decimalHourInZone, isoDateInZone } from "@/lib/time";
 import { getWeather } from "@/lib/weather/open-meteo";
-import { DashboardNav } from "../DashboardNav";
 import { PrivacyControl } from "../Privacy";
 import { Footline } from "../Footline";
 import { WeatherScene } from "../WeatherScene";
@@ -84,7 +83,6 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
     >
       {pageScene ? <WeatherScene variant="page" sky={look.weather.sky} {...sceneSky(look.hour, look.weather, settings)} /> : null}
       <div className="dashboard-shell">
-        <DashboardNav active="settings" />
         <div className={`dashboard-content setp ${section ? "setp--detail" : "setp--index"}`}>
           <header className="health-titlebar setp__head">
             <div>
@@ -120,7 +118,7 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
               <div className="card__body">{body}</div>
             </main>
           </div>
-          <Footline left={healthDate(look.today, { weekday: "long", month: "long", day: "numeric" })} page={from} settings={settings} shownTheme={look.theme} />
+          <Footline left={healthDate(look.today, { weekday: "long", month: "long", day: "numeric" })} page={from} here="settings" settings={settings} shownTheme={look.theme} />
           <UndoToast />
           <PrivacyControl on={settings.privacy === "on"} />
         </div>
