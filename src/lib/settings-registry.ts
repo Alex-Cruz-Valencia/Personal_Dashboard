@@ -147,6 +147,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // Privacy
   { kind: "choice", section: "privacy", key: "privacy", params: ["privacy"], label: "Privacy mode", description: "Hides names, senders, subjects and previews before the page leaves the server. Shortcut: ⇧P.", pages: BOTH, quick: true, options: [["off", "Off"], ["on", "Hide details"]] },
+  { kind: "choice", section: "privacy", key: "tabTitle", params: ["tabtitle"], label: "Tab title", description: "A glance in the browser tab: how soon the next event is and how many tasks are due. Counts only is safe to share your screen; Privacy mode always uses it.", pages: DAY, options: [["counts", "Counts only"], ["names", "With event name"], ["off", "Off"]] },
   { kind: "choice", section: "privacy", key: "ambientGlance", params: ["glance"], label: "Ambient glance", description: "The quiet line under Ambient's full-screen clock: the next event and how many things need you. Times only leaves out event names, for a screen others can see.", pages: DAY, options: [["names", "Names and times"], ["times", "Times only"], ["off", "Off"]] },
 ];
 

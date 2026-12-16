@@ -4088,6 +4088,42 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .firstrun__todo a { color: var(--accent); font-weight: 600; }
 .firstrun__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* ========== MESSAGES: LATER AND BACK FROM LATER (2026-12-16) ===
+   Later is a split button: one click puts it off until tomorrow morning, the caret picks another
+   time (the menu reuses the resolve card). A row back from Later wears a quiet tag. Tokens only. */
+.msgs__later { display: inline-flex; }
+.msgs__later .msgs__later-main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.msgs__later .msgs__later-more { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; padding-left: 7px; padding-right: 7px; }
+.msgs__acts .msgs__later .msgs__later-more { padding-left: 7px; padding-right: 7px; }
+.msgs__back {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+  color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; line-height: 16px;
+}
+.msgs__latermenu .resolve__event--pick { display: flex; justify-content: space-between; gap: 12px; }
+
+=======
+/* ---------- OVERDUE GROUP (2026-12-16): late tasks folded into their own group above today's ---------- */
+.tasks__late { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.tasks__late-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0 2px; }
+.tasks__late-toggle {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 0; border: 0; background: transparent;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer;
+}
+.tasks__late-caret { color: var(--ink-faint); transition: transform 0.15s ease; }
+.tasks__late-toggle[aria-expanded="true"] .tasks__late-caret { transform: rotate(90deg); }
+.tasks__late-count { font-weight: 600; color: var(--negative); }
+.tasks__late-acts { display: inline-flex; gap: 14px; margin-left: auto; }
+.tasks__late-act {
+  margin: 0; padding: 4px 0; border: 0; background: transparent;
+  font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-faint); cursor: pointer;
+}
+.tasks__late-act--main { font-weight: 600; color: var(--accent); }
+.tasks__late-act:hover:not(:disabled) { color: var(--ink); }
+.tasks__late-act:disabled { opacity: 0.6; cursor: default; }
+.tasks__late .tasks[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .tasks__late-caret { transition: none; } }
+@media (pointer: coarse) { .tasks__late-toggle, .tasks__late-act { min-height: 44px; } }
+
 /* ---- Join and unanswered invitations (2026-12-16) ----
    Join: a filled pill in the Now/Next readout, from ten minutes before a meeting with a call link until
    it ends ("j" does the same). Unanswered invitations: a dashed edge and a faint ink hatch over the
