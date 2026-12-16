@@ -275,6 +275,15 @@
   **Claude first, the `LLM_*` model as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
   gaps at once but saves only through `writeFallback` (`triage-store.ts`), which never overwrites a Claude entry;
   `get_ai_work` treats an unmarked entry as still pending, so Claude replaces it on its next run.
+- **MCP access log + read token** (2026-12-16, C66): `route.ts` wraps each tool (`watched`) and appends a content-free
+  entry (`lib/mcp/access-log.ts` pure: time, tool, `via` token/read/chat, ok, `write`, a Todoist write's `taskId`) to
+  `access-log-store.ts` (Redis list `dashboard:mcp:log`, 200, 14 days, or `.data/mcp-log.json`). Settings → Connections
+  shows the last 20 (`McpCallLog`, `loadMcpLog`). `DASHBOARD_MCP_READ_TOKEN` → `via: "read"`, checked before the main token,
+  and `toolsFor("read")` is reads only. Never log arguments, results or text.
+- **Export / import** (2026-12-16, C82, About & advanced → `BackupRow.tsx`, pure `lib/backup.ts`): one JSON of the
+  `dashboard_prefs` settings plus the `LOCAL_PARTS` localStorage keys. Import checks each part with its own parser,
+  previews changes in words (never stored keys), merges (never removes), reloads, and offers Undo from sessionStorage
+  `dashboard_import_undo`. A new `dashboard_*` key the page reads gets a `LOCAL_PARTS` entry with a check.
 - **Learning loop** (2026-12-11, `lib/llm/ai-feedback.ts` pure, `ai-feedback-store.ts`, `/api/ai/feedback`, client
   `lib/ai-feedback-client.ts`, UI `AiLearned.tsx`):
   - **What's recorded.** Acting on a Clarify or Messages suggestion records kept, or a correction (`{source, item, suggested, chosen}`).

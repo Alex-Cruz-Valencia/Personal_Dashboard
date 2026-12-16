@@ -9,6 +9,8 @@ import { diaryConfigured } from "./fatsecret/data";
 import { readDiaryTokens } from "./fatsecret/token-store";
 import { readGoogleTokens } from "./google/tokens";
 import { readMcpLastCall, storeKind } from "./mcp/last-call";
+import { logRows, type LogRow } from "./mcp/access-log";
+import { readMcpLog } from "./mcp/access-log-store";
 import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { firstRunSteps, type FirstRunStep } from "./first-run";
 
@@ -83,12 +85,13 @@ export async function loadAdvancedSettings(): Promise<AdvancedSettings> {
   const chatOn = Boolean(oauthConfig());
   let problem: string | null = null;
   const [last, grant] = await Promise.all([
-    config.mcp.token || chatOn ? readMcpLastCall().catch(() => ((problem = "Couldn't read the dashboard's storage"), null)) : Promise.resolve(null),
+    config.mcp.token || config.mcp.readToken || chatOn ? readMcpLastCall().catch(() => ((problem = "Couldn't read the dashboard's storage"), null)) : Promise.resolve(null),
     chatOn ? readGrant().catch(() => ((problem = "Couldn't read the dashboard's storage"), null)) : Promise.resolve(null),
   ]);
   return {
     mcp: mcpStatus({
       token: Boolean(config.mcp.token),
+      readToken: Boolean(config.mcp.readToken),
       remote: config.mcp.remote,
       onVercel: Boolean(process.env.VERCEL),
       writes: config.mcp.writes,
@@ -99,4 +102,23 @@ export async function loadAdvancedSettings(): Promise<AdvancedSettings> {
     storage: { kind: storeKind(), problem },
     version: versionInfo(process.env),
   };
+}
+
+export interface McpLogView {
+  /** The MCP is set up here (a token, the read-only token, or Claude chat's sign-in). */
+  enabled: boolean;
+  rows: LogRow[];
+  problem: string | null;
+}
+
+/** Settings → Connections: the MCP access log's last calls, in the viewer's time zone. */
+export async function loadMcpLog(timeZone: string, hour12: boolean): Promise<McpLogView> {
+  const enabled = Boolean(config.mcp.token || config.mcp.readToken || oauthConfig());
+  if (!enabled) return { enabled, rows: [], problem: null };
+  try {
+    return { enabled, rows: logRows(await readMcpLog(), timeZone, hour12), problem: null };
+  } catch {
+    console.error("[dashboard] store · MCP access log: couldn't read");
+    return { enabled, rows: [], problem: "Couldn't read the dashboard's storage." };
+  }
 }

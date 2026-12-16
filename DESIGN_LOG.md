@@ -9,6 +9,28 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Export and import this browser's settings and saved state (C82)
+
+**Problem.** Settings live in a cookie and the rest (health check-ins, hidden banners, snoozes, alerts, Clarify's "later") in localStorage, so every device and every fresh browser starts over, and clearing site data loses check-ins for good.
+
+**Decision.** Settings → About & advanced → Back up settings: **Export** downloads one versioned JSON file (`lib/backup.ts`) with the saved settings and every `dashboard_*` key the page reads. **Import** reads a file, runs each part through the parser that key already uses (`readStoredSettings`, `readHealthJournal`, `readLater`, each reader's own shape check), lists what would change in words, and applies it on a click. The page then reloads, because several cards hold these values in memory, and offers "Undo import" from a per-tab snapshot in sessionStorage.
+
+**Reasoning.** Import only adds or replaces, never removes: a part the file lacks is left alone, so an export from a device with no check-ins can't wipe this one's. The preview shows labels and counts ("Hidden all-day banners: Nothing → 3 items"), never the stored keys, which can hold event names. Nothing from the server goes in the file: no keys, tokens, mail, tasks or events.
+
+**Alternatives.** Server sync (Redis): convenient, but it moves browser-only data (health check-ins) to the server, which this project avoids. Passphrase encryption and a `?preset=` link (both in the research write-up): later, if wanted. Undo through the normal toast: lost on the reload that makes cards read the new values, hence the sessionStorage snapshot.
+
+**Tradeoff.** `dashboard_alerted` (alerts already shown today) stays out; importing it could silence an alert.
+
+## 2026-12-16 — MCP access log and a separate read-only token (C66)
+
+**Problem.** Claude can write Todoist tasks through the MCP when writes are on, but nothing showed what it called, and every client held the one token that could write.
+
+**Decision.** Every tool call goes into a content-free log (`lib/mcp/access-log.ts`): time, tool, caller, ok or failed, and for a Todoist write the task id. Never arguments, results or text. 14 days, capped at 200, in Redis or `.data/`. Settings → Connections shows "Claude · last 20 calls". `DASHBOARD_MCP_READ_TOKEN` is an optional second token that only gets the read tools, whatever `DASHBOARD_MCP_WRITES` says. It's checked first, so setting both to the same value makes that token read-only (fail closed).
+
+**Reasoning.** OWASP's MCP guidance and the "lethal trifecta" argument: an agent that reads third-party text and can write should hold write power only where it's needed, and its actions should be reviewable. The task id is the one detail kept, so a surprising write can be found and reversed in Todoist.
+
+**Alternatives.** Undo buttons on write rows (C66's write-up): left for later; the ids make manual undo possible today. Logging refused (401/403) requests: skipped, since anyone can send them and each would cost a store write on a public MCP deployment. Writes behind a click (C67): conflicts with the opt-in write switch the owner chose; the token split covers most of the risk.
+
 ## 2026-12-16 — The theme default follows the device (System), not Daylight
 
 **Problem.** #148 made Daylight (light from sunrise to sunset) the default, but what the owner meant by "auto" was the device's own light/dark setting.
