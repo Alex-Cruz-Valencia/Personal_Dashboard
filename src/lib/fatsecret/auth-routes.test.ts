@@ -4,7 +4,8 @@ const mocks=vi.hoisted(()=>({request:vi.fn(),save:vi.fn(),consume:vi.fn(),exchan
 vi.mock('server-only',()=>({}));
 vi.mock('./oauth1',()=>({requestDiaryToken:mocks.request,exchangeDiaryToken:mocks.exchange,diaryAuthorizeUrl:(token:string)=>new URL('https://authentication.fatsecret.com/oauth/authorize?oauth_token='+token),DiaryAuthError:class extends Error{constructor(public code:string){super(code);}}}));
 vi.mock('./token-store',()=>({savePendingDiary:mocks.save,consumePendingDiary:mocks.consume,writeDiaryTokens:mocks.write}));
-import { POST, STATE_COOKIE } from '@/app/api/auth/fatsecret/route';
+import { POST } from '@/app/api/auth/fatsecret/route';
+import { FATSECRET_STATE_COOKIE as STATE_COOKIE } from '@/lib/oauth-cookies';
 import { GET } from '@/app/api/auth/fatsecret/callback/route';
 const state='a'.repeat(64);
 const callback=(query:string,cookie=state)=>new NextRequest('http://localhost:3000/api/auth/fatsecret/callback?'+query,{headers:{cookie:`${STATE_COOKIE}=${cookie}`}});

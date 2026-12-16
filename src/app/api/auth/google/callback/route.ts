@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { exchangeCode } from "@/lib/google/oauth";
 import { writeGoogleTokens } from "@/lib/google/tokens";
-import { RETURN_COOKIE, STATE_COOKIE } from "../route";
+import { GOOGLE_RETURN_COOKIE as RETURN_COOKIE, GOOGLE_STATE_COOKIE as STATE_COOKIE } from "@/lib/oauth-cookies";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);

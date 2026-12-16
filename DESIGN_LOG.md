@@ -9,6 +9,24 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Docker and versioned images; a Deploy button that sets up storage
+
+**Problem.** Self-hosters expect a Compose file (Homepage, Glance and Homarr all lead with one), and the repo had no Dockerfile, so "your own server" meant installing Node and running `next build` by hand. On Vercel, the Deploy button gave the demo but left Redis (step 3) as a separate trip through the dashboard, and a deployment without it can't keep a Google sign-in.
+
+**Decision.**
+- A multi-stage `Dockerfile` builds Next's standalone server and runs it as the unprivileged `node` user, with `/app/.data` as a volume (the file stores already live under `process.cwd()/.data`). `docker-compose.yml` reads `.env.local` at start-up, publishes the port on `127.0.0.1` only, and has an optional `redis` profile (Redis plus serverless-redis-http, because the app speaks Upstash's REST API).
+- Standalone output is switched on only by `DASHBOARD_STANDALONE=true`, which the Dockerfile sets, so the Vercel builds of the private and demo projects are byte-for-byte what they were.
+- `.github/workflows/release-image.yml` pushes an amd64 + arm64 image to GHCR on `v*.*.*` tags only; pull requests and main don't build images. Cutting a release is documented in SETUP.md, not automated.
+- The Deploy button now asks for one non-secret setting (`DASHBOARD_TIMEZONE`, defaulted) with a description and a link to the guide, and provisions Upstash for Redis through Vercel's documented `stores` parameter (`integrationSlug: upstash`, `productSlug: upstash-kv`).
+
+**Reasoning.** No secret goes into an image or a URL: keys are runtime env only, and `.dockerignore` excludes `.env*` and `.data`. The button deliberately prompts for no keys, because a fresh deployment isn't protected yet and the guide's rule is "lock it before you connect it". Binding to localhost by default mirrors the dashboard's own Host check: opening it to a network is a conscious step, documented next to SETUP §2.
+
+**Alternatives.** Always `output: "standalone"` (simpler, but changes the Vercel build for no gain there). Prompting for Todoist and Google keys in the button (faster, but secrets on an unprotected URL). A plain Redis container alone (the app's Upstash client can't talk to it). Publishing an image on every main push (more registry churn and no notion of "what changed"; tags give self-hosters something to pin).
+
+**Found on the way.** Two route files exported cookie names, which only route handlers may do; Turbopack's build never checked it, webpack's does. They moved to `lib/oauth-cookies.ts`. The lockfile was missing two optional wasm entries that a clean Linux `npm ci` insists on; `npm install --package-lock-only` added them without changing any resolved version. The image uses Node 24 (npm 11, matching how the lockfile is written).
+
+**Tradeoffs.** `NEXT_PUBLIC_` Health preferences are baked in at build time, so people who use them build the image themselves. Vercel's `env` parameter only makes required variables, so the button can't offer optional ones. A GHCR package starts private; the maintainer flips it public once.
+
 ## 2026-12-16 — The theme default follows the device (System), not Daylight
 
 **Problem.** #148 made Daylight (light from sunrise to sunset) the default, but what the owner meant by "auto" was the device's own light/dark setting.
