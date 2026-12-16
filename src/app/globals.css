@@ -4150,7 +4150,6 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
   display: inline-flex; align-items: center; gap: 4px; font-size: inherit; font-weight: 500; color: var(--ink-soft);
 }
 .tasks .task__risk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--mark-warning); }
-=======
 /* ==========================================================================
    WEEKLY REVIEW (2026-12-16, `WeeklyReview.tsx`): four steps in the task card, like the day review.
    Token-only; the prompt reuses `.review-prompt` with the accent bar.
