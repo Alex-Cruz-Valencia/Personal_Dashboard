@@ -7,6 +7,7 @@ import { envTemplate, GROUPS, rowsIn, testable, type RowState, type SetupKind, t
 import type { ConnectionKey } from "@/lib/connections";
 import { writePrefs } from "@/lib/prefs-cookie";
 import type { ConnectionsSettings, KeysView } from "@/lib/settings-connections";
+import { blockedText, mayConnect, SETUP_LOCK_DOWN } from "@/lib/protection";
 import { isKeyVar, type KeyVar } from "@/lib/keys/fields";
 import { KeyForm } from "./KeyForm";
 import { firstRunProgress, showFirstRun, SETUP_GUIDE, type FirstRunStep } from "@/lib/first-run";
@@ -26,6 +27,7 @@ const STATE_TEXT: Record<RowState, string> = {
 function googleNote(raw: string | null): { text: string; guide?: string } | null {
   if (!raw) return null;
   if (raw === "connected") return { text: "Google is connected. Calendar and Gmail load on My day." };
+  if (raw === "unprotected") return null; // the protection banner says why
   if (raw === "disconnected") return { text: "Google is disconnected. Calendar and Gmail stay off until you connect again." };
   const help = helpFromParam(raw);
   return help ? { text: `Google didn't connect: ${help.reason}. ${help.fix}`, guide: help.guide } : null;
@@ -74,6 +76,7 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
           ) : null}
         </p>
       ) : null}
+      <ProtectionNote protection={data.protection} returnTo={returnTo} />
       {GROUPS.map((g) => {
         const rows = rowsIn(data.rows, g.id);
         if (!rows.length) return null;
@@ -92,7 +95,7 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
                   </p>
                 ) : null}
               </div>
-              {g.id === "google" ? <GoogleAccount state={data.google} returnTo={returnTo} /> : null}
+              {g.id === "google" ? <GoogleAccount state={data.google} returnTo={returnTo} blocked={data.protection ? !mayConnect(data.protection) : false} /> : null}
             </div>
             <ul className="setp__conns">
               {rows.map((r) => (
@@ -248,8 +251,51 @@ function EnvSetup({ vars, then }: { vars: readonly string[]; then: string | null
   );
 }
 
+/**
+ * Whether this hosted address is behind a sign-in (C55). Red when it isn't, or when the check couldn't
+ * tell: Connect Google stays locked until it passes. A quiet line once it does.
+ */
+function ProtectionNote({ protection, returnTo }: { protection: ConnectionsSettings["protection"]; returnTo: string }) {
+  if (!protection || protection.state === "local") return null;
+  const recheck = `${returnTo}${returnTo.includes("?") ? "&" : "?"}protection=recheck`;
+  const blocked = blockedText(protection);
+  if (blocked) {
+    return (
+      <p className="setp__banner setp__banner--bad" role="alert">
+        {blocked}{" "}
+        <a href={SETUP_LOCK_DOWN} target="_blank" rel="noreferrer">
+          How to lock it down
+        </a>
+        {" · "}
+        <a href={recheck}>Check again</a>
+      </p>
+    );
+  }
+  if (protection.state === "override") {
+    return (
+      <p className="setp__banner setp__banner--bad" role="note">
+        <code>DASHBOARD_ALLOW_PUBLIC</code> is on, so the protection check is skipped. Anyone who can reach this address may see your calendar and inbox.{" "}
+        <a href={SETUP_LOCK_DOWN} target="_blank" rel="noreferrer">
+          How to lock it down
+        </a>
+      </p>
+    );
+  }
+  return (
+    <p className="setp__hint">
+      {protection.state === "login"
+        ? protection.how === "password"
+          ? "Protected: this dashboard's own login stands in front of every page."
+          : "Protected: the sign-in proxy in front of this dashboard passes its header."
+        : protection.state === "protected"
+          ? `Protected: ${protection.urls.join(" and ")} asked for a sign-in when checked without one.`
+          : null}
+    </p>
+  );
+}
+
 /** Connect / Reconnect / Disconnect for the Google account. Disconnect asks first: only a new sign-in undoes it. */
-function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google"]; returnTo: string }) {
+function GoogleAccount({ state, returnTo, blocked }: { state: ConnectionsSettings["google"]; returnTo: string; blocked: boolean }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -276,7 +322,13 @@ function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google
 
   return (
     <div className="setp__inline setp__account">
-      {state === "connect" ? (
+      {blocked && state !== "connected" ? (
+        <span className="setp__hint">Locked until this address is behind a sign-in</span>
+      ) : blocked ? (
+        <button type="button" className="rq__btn rq__btn--danger" onClick={() => { setError(null); setConfirming(true); }}>
+          Disconnect
+        </button>
+      ) : state === "connect" ? (
         <a className="rq__btn rq__btn--primary" href={connectHref}>
           Connect Google
         </a>

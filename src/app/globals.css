@@ -3194,6 +3194,13 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .oauth__actions button { min-height: 44px; padding: 0 22px; border-radius: var(--radius-sm); font: inherit; font-weight: 600; cursor: pointer; }
 .oauth__allow { background: var(--accent); color: var(--canvas); border: 1px solid var(--accent); }
 .oauth__deny { background: transparent; color: var(--ink); border: 1px solid var(--line, currentColor); }
+/* Built-in login (/login): the same page, one password field. */
+.login__form { display: grid; gap: 8px; margin-top: 20px; max-width: 360px; }
+.login__form label { font-weight: 600; font-size: 14px; }
+.login__form input { min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line, currentColor); background: var(--surface); color: var(--ink); font: inherit; }
+.login__error { color: var(--negative); font-weight: 600; }
+/* Settings → Connections: the address answered without a sign-in. */
+.setp__banner.setp__banner--bad { background: color-mix(in srgb, var(--mark-negative) 14%, transparent); border-left: 3px solid var(--mark-negative); }
 
 /* ===== MESSAGES: THE WHOLE MESSAGE (second level, MessageFull.tsx) =====
    A row opens in place to its whole message: Gmail-like for mail, Slack-like for Slack.

@@ -15,6 +15,9 @@ import { logRows, type LogRow } from "./mcp/access-log";
 import { readMcpLog } from "./mcp/access-log-store";
 import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { firstRunSteps, type FirstRunStep } from "./first-run";
+import { loginConfig } from "./login";
+import type { Protection } from "./protection";
+import { checkProtection, requestProto } from "./protection-check";
 
 export interface ConnectionsSettings {
   rows: SourceRow[];
@@ -26,6 +29,8 @@ export interface ConnectionsSettings {
   keys: KeysView;
   /** "Get started": the core steps and whether each works yet. */
   firstRun: FirstRunStep[];
+  /** Whether the address is behind a sign-in; null when Google isn't set up (nothing to guard yet). */
+  protection: Protection | null;
 }
 
 export interface KeysView extends KeysAvailability {
@@ -34,6 +39,8 @@ export interface KeysView extends KeysAvailability {
 
 export interface AdvancedSettings {
   mcp: McpStatus;
+  /** The built-in login, if on: Sign out lives here. */
+  login: "off" | "password" | "proxy";
   storage: { kind: "redis" | "file"; problem: string | null };
   version: VersionInfo;
 }
@@ -71,14 +78,20 @@ export function configuredSources(): Record<SourceId, boolean> {
  * Settings → Connections. Cheap on purpose: configuration, whether an account is signed in (one
  * store read each) and what the last page render recorded. It never reads Gmail, Todoist or Hevy.
  */
-export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Promise<ConnectionsSettings> {
+export async function loadConnectionsSettings(
+  off: readonly ConnectionKey[],
+  request: { host: string | null; headers: Headers; recheck: boolean },
+): Promise<ConnectionsSettings> {
   await syncKeys();
   const demo = forceMock || isDemoMode();
   const configured = configuredSources();
-  const [tokens, fatsecret] = await Promise.all([
+  const [tokens, fatsecret, protection] = await Promise.all([
     // { t } when the store answered (t null: not signed in); null when it couldn't be read.
     configured.calendar && !demo ? maybe(readGoogleTokens().then((t) => ({ t }))) : Promise.resolve({ t: null }),
     configured.fatsecret && !demo ? maybe(readDiaryTokens().then((t) => t != null)) : Promise.resolve(false),
+    configured.calendar && !demo
+      ? checkProtection({ host: request.host, proto: requestProto(request.headers, process.env.VERCEL ? "https" : "http"), force: request.recheck })
+      : Promise.resolve(null),
   ]);
   const google = tokens === null ? null : tokens.t != null;
   const rows = buildRows({ configured, off, records: readRecords(), googleSignedIn: google, fatsecretSignedIn: fatsecret, demo, now: Date.now() });
@@ -91,7 +104,7 @@ export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Pr
   const firstRun = firstRunSteps({ rows, google: account, storage: storeKind(), hosted: Boolean(process.env.VERCEL) });
   const connectedAt = typeof tokens?.t?.connectedAt === "number" ? tokens.t.connectedAt : null;
   const signIn = google ? signInNote(connectedAt, now, config.google.published, (await resolveLocation()).timezone) : null;
-  return { rows, google: account, googleSignIn: signIn, demo, keys: { ...keysStatus(), vars }, firstRun };
+  return { rows, google: account, googleSignIn: signIn, demo, keys: { ...keysStatus(), vars }, firstRun, protection };
 }
 
 /** Settings → About & advanced: the version, storage and the MCP server. */
@@ -114,8 +127,14 @@ export async function loadAdvancedSettings(): Promise<AdvancedSettings> {
       chat: { configured: chatOn, since: grant?.createdAt ?? null },
     }),
     storage: { kind: storeKind(), problem },
+    login: loginMode(),
     version: versionInfo(process.env),
   };
+}
+
+function loginMode(): AdvancedSettings["login"] {
+  const cfg = loginConfig(process.env);
+  return cfg.mode !== "on" ? "off" : cfg.password ? "password" : "proxy";
 }
 
 export interface McpLogView {

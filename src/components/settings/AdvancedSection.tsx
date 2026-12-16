@@ -82,6 +82,21 @@ export function AdvancedSection({ data }: { data: AdvancedSettings }) {
           ) : null}
         </Line>
       ) : null}
+      {data.login !== "off" ? (
+        <Line title="Sign-in" state="on">
+          {data.login === "password" ? (
+            <>
+              This dashboard&rsquo;s own login is on; this browser stays signed in for 30 days.{" "}
+              <button type="submit" form="signout" className="rq__btn">
+                Sign out
+              </button>
+            </>
+          ) : (
+            "The sign-in proxy in front of this dashboard lets you in."
+          )}
+        </Line>
+      ) : null}
+      {data.login === "password" ? <form id="signout" method="post" action="/api/login/logout" hidden /> : null}
       <BackupRow />
       <p className="setp__hint">Settings are saved in this browser (a cookie), so each device keeps its own; Export and Import carry them to another. A link with a setting in it (like <code>?theme=dark</code>) wins while you&rsquo;re on it.</p>
     </div>

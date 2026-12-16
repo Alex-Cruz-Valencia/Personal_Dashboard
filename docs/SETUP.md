@@ -182,17 +182,51 @@ visibility**. A tag with a hyphen (`v1.3.0-rc.1`) is published without moving `l
 
 ## 2. Lock it down (hosted only)
 
-> **Do this before connecting anything.** The dashboard has no login of its own. On Vercel, the only
-> thing between the internet and your calendar and inbox is Vercel's own sign-in.
+> **Do this before connecting anything.** A hosted dashboard holds your calendar and inbox, so
+> something has to stand between the internet and it. Pick one of the three options below.
+> Settings → Connections checks this for you: until the address asks for a sign-in, **Connect
+> Google stays locked**.
+
+**Option A: Vercel Authentication (recommended on Vercel).**
 
 1. **Vercel → your project → Settings → Deployment Protection.**
 2. Turn on **Vercel Authentication**, and make sure it covers your **production** address, not only
-   previews. Pick the option that protects all deployments if your plan offers it.
+   previews. Pick the option that protects all deployments if your plan offers it. (Vercel's
+   "Standard Protection" leaves the production and custom domains open.)
 3. **Check it:** open your address in a private browser window. You should land on a Vercel sign-in
    page, not the dashboard. If you see the dashboard, it isn't protected yet; don't continue.
 
+**Option B: the dashboard's own login (any host).** Set a password and a secret that signs the
+session cookie, then redeploy:
+
+```bash
+npm run -s login:hash
+```
+
+Type a password (10+ characters). Put what it prints in `DASHBOARD_PASSWORD_HASH`, and a long random
+string (for example the output of `openssl rand -base64 48`) in `DASHBOARD_SESSION_SECRET`.
+`DASHBOARD_PASSWORD` (the password itself) works instead of the hash, but the hash keeps the password
+out of your host's settings page. Every page then asks for the password; a browser stays signed in
+for 30 days, and **Settings → About & advanced → Sign out** ends it. Wrong passwords are limited to
+5 tries per 15 minutes. The login needs HTTPS (or `localhost`). Changing the password or the secret
+signs every browser out.
+
+**Option C: an auth proxy in front (Cloudflare Access, Tailscale Serve, authentik).** Set
+`DASHBOARD_TRUST_PROXY_HEADER` to the header your proxy adds after its own sign-in, for example
+`Cf-Access-Authenticated-User-Email` or `Tailscale-User-Login`. Requests without it are refused.
+Only use this when the dashboard can't be reached **except** through the proxy: anyone who can
+reach it directly could send the header themselves.
+
+If a sign-in setting is wrong (too short, a malformed hash, a missing secret), the dashboard refuses
+every request and says which setting to fix, instead of opening up.
+
+**Escape hatch (dangerous).** `DASHBOARD_ALLOW_PUBLIC=true` skips the check and lets Google connect on
+an address anyone can open. Anyone who finds the address can then read your calendar and inbox.
+Use it only if you understand that, for example for a deployment holding test accounts.
+
 Running only on your own computer? Skip this: the dashboard refuses requests from any address other
-than this machine unless you list one in `ALLOWED_HOSTS`.
+than this machine unless you list one in `ALLOWED_HOSTS` (a listed address counts as hosted, so the
+check above applies to it).
 
 **On your own server (Docker or Node)?** Nothing signs people in for you. Keep the port on the
 machine, or reach it only through a private network you trust (a VPN such as Tailscale) or a reverse

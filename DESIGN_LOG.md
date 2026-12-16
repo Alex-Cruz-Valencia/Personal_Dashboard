@@ -9,6 +9,22 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Connect Google only behind a sign-in; an optional built-in login (C55, C56)
+
+**Problem.** Going public means strangers deploy this, usually on Vercel, and the only thing between the internet and their calendar and inbox was a setup step they could skip. Vercel's Standard Protection leaves the production and custom domains open, so even people who "turned protection on" could be exposed. And self-hosters off Vercel had no login at all.
+
+**Decision.**
+- **Check, then connect (C55).** On a hosted address (Vercel, or a Host in `ALLOWED_HOSTS`), `/api/auth/google` and Settings → Connections ask the production and current addresses for `/api/protection/ping` with no cookies. 401/403 or a redirect elsewhere is "protected"; the dashboard's own answer is "open"; anything else is "couldn't verify". Only "protected" unlocks Connect Google. Open or unclear shows a red banner with the address, a link to SETUP.md §2 and Check again. Clear answers are kept 10 minutes; unclear ones never are.
+- **Optional built-in login (C56).** `DASHBOARD_PASSWORD_HASH` (scrypt, from `npm run login:hash`) or `DASHBOARD_PASSWORD`, plus `DASHBOARD_SESSION_SECRET`, turn on a gate in `src/proxy.ts`: every page and API route needs a signed, httpOnly, Secure, SameSite=Lax session cookie (30 days), except `/login`, `/api/login*` and the MCP endpoints, which keep their own bearer/OAuth guards. Login posts a plain form, passes `rejectCrossSite`, compares in constant time, and allows 5 failures per address and 50 overall per 15 minutes. Sign out is in About & advanced.
+- **Proxy auth.** `DASHBOARD_TRUST_PROXY_HEADER` names the header Cloudflare Access, Tailscale Serve or authentik adds. Headers a browser or Vercel can set themselves (`cookie`, `x-forwarded-*`, `authorization`, …) are refused as names.
+- **Fail closed.** A short password, malformed hash, missing secret, both password forms, or a `NEXT_PUBLIC_DASHBOARD_PASSWORD*` makes the proxy answer every request 503 with which setting to fix, never open.
+- **Escape hatch.** `DASHBOARD_ALLOW_PUBLIC=true` skips the check, documented as dangerous, with a red banner while it's on.
+
+**Reasoning.** A one-time checklist item can't tell Standard from full protection; the server can, by asking itself the way a stranger would. "Couldn't verify" blocks too, because the failure it guards against (a public inbox) can't be undone. The login is the cheapest gate that works on any host; a proxy header is cheaper still for people already behind Access or Tailscale.
+
+**Alternatives.** OIDC sign-in (more code and secrets for a solo maintainer; proxies already provide it). Probing only once at deploy time (domains get added later). Blocking the whole dashboard when unprotected (would break the keyless public demo, which has nothing to protect; it has no Google keys, so it never runs the check).
+
+**Tradeoffs.** The probe costs one request per address per 10 minutes on the Connections page. A host that can't reach its own address reads "couldn't verify" until the override or a login is set. The rate limit is per server instance. The proxy header trusts that the proxy is the only way in, which the docs spell out. The owner's private deployment needs nothing new: Vercel Authentication answers the probe with a sign-in.
 ## 2026-12-16 — Get started runs fastest first; a calendar link gives a read-only calendar in 2 minutes
 
 **Problem.** A newcomer's first half hour went into the Google step: a Cloud project, a consent screen, test users,

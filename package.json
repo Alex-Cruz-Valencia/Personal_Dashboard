@@ -12,7 +12,8 @@
     "test": "vitest run",
     "llm:models": "node --env-file=.env.local scripts/list-llm-models.mjs",
     "email:profile": "node --env-file=.env.local scripts/email-profile.mjs",
-    "task:profile": "node --env-file=.env.local scripts/task-profile.mjs"
+    "task:profile": "node --env-file=.env.local scripts/task-profile.mjs",
+    "login:hash": "node scripts/hash-password.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.122.0",

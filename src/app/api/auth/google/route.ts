@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { features } from "@/lib/config";
 import { getAuthUrl } from "@/lib/google/oauth";
+import { mayConnect } from "@/lib/protection";
+import { checkProtection, requestProto } from "@/lib/protection-check";
 
 // RETURN_COOKIE says where the callback lands: only ever one of a few fixed pages, never a URL from the request.
 import { GOOGLE_RETURN_COOKIE as RETURN_COOKIE, GOOGLE_STATE_COOKIE as STATE_COOKIE } from "@/lib/oauth-cookies";
@@ -16,11 +18,16 @@ export async function GET(request: Request) {
     );
   }
 
+  // A hosted dashboard must be behind a sign-in before it holds your calendar and inbox (C55).
+  const url = new URL(request.url);
+  const protection = await checkProtection({ host: request.headers.get("host"), proto: requestProto(request.headers, url.protocol) });
+  if (!mayConnect(protection)) return NextResponse.redirect(new URL("/settings/connections?google=unprotected", url), 303);
+
   const state = randomBytes(16).toString("hex");
   const jar = await cookies();
   const options = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 } as const;
   jar.set(STATE_COOKIE, state, options);
-  if (new URL(request.url).searchParams.get("return") === "settings") jar.set(RETURN_COOKIE, "settings", options);
+  if (url.searchParams.get("return") === "settings") jar.set(RETURN_COOKIE, "settings", options);
   else jar.delete(RETURN_COOKIE);
 
   return NextResponse.redirect(getAuthUrl(state));

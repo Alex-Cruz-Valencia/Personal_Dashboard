@@ -663,6 +663,15 @@
 - **Defaults = the owner's setup** (2026-12-16): theme "system" (follows the device; Daylight is opt-in), card opacity "solid", top row "simple",
   density "comfortable"; the rest of `DEFAULT_SETTINGS` already matched. `/health` is a 404 and out of the ⌘K menu
   unless `features.health` (Hevy, FatSecret, or the owner's `NEXT_PUBLIC_HEALTH_REST_DAYS`/`NUTRITION_GOALS` set), so the public demo and fresh copies have no Health page.
+- **Sign-in and the protection check** (2026-12-16, C55/C56): on a hosted address (`isHosted`: Vercel or a non-local
+  Host) `/api/auth/google` and Connections run `checkProtection` (`lib/protection-check.ts`, pure rules in
+  `lib/protection.ts`): cookie-less GETs of `/api/protection/ping` on `VERCEL_PROJECT_PRODUCTION_URL` and this host.
+  Only "protected" (401/403/redirect elsewhere), the built-in login, a proxy header or `DASHBOARD_ALLOW_PUBLIC=true`
+  unlock Connect Google; "couldn't verify" never does. Optional login (`lib/login.ts`, gate in `src/proxy.ts`):
+  `DASHBOARD_PASSWORD_HASH` (`npm run -s login:hash`) or `DASHBOARD_PASSWORD` + `DASHBOARD_SESSION_SECRET`, cookie
+  `dash_session` (HMAC, 30 days, fingerprint of password+secret), `/login`, `POST /api/login` (rate-limited) and
+  `/api/login/logout`; MCP paths (`mcpOnlyPath`) stay open. `DASHBOARD_TRUST_PROXY_HEADER` passes a proxy's header.
+  A wrong setting is `broken` → 503 everywhere. Any new open path goes in `openPath`, with a reason.
 - **Google sign-in help** (2026-12-16, `lib/google/sign-in-help.ts`, pure): tokens keep `connectedAt` (refresh carries it,
   old records lack it → no warning). `signInAge` warns from day 6 to 7 → `DashboardData.googleEnding`, a quiet
   `SourceNotice` line; past day 7 still working means not Testing; `GOOGLE_OAUTH_PUBLISHED=true` silences it. OAuth
