@@ -52,6 +52,9 @@ Nothing ordered. Pick from Later.
 - **Open question:** this sends more to the model, against the "send the minimum" rule. It may work
   with plain search and no AI.
 - **Impact / effort:** Medium to high on busy days / L
+- **Status:** partly shipped 2026-12-16 with plain search and no AI (event card "Prep": recent threads with
+  the guests, possibly related tasks, a Gmail search link). Still open: linked docs (the event's Drive
+  attachments) and a prep line in the Now/Next readout before a meeting.
 
 ### B-10. Small gaps left from the bug hunt
 - Clarify's event form can't end an event at midnight.

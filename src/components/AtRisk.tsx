@@ -39,7 +39,7 @@ export function AtRiskChip({ risks, theme }: { risks: DeadlineRisk[]; theme: The
               <li key={r.task.id ?? r.task.name}>
                 <button
                   type="button"
-                  className="resolve__event"
+                  className="resolve__event resolve__event--pick"
                   disabled={!r.task.id}
                   onClick={(e) => {
                     const box = e.currentTarget.getBoundingClientRect();
@@ -50,7 +50,7 @@ export function AtRiskChip({ risks, theme }: { risks: DeadlineRisk[]; theme: The
                   }}
                 >
                   <span className="resolve__name">{r.task.name}</span>
-                  <span className="resolve__when">{r.reason}</span>
+                  <span className="resolve__when resolve__why">{r.reason}</span>
                 </button>
               </li>
             ))}

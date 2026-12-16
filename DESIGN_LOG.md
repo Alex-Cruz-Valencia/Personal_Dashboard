@@ -9,6 +9,53 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Meeting prep without AI, back-to-back runs, deadlines at risk
+
+**Problem / trigger** — Three research candidates (C17, C20, C75) shared one idea: the dashboard already
+holds what is needed to warn about a hard stretch or to get ready for a meeting, and it doesn't need a model
+or a calendar write to do it. Before a meeting, finding the last mail with the guests meant leaving for
+Gmail. Three meetings in a row showed up as two separate "tight" chips. A Todoist deadline two days away
+with no day set before it showed nothing, because the task wasn't due today.
+
+**Decision** —
+- **Prep in the event card.** When the card opens and the event has guests (not you, not rooms), a "Prep"
+  section shows a "Recent mail with guests" Gmail search link, the last 3 threads with any guest (subject
+  and date, opening in Gmail), and up to 5 open Todoist tasks that name the event or a guest as a whole word
+  ("Possibly related tasks"). `POST /api/events/prep` does plain reads: one Gmail thread search plus each
+  thread's Subject header, one Todoist filter. At most 10 guests, 90 days back, cached per session in the
+  browser. Each part fails on its own, and the search link always works. POST keeps guests' addresses out
+  of URLs and logs. Privacy mode refuses it like every detail route.
+- **Back-to-back runs.** `meetingRuns()` (`lib/attention.ts`) finds 3+ meetings where each starts less
+  than 10 minutes after the run so far ends; overlaps chain. A run gets one chip, "3 back-to-back 1–4pm",
+  in the calendar header (or the attention strip). It replaces the "tight" chips for pairs inside it, and
+  a thin amber bracket runs down the calendar column's edge. "It's fine" dismisses it like a conflict.
+  Nothing is booked or moved.
+- **Deadlines at risk.** `deadlineRisk()` (`lib/deadline-risk.ts`) flags a task whose deadline is within 2
+  days when it has no due date on or before the deadline, or when its duration (else 30 minutes) is more
+  than the free time left before it: today from now until wind-down, and later days from the day's start.
+  A day whose calendar wasn't read skips that check instead of guessing. Overdue tasks are left out. One
+  extra Todoist read (`deadline before: in 3 days`) finds deadline tasks that today's list never holds.
+  The row gets a quiet "at risk" with the reason as its tooltip. A "1 at risk" chip sits beside Overdue
+  and lists each task with why; a row opens the task's own menu, where you set its date.
+
+**Reasoning** — Each one answers "what should I do about this?" with information the user already has, at
+the moment it matters, and leaves the decision to them. That fits the dashboard's rules: no time-blocking,
+no sending, no AI needed. Prep shows subjects and dates only, never bodies, which keeps it light and
+private. Folding a run into one line cuts noise; the Microsoft EEG study behind it is small (n=14), so the
+mark is quiet, not alarming. Deadline risk only warns. Moving work into free time is what Reclaim and
+Motion do, and the owner doesn't want that.
+
+**Alternatives considered** — AI meeting briefs (rejected: needs a model, sends mail text to it). Searching
+task descriptions or comments for guests (rejected: Todoist's filter matches names, and noise grows fast).
+Keeping the pairwise tight chips alongside the run (rejected: three chips about one afternoon). Booking
+focus time before an at-risk deadline (rejected: no time-blocking). A "deadline passed" warning (left out:
+Todoist already marks it, and it's a different decision).
+
+**Tradeoffs** — Prep adds one Gmail search and up to 3 small header reads each time a card with guests opens
+for the first time in a session. First names can match an unrelated task ("possibly related" says so).
+Deadline risk adds one Todoist read per render. The "room" check is coarse: it sums free minutes and
+doesn't know when you'd actually work.
+
 ## 2026-12-16 — Warn before Google's weekly sign-in ends; exact fixes for sign-in errors; a Test button per connection
 
 **Problem / trigger** — A Google app left in Testing (what the setup guide tells newcomers to do) gets sign-ins that

@@ -4059,7 +4059,8 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .gevent__prep-title { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-soft); text-transform: uppercase; }
 .gevent__prep-link { font-size: 13px; color: var(--accent); }
 .gevent__prep-sub { margin: 8px 0 2px; font-size: 12px; color: var(--ink-soft); }
-.gevent__prep-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; }
+.gevent__prep-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.gevent__prep-list li { min-width: 0; }
 .gevent__prep-item {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; margin: 0 -8px; padding: 5px 8px;
   border-radius: 6px; color: var(--ink); text-decoration: none;
@@ -4103,3 +4104,4 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 @media (pointer: coarse) and (min-width: 700px) { .vcal__join { min-height: 44px; padding: 0 16px; } }
 .vcal__join { min-width: 0; max-width: 45%; white-space: nowrap; overflow: hidden; }
 .vcal__join-name { overflow: hidden; text-overflow: ellipsis; margin-left: 0.3em; }
+.resolve__why { white-space: normal; }
