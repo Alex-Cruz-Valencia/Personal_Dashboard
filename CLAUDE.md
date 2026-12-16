@@ -209,7 +209,7 @@
     left out) as muted text "Work · School · Personal". No chips or logos (owner found them distracting). Same
     bar height; a one-time settle when the last row clears in the tab. Taller widgets add a centered check.
     `?comms=clear` previews it without touching real messages.
-    - **Back-to-back runs** (2026-12-16, C20): `meetingRuns()` in `attention.ts` (3+ meetings, each <10 min after
+  - **Back-to-back runs** (2026-12-16, C20): `meetingRuns()` in `attention.ts` (3+ meetings, each <10 min after
     the run so far; overlaps chain). One `run` item per run replaces the tight pairs inside it; its chip is
     "3 back-to-back 1–4pm" (`compactSpan`), opens `ConflictCard`, "It's fine" by `okKey`. `DayCalendar` draws a
     `.vcal__run` bracket. Never books or moves anything.
@@ -218,7 +218,16 @@
     `data.tasks` + `DashboardData.deadlineTasks` (`getDeadlineTasks`, Todoist `deadline before: in 3 days`).
     Rows get "at risk"; `AtRiskChip` (`AtRisk.tsx`) sits beside `OverdueChip` in `.card__alerts`; `buildAttention`
     takes `atRisk` (kind `risk`). Warns only.
-- **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
+  - **Later, task+archive, safer AI** (2026-12-16): Later is a split button (`lib/later.ts`, pure, tested): one
+    click = tomorrow at `settings.dayStart`, ▾ for This afternoon / Tonight / Next week, toast states the real
+    return time (`laterToast`). Snoozes are hide id → epoch ms on the server (`later-store.ts`: Redis
+    `dashboard:later` or `.data/later.json`; `GET|POST /api/messages/later`, `rejectCrossSite`, `validLaterKey`,
+    `validUntil`), mirrored in localStorage `dashboard_later` (`laterReply`/`cancelLater`/`syncLater` in
+    `reply-state.ts`); sample rows stay local. An ended snooze shows "Back from Later" at the top for 2 days
+    (`useReturnedIds`). Email "Make task" offers "Add task and archive" (archives the thread, undoable) and
+    "Add task only"; the description links back. AI never gets a one-click archive for a real person's mail
+    (`oneClickAllowed` in `lib/triage-safety.ts`, used by `ReplyQueue`); fail toward "person".
+  - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.
   - Reply visibility is shared client state in `src/lib/reply-state.ts`
@@ -425,6 +434,14 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Overdue group + tab title** (2026-12-16): `TaskList` splits late rows into a foldable "Overdue N" group above today's
+  (`splitOverdue` in `lib/overdue-group.ts`, oldest first; open state in localStorage `dashboard_overdue_open`, open by default).
+  Its header has "Reschedule all to today" (PATCH `date` per task, one `offerUndo` via `revertPatch`) and "One by one"
+  (opens the morning Day review); both hidden in privacy mode or when tasks aren't live. `TabTitle.tsx` writes
+  `tabGlance()` (`lib/tab-title.ts`: "Event in 12m · 2 due · 1 late") to `document.title` on the minute tick
+  (`useNowSeconds(…, 60)`), re-applying it when Next rewrites `<title>`. ⚙ Privacy → Tab title (`settings.tabTitle`,
+  `?tabtitle=counts|names|off`, default counts); privacy mode forces counts; a non-live source adds no part; the demo keeps
+  its title; it stands aside while a Focus session exists (Focus owns the title).
 - **Planning:** task rows are draggable onto `DayCalendar` while the calendar is live (`lib/task-drag.ts`
   holds the task, since drag data is hidden until drop). A drop is `POST /api/events` with `taskId`,
   which tags the event `[todoist:<id>]`; `blockedTasks()` reads that back for the row's "on calendar".

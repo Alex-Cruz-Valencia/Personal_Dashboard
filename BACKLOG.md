@@ -37,6 +37,14 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
+### B-17. Later: the rest of the presets, and a Snoozed view
+- **Problem:** Later (2026-12-16) covers fixed times. The research sweep (C28) also proposed "After my
+  next meeting", "Before my next meeting with this sender", a "Snoozed (n)" list of everything put off,
+  and an "Also archive the email?" offer when a task made from one is completed.
+- **Why later:** the meeting presets need calendar matching against senders; the list and the
+  completion offer are nice to have once the basic snooze has been lived with.
+- **Effort:** M.
+
 ### B-16. Settings → Connections: what phase 1 left
 - **Problem:** Hevy, FatSecret and Notion have no per-browser switch (they aren't read through
   `dashboard-data`'s `use` map); "last read" lives in one server's memory, so a fresh Vercel instance says

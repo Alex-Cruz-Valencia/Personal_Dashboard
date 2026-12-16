@@ -23,7 +23,7 @@ Only the services you connect, using keys you add to your own deployment:
 - **Your Google sign-in** (and FatSecret's, if connected) is stored in your own Redis database on a
   hosted deployment, or in the gitignored `.data/` folder on your computer. FatSecret's is encrypted.
 - **Small notes** the page needs across devices go in the same place: conflicts you marked "fine",
-  AI suggestions (kept up to three days), and, if you use the AI features, short profiles of how you
+  messages you put off with Later (the message's id and when it comes back, nothing else), AI suggestions (kept up to three days), and, if you use the AI features, short profiles of how you
   handle email and word tasks, plus the corrections you make to its suggestions. The email profile is
   built from your own mail only when you run `npm run email:profile`.
 - **In your browser:** your settings (a cookie) and things like snoozed replies, hidden banners and
