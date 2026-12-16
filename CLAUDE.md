@@ -169,7 +169,8 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   serverless-redis-http, since the app speaks Upstash REST). Never bake secrets or `.env*` into the image
   (`.dockerignore`). A file read at runtime outside `.data` must be traced into standalone; check `docker build` when
   adding one. Route files export only handlers and route config (shared cookie names are in `lib/oauth-cookies.ts`);
-  `npm ci` must pass on Linux. The GHCR release workflow is pending (BACKLOG B-19, YAML in SETUP.md).
+  `npm ci` must pass on Linux. Images: `.github/workflows/release-image.yml` pushes amd64 + arm64 to GHCR on
+  `v*.*.*` tags only (never on PRs or main); cutting a release is in SETUP.md → Run with Docker → Releases.
 - **Deploy button** (README) prompts only `DASHBOARD_TIMEZONE` (never keys: the deployment isn't locked yet) and
   provisions Upstash via `stores`.
 - **Two deployments** from one repo: the private one (all env, behind protection or the login) and the public demo (no

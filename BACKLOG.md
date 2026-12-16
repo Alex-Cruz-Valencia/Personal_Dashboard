@@ -121,7 +121,8 @@ activity sources remains future work.
 
 | ID | Item | PR | Date |
 | --- | --- | --- | --- |
-| — | Docker image and Compose; Deploy button sets up Redis (release workflow left as B-19) | #168 | 2026-12-16 |
+| B-19 (part) | Docker release workflow (`release-image.yml`); first release and public package still to do | #169 | 2026-12-16 |
+| — | Docker image and Compose; Deploy button sets up Redis (release workflow came in #169) | #168 | 2026-12-16 |
 | — | Connect Google only behind a sign-in; optional built-in login | #167 | 2026-12-16 |
 | B-6 (part) | Meeting prep without AI; back-to-back runs; deadlines at risk | #166 | 2026-12-16 |
 | — | Get started fastest first; read-only calendar link (`ICAL_URLS`) | #165 | 2026-12-16 |
