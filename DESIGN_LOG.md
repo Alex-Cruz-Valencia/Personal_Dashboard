@@ -5144,3 +5144,34 @@ touch); moving Health into the ⌘K menu only (already there, but not a visible 
 
 **Tradeoffs.** Health and Settings are one click deeper from My day (⚙ → Health) and no longer visible at a glance;
 My day has no on-screen sign that a Health page exists until the ⚙ menu is opened.
+
+## 2026-12-16 — Join from the calendar's readout; unanswered invites hold no time
+
+**Problem.** Joining a call meant opening the event card and finding its link, several times a day; the Join pill
+lived only on the archived `PlanCard`. Separately, an invitation not yet answered counted exactly like an accepted
+meeting: it raised conflicts against meetings already accepted, turned turnarounds "tight", ate the free gaps and
+pushed days to "heavy". Google itself treats invitations needing a response separately.
+
+**Decision.** Join: the Now/Next readout gets a filled Join pill from ten minutes before a meeting with a call link
+until it ends, and `j` opens it (ignored in fields, dialogs and with modifiers). If the readout shows a different
+event (back to back: "Now Deep work", the Standup starting in 9 minutes) the pill names the call: "Join Standup".
+Only https links on known meeting hosts are used (`lib/meeting-link.ts`: Google's Meet link, its conference entry,
+then a Zoom/Teams/Meet/… URL in the location or description), since the key opens it in one press. Invites:
+`AgendaEvent.response` carries your own answer; `needsAction` is handled like `free` (`takesTime` in
+`lib/event-status.ts`): out of conflicts, tight turnarounds, free gaps, booked hours and the Clarify clash checks.
+It's drawn with a dashed edge and a faint ink hatch (tokens only, every palette, no blue), still gets the readout
+and Join, and the event card says "Not answered yet. Going?" above Yes / No / Maybe (`sendUpdates=none`), now with
+Undo that restores the previous answer.
+
+**Reasoning.** Function first: Join is the most frequent calendar action and costs nothing to show near the time.
+An unanswered invite is a question, not a commitment, so it shouldn't produce false conflicts; answering it is one
+click from the block. Maybe stays busy: it's a soft yes, and hiding it would hide real clashes.
+
+**Alternatives.** Join on every block (noise all day); a separate "Invites N" chip (deferred; the hatch already
+marks them in place); a setting to count tentative as free (deferred until it's asked for); outlined vs hatched
+for different answers (one look is easier to learn).
+
+**Tradeoffs.** A link on an unknown host (a company's own video tool) gets no Join pill or key, and no "Join call"
+row in the card; the event still opens in Google Calendar. An unanswered invite that overlaps an accepted meeting
+shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
+hatched too but can't be answered here.

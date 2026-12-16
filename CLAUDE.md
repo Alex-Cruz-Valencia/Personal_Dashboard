@@ -124,6 +124,12 @@
   calendar agenda/row/day/ahead (`CalendarWidget.tsx`, `lib/calendar-agenda.ts`), tasks short/narrow/wide/list,
   messages strip/compact/full/narrow; CSS in "WIDGET FORMS" at the end of `globals.css`. A new size rule
   needs a form, not a squeeze.
+- **Join + unanswered invites** (2026-12-16): the Now/Next readout shows a Join pill (`vcal__join`) from 10 min before a
+  meeting with a call link until it ends; `j` does the same (not in fields/dialogs). `joinTarget` (`lib/meeting-link.ts`)
+  picks the readout's event or the call starting next ("Join Standup"); links come only from `meetingLinkOf` /
+  `safeMeetingLink` (https, known meeting hosts). `AgendaEvent.response` is your own answer; `needsAction` is like `free`:
+  every busy-time read uses `takesTime` (`lib/event-status.ts`), drawn hatched (`vcal__event--invite`), still in the
+  readout. The card's Yes/No/Maybe has undo (PATCH `rsvp: "needsAction"` restores an unanswered one).
 - **Hiding banners:** × on an all-day banner hides it from `DayCalendar` only (`lib/banner-state.ts`,
   localStorage `dashboard_hidden_banners`, 90 days, with undo). Never writes to Google.
 - **All-day events**: `getAllDayEvents()` → `DashboardData.allDay` (banners in `DayCalendar`), and
