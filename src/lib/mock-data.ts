@@ -97,6 +97,18 @@ export const MOCK_AGENDA: AgendaEvent[] = [
     attendeeCount: 2,
   },
   {
+    // Not answered yet: drawn hatched, and it doesn't conflict with the 1:1 it overlaps.
+    id: "demo-invite",
+    name: "Design crit (invite)",
+    where: "Google Meet · 5 people",
+    start: 13.5,
+    end: 14.25,
+    kind: "meeting",
+    response: "needsAction",
+    meetingLink: "https://meet.google.com/aaa-bbbb-ccc",
+    attendeeCount: 5,
+  },
+  {
     id: "demo-d",
     name: "Kestrel launch review",
     where: "Zoom · 11 invited",

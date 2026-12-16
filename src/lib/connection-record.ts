@@ -1,6 +1,6 @@
 import "server-only";
 import { features } from "./config";
-import { recordsFromLoad, type ReadRecord, type SourceId } from "./connection-rows";
+import { mergeRecord, recordsFromLoad, type ReadRecord, type SourceId } from "./connection-rows";
 import type { TrainingData } from "./health";
 import type { NutritionData } from "./nutrition";
 
@@ -16,12 +16,12 @@ const g = globalThis as unknown as Record<symbol, Store | undefined>;
 const store = (): Store => (g[KEY] ??= {});
 
 export function recordSource(id: SourceId, rec: ReadRecord): void {
-  store()[id] = rec;
+  store()[id] = mergeRecord(store()[id], rec);
 }
 
 /** Record what a My day render read (from its Connections list). */
 export function recordLoad(list: Parameters<typeof recordsFromLoad>[0], at = Date.now()): void {
-  Object.assign(store(), recordsFromLoad(list, at));
+  for (const [id, rec] of Object.entries(recordsFromLoad(list, at))) recordSource(id as SourceId, rec);
 }
 
 export function readRecords(): Store {

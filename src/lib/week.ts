@@ -4,6 +4,7 @@
  */
 
 import { getWeekAgendas } from "./google/calendar";
+import { takesTime } from "./event-status";
 import { DEFAULT_TASK_MINUTES } from "./plan";
 import type { AgendaEvent, WeekDay, WeekTask } from "./types";
 
@@ -18,10 +19,10 @@ export function addDays(iso: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Merged duration of timed events, in hours (overlaps counted once). */
+/** Merged duration of timed events, in hours (overlaps counted once). Free events and unanswered invitations hold no time. */
 export function bookedHours(events: AgendaEvent[]): number {
   const spans = events
-    .filter((e) => e.end - e.start < ALL_DAY_HOURS && e.end > e.start && !e.free)
+    .filter((e) => e.end - e.start < ALL_DAY_HOURS && e.end > e.start && takesTime(e))
     .map((e) => [e.start, e.end] as [number, number])
     .sort((a, b) => a[0] - b[0]);
   let total = 0;
