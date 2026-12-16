@@ -9,6 +9,52 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Messages: Later that says when, "Add task and archive", and no one-click AI archive for people
+
+**Problem / trigger** — Three gaps from the research sweep (C28, C31, C72), all on a Messages row:
+- **Later lied a little.** The toast said "tomorrow" but meant 24 hours from now, and the snooze lived in one
+  browser, so the laptop hid a message the iPad still showed.
+- **"Make task" left the email live.** The task went to Todoist but the conversation stayed in the inbox, so it
+  was handled twice, on every device.
+- **AI archive was one click away for real people.** The reply queue's suggestion button could clear a
+  colleague's email on the model's say-so.
+
+**Decision** —
+- **Later is a split button.** One click still puts it off, now until *tomorrow morning* (the day's start);
+  the caret offers This afternoon (1pm, before noon only), Tonight (7pm, before 5pm only), Tomorrow morning
+  and Next week (Monday at the day's start), each showing the real time it comes back. The toast says it:
+  "Back tomorrow at 7:00am: Sam Lee", replacing both "Hidden until tomorrow" and "Hidden for 24 hours".
+- **Snoozes are kept server-side**, keys and times only (`dashboard:later` in Redis, or `.data/later.json`),
+  through `GET|POST /api/messages/later` (cross-site refused, ids and times validated, 9 days at most). The
+  browser keeps a copy so the row hides at once and the demo still works; it syncs on load, on focus and every
+  two minutes. Nothing touches Gmail or Slack.
+- **It comes back marked.** When the time comes (on time, without a reload) the row returns to the top of the
+  list with a "Back from Later" tag, kept two days or until it's dealt with.
+- **"Add task and archive"** is the task form's main button on email rows, with "Add task only" beside it. The
+  task's description links back to the email. Then the whole conversation is archived through the existing
+  archive route (personal or Composio), with Undo for the archive. Slack rows keep "Add to Todoist".
+- **AI never offers one-click archive for mail from a person** (`lib/triage-safety.ts`). The suggestion still
+  shows, with "From a person, so it's your call"; the row's own Archive button does it. Bulk mail, lists and
+  no-reply, notification or bot senders keep the one click. When unsure, a sender counts as a person.
+
+**Reasoning** — A snooze is a promise about time, so it should name the time (Gmail, Superhuman and Spark all
+do) and keep it on every device. The one-click default keeps Later as fast as before; the picker is only for
+when tomorrow morning is wrong. Turning an email into a task is a handoff (Bellotti et al., "Taking Email to
+Task", CHI 2003): once the task exists, the email has done its job. Cognitive-forcing research (Buçinca et al.
+2021) says the costly mistakes come from accepting an AI suggestion without looking; clearing a person's
+email is where that costs most, and the cheapest fix is to remove the shortcut, not the suggestion.
+
+**Alternatives considered** — Keeping 24 hours and only fixing the toast (still drifts across devices);
+"After my next meeting" and "Before my next meeting with this sender" presets (need calendar matching; left
+for later); a "Snoozed (n)" view (deferred to the backlog); a confirm dialog on AI archive (one more click
+people learn to dismiss); a setting to turn the safety off (not asked for; the row's button already exists).
+The task brief called the AI action "Trash", but email is archived, never deleted here (2026-12-11), so the
+guard applies to archive.
+
+**Tradeoffs** — A Later on a device that can't reach the server stays on that device. "Back from Later" rows
+jump to the top, out of newest-first order, on purpose. Almost all AI-triaged mail is from people (bulk mail
+isn't triaged), so the reply queue's one-click archive now shows mostly for automated senders.
+
 ## 2026-12-16 — Overdue tasks get their own group; the tab title becomes a glance
 
 **Problem.** Late tasks were mixed into the P1→P4 list, so a three-day-old P4 sat below today's P1s and was easy to keep ignoring, and clearing several meant one menu per task. Separately, the dashboard lives in a pinned tab all day, but its tab said only "Morning Dashboard": you had to switch to it to learn the next meeting was in ten minutes.

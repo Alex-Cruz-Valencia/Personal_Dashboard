@@ -15,6 +15,7 @@ import {
 } from "@/lib/reply-actions";
 import { referenceLabel } from "@/lib/quick-file";
 import { SNOOZE_HOURS, snoozeReply } from "@/lib/reply-state";
+import { oneClickAllowed } from "@/lib/triage-safety";
 import type { Priority } from "@/lib/types";
 import type { Theme } from "@/lib/settings";
 import type { Reply } from "@/lib/types";
@@ -127,6 +128,7 @@ export function ReplyQueue({
                   s={triage?.get(id) ?? null}
                   loading={triage === null && !triageError}
                   canTask={canTask}
+                  oneClick={(s) => oneClickAllowed(s, r)}
                   onApply={(s) => apply(id, s)}
                 />
               ) : null}
@@ -244,23 +246,28 @@ function Suggestion({
   s,
   loading,
   canTask,
+  oneClick,
   onApply,
 }: {
   s: TriageSuggestion | null;
   loading: boolean;
   canTask: boolean;
+  /** Safer AI (`lib/triage-safety.ts`): clearing a real person's email takes the row's own button. */
+  oneClick: (s: TriageSuggestion) => boolean;
   onApply: (s: TriageSuggestion) => void;
 }) {
   if (loading) return <div className="rq__ai rq__ai--loading">Thinking about this one…</div>;
   if (!s) return null;
   const name = s.action === "file" ? `File to ${s.label}` : ACTION_NAME[s.action];
-  const runnable = s.action !== "task" || canTask;
+  const runnable = (s.action !== "task" || canTask) && oneClick(s);
+  const yourCall = !oneClick(s);
   return (
     <div className={`rq__ai rq__ai--${s.action}`}>
       <span className="rq__ai-text">
         <span className="rq__ai-kicker" title="AI suggestion · may be wrong">Suggested:</span> <strong>{name}</strong>
         {s.action === "reply" && s.label ? <span className="rq__ai-then">, then file to {s.label}</span> : null}
         {s.reason ? <span className="rq__ai-why"> · {s.reason}</span> : null}
+        {yourCall ? <span className="rq__ai-why"> · From a person, so it&apos;s your call: Archive is below.</span> : null}
       </span>
       {runnable ? (
         <button
