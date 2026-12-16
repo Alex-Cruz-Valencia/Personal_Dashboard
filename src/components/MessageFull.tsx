@@ -10,6 +10,7 @@
  * address in the text, never markup from the message.
  */
 
+import { useRefreshHold } from "./useRefreshHold";
 import { useEffect, useState } from "react";
 import { fileSize, linkify, previewFull, type Attachment, type FullItem, type FullMessage } from "@/lib/full-message";
 import type { Message } from "@/lib/messages";
@@ -243,6 +244,8 @@ function Slack({ full, url }: { full: FullMessage; url?: string }) {
 /** The opened message. `url` opens it in its own app; `actions` are the row's own buttons again at the end. */
 export function MessageFull({ m, url, actions }: { m: Message; url?: string; actions: React.ReactNode }) {
   const state = useFull(m);
+  // Reading a whole message: the list around it doesn't refresh until it's closed.
+  useRefreshHold("message");
   return (
     <div className={`mfull mfull--${m.channel === "slack" ? "slack" : "mail"}`} aria-live="polite" aria-busy={!state}>
       {!state ? (

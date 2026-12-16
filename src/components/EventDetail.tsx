@@ -14,6 +14,7 @@ import { decimalHourToTimeInput, formatHour } from "@/lib/format";
 import type { Theme } from "@/lib/settings";
 import { offerUndo, write } from "@/lib/undo";
 import type { AgendaEvent, EventDetails, RsvpStatus } from "@/lib/types";
+import { rsvpToast } from "@/lib/event-status";
 import { EventRead } from "./EventRead";
 import { flushFocus, Popover } from "./Popover";
 import { usePrivacy } from "./Privacy";
@@ -240,7 +241,18 @@ function EventDetailCard({
           onRsvp={async (status) => {
             const before = rsvp;
             setRsvp(status);
-            if (!(await send({ rsvp: status }))) setRsvp(before);
+            if (!(await send({ rsvp: status }))) {
+              setRsvp(before);
+              return;
+            }
+            // Undo puts the old answer back (sendUpdates=none, like the answer itself). "No" takes
+            // the event off the page, so the undo is the way back to it.
+            if (before && before !== status) {
+              offerUndo(rsvpToast(status), async () => {
+                await write(`/api/events/${encodeURIComponent(id)}`, "PATCH", { rsvp: before });
+                setRsvp(before);
+              });
+            }
           }}
           onClose={onClose}
         />

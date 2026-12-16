@@ -593,6 +593,10 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .card__head .stale-tag { margin-left: 8px; }
 .stale-tag--link { text-decoration: none; cursor: pointer; }
 .stale-tag--link:hover { text-decoration: underline; }
+/* Last good data: the read failed, so the card shows its previous read under "As of 9:12am".
+   The rows stay readable but dimmed, and the task list is inert (no writes on old rows). */
+.stale-tag--asof { text-transform: none; letter-spacing: 0; font-size: 11px; }
+.tasks--stale, .vcal--stale .vcal__event, .vagenda--stale .vagenda__body { opacity: 0.66; }
 
 /* The page-wide version: a source is down and some of what's below is made up. */
 .source-notice {
@@ -1506,7 +1510,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
    those lightened the fill under a white label, or replaced it with the label's own color. */
 :is(.rq__btn, .taskedit__done, .eventedit__join, .plan__join) { --btn-fill-hover-mix: color-mix(in srgb, var(--btn-fill) 86%, var(--ink)); }
 :is(.rq__btn--primary, .msgs__reply--gmail, .msgs__reply--slack) { --btn-line: var(--btn-fill); --btn-ink: var(--surface); --btn-fill-hover: var(--btn-fill-hover-mix); }
-:is(.taskedit__done, .eventedit__join, .plan__join) { --btn-fill-hover: var(--btn-fill-hover-mix); }
+:is(.taskedit__done, .eventedit__join, .plan__join, .vcal__join) { --btn-fill-hover: var(--btn-fill-hover-mix); }
 .rq__btn { font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--btn-line, var(--line)); background: var(--btn-fill, var(--surface)); color: var(--btn-ink, var(--ink)); cursor: pointer; text-decoration: none; }
 .rq__btn:hover { background: var(--btn-fill-hover, var(--surface-2)); text-decoration: none; color: var(--btn-ink, var(--ink)); }
 .rq__btn--primary { --btn-fill: var(--accent); }
@@ -4044,7 +4048,7 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .firstrun__todo a { color: var(--accent); font-weight: 600; }
 .firstrun__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ========== MESSAGES: LATER AND BACK FROM LATER (2026-12-16) ==========
+/* ========== MESSAGES: LATER AND BACK FROM LATER (2026-12-16) ===
    Later is a split button: one click puts it off until tomorrow morning, the caret picks another
    time (the menu reuses the resolve card). A row back from Later wears a quiet tag. Tokens only. */
 .msgs__later { display: inline-flex; }
@@ -4056,3 +4060,25 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
   color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; line-height: 16px;
 }
 .msgs__latermenu .resolve__event--pick { display: flex; justify-content: space-between; gap: 12px; }
+=======
+/* ---- Join and unanswered invitations (2026-12-16) ----
+   Join: a filled pill in the Now/Next readout, from ten minutes before a meeting with a call link until
+   it ends ("j" does the same). Unanswered invitations: a dashed edge and a faint ink hatch over the
+   block's own color, since they hold no time until answered. Ink only, so every palette (and dark)
+   follows without a colour of its own; no blue. The hatch sits under the text (z-index -1 inside the
+   block's own stacking context). */
+.vcal__join {
+  flex: 0 0 auto; align-self: center; display: inline-flex; align-items: center; margin: 0 2px 0 4px;
+  --btn-fill: var(--accent); background: var(--btn-fill); color: var(--surface);
+  font-size: 12.5px; font-weight: 600; padding: 3px 12px; border-radius: 999px; text-decoration: none;
+}
+.vcal__join:hover { color: var(--surface); background: var(--btn-fill-hover); text-decoration: none; }
+.vcal__event--invite, .vagenda__event--invite { border-style: dashed; }
+.vcal__event--invite::after, .vagenda__event--invite::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 11%, transparent) 0 2px, transparent 2px 7px);
+}
+.vagenda__event--invite { position: relative; isolation: isolate; }
+@media (pointer: coarse) and (min-width: 700px) { .vcal__join { min-height: 44px; padding: 0 16px; } }
+.vcal__join { min-width: 0; max-width: 45%; white-space: nowrap; overflow: hidden; }
+.vcal__join-name { overflow: hidden; text-overflow: ellipsis; margin-left: 0.3em; }
