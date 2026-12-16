@@ -3445,6 +3445,19 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 @media (prefers-reduced-motion: reduce) { .setp__row[data-flash] { transition: none; } }
 @media (max-width: 600px) { .cmdk { margin-top: 16px; } .cmdk__foot { display: none; } }
 
+/* =============================================================================
+   QUICK ADD — `QuickAdd.tsx` (press Q). The ⌘K shell (.cdialog.cmdk) with the task
+   composer's read-only chips (.tcomp__chip, Todoist's colors); tokens only.
+   ========================================================================== */
+.qadd__row { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 18px; }
+.qadd__chips { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; align-items: center; }
+.qadd__chips .tcomp__chip-main { cursor: default; padding-right: 8px; }
+.qadd__chips .tcomp__chip:hover { background: var(--surface); }
+.qadd__kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.qadd__none { font-size: 12.5px; color: var(--ink-soft); }
+.qadd__error { padding: 0 18px 10px; }
+.qadd .rq__btn { flex: none; }
+
 /* ============================================================================
    OUTCOME COLORS + THE AI'S LEARNING LOOP (2026-12-11)
    Each outcome has its own hue, the same everywhere it appears (suggestion card,
