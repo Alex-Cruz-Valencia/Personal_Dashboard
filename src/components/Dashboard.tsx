@@ -132,7 +132,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
     />
   );
   const taskCard = (
-    <TaskList headExtra={comms && data.sources.tasks === "live" ? <span className="card__alerts"><OverdueChip tasks={data.tasks} /><AtRiskChip risks={risks} theme={settings.theme} /></span> : null} risks={risks} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <span className="card__alerts"><OverdueChip tasks={data.tasks} /><AtRiskChip risks={risks} theme={settings.theme} /></span> : null} risks={risks} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} doneToday={data.doneToday} />
   );
   return (
     <PrivacyProvider on={privacy}>

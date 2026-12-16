@@ -430,6 +430,13 @@
 - **Clarify session** (phase 7, `lib/clarify-session.ts`): Later / L hides an item until tomorrow in localStorage
   `dashboard_clarify_later` (`readLater`/`addLater`, 200 max, undo); never writes to Todoist or Gmail. The end screen
   groups the session's results with `sessionSummary` (toast texts; `BATCH_RESULT` names bulk-applied outcomes).
+- **Resume note + done today** (2026-12-16): stopping a Focus session started from a task (`Session.taskId`) or the task
+  menu's "Where I left off…" sets `askResume` (`lib/resume-prompt.ts`); `ResumePrompt.tsx` at the top of the task card
+  saves one line as the description's first line behind `RESUME_MARK` (`lib/resume-note.ts`: `withResumeNote`,
+  `resumeNoteOf`) via PATCH, with undo; Skip/Esc writes nothing; the row shows it (`.task__resume`). `getDoneToday`
+  (`tasks/todoist.ts`, completed-by-date between the local midnights, `pickDoneToday` in `lib/done-today.ts`) →
+  `DashboardData.doneToday` (soft; privacy keeps the count, not names): the footer's faint "N done today" list (read
+  only) and the night review's "Today in review" opening.
 - **Day review** (`DayReview.tsx`, `ReviewPrompt.tsx`, `lib/day-review.ts`, open state in `lib/review-state.ts`):
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
