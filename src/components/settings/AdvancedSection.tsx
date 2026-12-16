@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { AdvancedSettings } from "@/lib/settings-connections";
 import { ConfirmDialog } from "../ConfirmDialog";
+import { BackupRow } from "./BackupRow";
 
 /** Settings → About & advanced: the running version, where the dashboard keeps its state, and Claude's MCP access. */
 export function AdvancedSection({ data }: { data: AdvancedSettings }) {
@@ -81,7 +82,8 @@ export function AdvancedSection({ data }: { data: AdvancedSettings }) {
           ) : null}
         </Line>
       ) : null}
-      <p className="setp__hint">Settings are saved in this browser (a cookie), so each device keeps its own. A link with a setting in it (like <code>?theme=dark</code>) wins while you&rsquo;re on it.</p>
+      <BackupRow />
+      <p className="setp__hint">Settings are saved in this browser (a cookie), so each device keeps its own; Export and Import carry them to another. A link with a setting in it (like <code>?theme=dark</code>) wins while you&rsquo;re on it.</p>
     </div>
   );
 }
