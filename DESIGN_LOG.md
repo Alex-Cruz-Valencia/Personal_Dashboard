@@ -52,6 +52,39 @@ urgent; the task card is where the evening's guilt lives).
 task broken down in the review still counts its old moves, so it stays "moved 4×" until it's done or parked:
 the count is history, not a judgment. The closed state is per browser, so the iPad doesn't know the laptop
 closed the day.
+## 2026-12-16 — Weekly review: a thin, four-step pass on Friday afternoon
+
+**Problem / trigger** — The day review closes one day at a time, and Clarify empties the Inbox, but nothing steps
+back to the week: what actually got done, what has been slipping, and whether next week is already overloaded.
+The research sweep (candidate C3, GTD's weekly review, Sunsama and Akiflow's weekly rituals) ranked it worth a
+*thin* version, warning that weekly rituals often go unused.
+
+**Decision** —
+- A weekly review takes over the task card like the day review: four short steps, each skippable, with tabs to
+  jump between them. (1) **Done**: tasks completed since Monday, read-only from Todoist, grouped by project.
+  (2) **Slipped**: overdue tasks, oldest first, each with Tomorrow / Next week (next Monday) / Pick a day /
+  Someday / Delete. (3) **Week ahead**: booked hours and tasks per day from the week strip, heavy days flagged.
+  (4) **Inbox**: the Clarify count with "Open Clarify".
+- **When:** a quiet banner (the day review's `.review-prompt`, accent bar) on **Friday from 3pm through the
+  weekend** by default, or Sunday from 3pm, or off (⚙ General → Weekly review, `?weekly=`). "Later" or
+  finishing hides it until next week (localStorage). ⌘K "Weekly review" opens it any day; `?review=week` too.
+- Every write is the existing task routes with undo (delete keeps its inline confirm, like the day review). It
+  suggests only: a heavy day gets a line suggesting a task move, never a calendar block.
+
+**Reasoning** — Friday afternoon is when the week's work is mostly in and next week can still be shaped before it
+starts; keeping the banner up through the weekend means a busy Friday doesn't lose it. Sunday suits people who
+plan before the week starts, so it's the one alternative. Reusing the week strip, the overdue list and the Clarify
+count means one extra read (completed tasks), made only when the review opens, never on page render.
+
+**Alternatives considered** — Chaining Waiting on, stale undated tasks, Someday aging, project next actions and
+weekly objectives (the research write-up's full GTD version): more steps than a ritual that's often skipped will
+survive, so they're deferred. A Sunday default (planning-first people) vs. Friday (closing-first); a separate page
+instead of the task card (loses the calendar beside it).
+
+**Tradeoffs** — "Repeatedly deferred" isn't marked yet: deferral counts come from a parallel change
+(`lib/deferrals.ts`) and join the Slipped step once it lands. "Week ahead" is the next six days from the strip,
+so on Friday it covers the weekend plus Monday–Thursday, not a calendar week. The prompt state is per browser.
+
 ## 2026-12-16 — A ready-to-resume note, and "N done today" opening the night review
 
 **Problem.** Stopping a Focus session or walking away from a task mid-way loses the thought of what came next; coming back means rebuilding it (Leroy & Glomb 2018: a one-line ready-to-resume plan cuts attention residue). Separately, the night review opened with what was left over, so a good day still began with a list of failures, and nothing on the page said what had been finished.
