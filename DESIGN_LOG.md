@@ -9,6 +9,49 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Moved 3×, tomorrow's load, and a day that actually closes
+
+**Problem / trigger** — The Day review made rescheduling too easy: "Tomorrow" was always the big button and
+"Move the remaining N to tomorrow" swept everything forward, so the same tasks rolled over night after night
+with nothing ever deciding them. Moving tasks into tomorrow also happened blind: nothing said tomorrow was
+already full. And finishing the night review changed nothing: the task card and its review banner were still
+there, asking for more, until midnight.
+
+**Decision** —
+- **Deferral count (C1).** The dashboard counts its own moves to a later day (task menu, Day review, Clarify,
+  MCP; all go through `applyTaskEdit`), one per task, in a key-only store like "It's fine" (Redis
+  `dashboard:deferrals` or `.data/deferrals.json`: task ids, counts and the day of the last move, 60 days).
+  A move back to an earlier day (an undo, or pulling a task forward) takes one off. From three moves the row
+  shows a quiet "moved 3×" and both the Day review and the task menu lead with a decision instead of a date:
+  Break it down (Task Assist's subtasks), Write the first step (a subtask), Someday (a Someday project, else a
+  someday label, else just no date), or Delete (with its confirm). The dates stay, one row down, as "Or move
+  it". The bulk "move the rest" skips stuck tasks and says how many it kept back. Every write is a click on the
+  normal task routes, with undo (added subtasks are deleted again).
+- **Tomorrow's load (C6).** In the night review, one line above the choices: "Tomorrow 4h booked · 7 tasks
+  (3 tonight) · about 7½h in all", from the week strip's tomorrow plus what this review moved there. Past the
+  week strip's own heavy rule (6h of booked time plus 30 min per task) it says "already a full day", and
+  Next week becomes the main button instead of Tomorrow.
+- **Day closed (C4).** Deciding every task in the night review closes the day ("Close the day anyway" when
+  some were skipped). Until morning (⚙ day start) the task card shows only "Day closed", how many open tasks
+  can wait, Tomorrow at a glance and "Reopen today" (with undo), and the review banner stays away. It's kept
+  per browser (localStorage `dashboard_day_closed`, the evening's date).
+
+**Reasoning** — An unfinished goal keeps nagging until there's a specific plan for it (Masicampo &
+Baumeister 2011); a fourth "tomorrow" isn't one, a first step is. Sunsama and Amazing Marvin both count
+rollovers for the same reason. The load line only appears at the moment a task is being put on tomorrow, which
+is where it can change a decision; a passive capacity line was already dropped from the backlog. Closing the
+day is about detachment: once the evening's decisions are made, the page should stop asking.
+
+**Alternatives considered** — Todoist's activity log for the count (it depends on the plan and would cost a
+read per task on every render); counting in localStorage (laptop and iPad would disagree); making stuck tasks
+undeletable from "Tomorrow" (a block, not a nudge); collapsing messages, Waiting on and alerts while the day is
+closed (the research's fuller C4: more state across many components, and the risk of hiding something
+urgent; the task card is where the evening's guilt lives).
+
+**Tradeoffs** — Only moves made through the dashboard count; rescheduling in the Todoist app doesn't. A
+task broken down in the review still counts its old moves, so it stays "moved 4×" until it's done or parked:
+the count is history, not a judgment. The closed state is per browser, so the iPad doesn't know the laptop
+closed the day.
 ## 2026-12-16 — Docker and versioned images; a Deploy button that sets up storage
 
 **Problem.** Self-hosters expect a Compose file (Homepage, Glance and Homarr all lead with one), and the repo had no Dockerfile, so "your own server" meant installing Node and running `next build` by hand. On Vercel, the Deploy button gave the demo but left Redis (step 3) as a separate trip through the dashboard, and a deployment without it can't keep a Google sign-in.

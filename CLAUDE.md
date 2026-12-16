@@ -432,6 +432,17 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Deferrals, tomorrow's load, day closed** (2026-12-16):
+  - **Moved 3×** (`lib/deferrals.ts` pure, `deferral-store.ts`): `applyTaskEdit` counts each move to a later day
+    (`rescheduleTask` returns the old date; earlier takes one off) in Redis `dashboard:deferrals` or `.data/deferrals.json`
+    (ids + counts, 60 days, 500 max), fail-soft. `Task.deferrals` via `attachDeferrals`. `isStuck` (≥3): row marker,
+    Day review and `TaskMenu` lead with Break it down / Write the first step (`lib/task-steps.ts`, undo deletes them) /
+    Someday (`somedayChange`) / Delete; bulk move skips them (`splitStuck`). Neutral, never red.
+  - **Tomorrow's load**: night review only, `tomorrowLoad`/`loadLine` in `day-review.ts`; heavy is `lib/heavy-day.ts`
+    (shared with `week.ts`, client-safe); heavy makes Next week primary.
+  - **Day closed** (`lib/day-closed.ts` pure, `day-closed-state.ts`, `DayClosed.tsx`): finishing the night review
+    stores `closedDayFor()` in localStorage `dashboard_day_closed`; `isDayClosed` holds until `settings.dayStart`.
+    The task card shows Tomorrow at a glance + Reopen (undo); `ReviewPrompt` hides.
 - **Keyboard-first** (2026-12-16, C16, `lib/shortcuts.ts` pure): one table (`SHORTCUTS`) drives the day review
   (`reviewKeyAction`), the open Messages card (`messageKeyAction`, `onKeyDown` on `.msgs__body`), the `?` overlay
   (`ShortcutsOverlay.tsx`, mounted in `Footline`) and ⌘K entries (`shortcutEntries`, kind "shortcut", `SHORTCUTS_EVENT`).

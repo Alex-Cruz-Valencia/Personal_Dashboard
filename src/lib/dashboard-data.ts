@@ -17,6 +17,8 @@ import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
+import { readDeferrals } from "./deferral-store";
+import { attachDeferrals, type Deferrals } from "./deferrals";
 import { NO_HIGHLIGHTS } from "./highlight";
 import { readHighlights } from "./highlight-store";
 import { mergeAgendas } from "./calendar-merge";
@@ -263,6 +265,11 @@ export async function getDashboardData(
     ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
     : Promise.resolve([] as string[]);
 
+  // How often each task was pushed back (counts only); a store that can't be read shows none.
+  const deferrals = use.todoist
+    ? soft("store", "Task move counts", readDeferrals(today.iso), {} as Deferrals)
+    : Promise.resolve({} as Deferrals);
+
   // "N done today" and the night review's opening; a failed read just leaves them out.
   const doneToday = use.todoist ? soft("todoist", "Tasks done today", getDoneToday(today.iso, location.timezone), null) : Promise.resolve(null);
 
@@ -415,7 +422,7 @@ export async function getDashboardData(
     today,
     weather: { ...weather.value, place },
     dayNote: summary.value,
-    tasks: keptTasks ? keptTasks.value : tasks.value,
+    tasks: attachDeferrals(keptTasks ? keptTasks.value : tasks.value, await deferrals),
     agenda: keptAgenda ? keptAgenda.value : agenda.value,
     asOf: keptTasks || keptAgenda ? { tasks: keptTasks?.at, calendar: keptAgenda?.at } : undefined,
     replies: replies.value,
