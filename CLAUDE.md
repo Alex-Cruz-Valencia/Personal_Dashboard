@@ -428,6 +428,13 @@
   Labels, Duration) and the project under a hairline; set chips wear Todoist's colors with an × (date math in
   `lib/task-composer.ts`). `NewTaskForm` ("+ Add task", the Messages task form) and Clarify (a suggested task is
   shown in it, editable in place, and its button adds it) both use it. Any new place that makes a task uses it too.
+- **Quick Add** (2026-12-16, `QuickAdd.tsx`, pure `lib/quick-add.ts`): Q anywhere (not in a field, with a modifier,
+  or while any `dialog[open]`/`[role=dialog]` is up) or ⌘K → "Add a task" (`action: "quick-add"`) opens one line in
+  Todoist's quick-add syntax. `POST /api/tasks/quick` (`rejectCrossSite`, `features.todoist`, `QUICK_ADD_MAX` 500)
+  sends it to Todoist's `/tasks/quick` (`quickAddTask`); Todoist is the parser. `previewQuickAdd` only previews chips
+  (the date as the typed phrase, never a computed day); the toast reads Todoist's answer (`savedSummary`) and Undo
+  deletes the just-made task. Mounted in `Footline` when Todoist is set up and privacy is off. No AI. The one
+  place that makes a task without `TaskComposer`: a single line is the point.
 - **Top row "simple" / "brief" (2026-10-30):** the same `TopUnified` card without the curve
   (`topuni--simple|brief`). Simple: now, high/low, one rain-or-wind line (`simpleOutlook`). Brief:
   up to four lines from `briefLines()` (`src/lib/weather-brief.ts`): rain window against a meeting,

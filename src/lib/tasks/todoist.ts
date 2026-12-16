@@ -526,6 +526,14 @@ export async function duplicateTask(id: string): Promise<unknown> {
   return copy;
 }
 
+/**
+ * Quick Add: Todoist's own parser reads one line ("Call dentist tomorrow 3pm p2 #Personal") into
+ * a task with its date, priority, project, section, labels and deadline, as its app does.
+ */
+export function quickAddTask(text: string): Promise<unknown> {
+  return todoistWrite("/tasks/quick", "POST", { text });
+}
+
 export function addTask(task: NewTask): Promise<unknown> {
   const body: Record<string, unknown> = { content: task.content };
   if (task.parentId) body.parent_id = task.parentId;
