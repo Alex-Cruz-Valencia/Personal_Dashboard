@@ -4009,3 +4009,17 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
   .week__name { font-size: 12.5px; }
   .week__meta { font-size: 12px; }
 }
+
+/* ==========================================================================
+   SETUP STAGES (2026-12-16) — a card whose service isn't set up is hidden and
+   named in one quiet line; the demo says it's sample data. Token-only.
+   ========================================================================== */
+.twocol--solo { grid-template-columns: minmax(0, 1fr); }
+.setuphint { margin: 2px 4px 0; font-size: 13px; color: var(--ink-soft); }
+.setuphint a, .demobanner a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.setuphint a:hover, .demobanner a:hover { text-decoration: underline; }
+.demobanner {
+  margin: 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px);
+  background: var(--surface); font-size: 13.5px; color: var(--ink-soft);
+}
+.demobanner strong { color: var(--ink); font-weight: 700; }
