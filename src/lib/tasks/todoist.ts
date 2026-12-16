@@ -14,6 +14,7 @@ import { config } from "@/lib/config";
 import { formatHour } from "@/lib/format";
 import { pickDoneToday, type CompletedItem, type DoneTask } from "@/lib/done-today";
 import { dayBoundsUtc, decimalHourForTimestamp, isoDateInZone, sameClockOnDay } from "@/lib/time";
+import type { CompletedTask } from "@/lib/weekly-review";
 import type { ClarifyItem, Priority, Project, Section, Task, WeekTask } from "@/lib/types";
 
 const API = "https://api.todoist.com/api/v1";
@@ -575,6 +576,44 @@ export async function getWeekTasks(
     list.sort((a, b) => a.priority - b.priority || (a.dueHour ?? 99) - (b.dueHour ?? 99) || a.name.localeCompare(b.name));
   }
   return byDay;
+}
+
+interface TodoistCompleted {
+  id: string;
+  content: string;
+  completed_at: string;
+  project_id: string;
+  parent_id?: string | null;
+}
+
+/**
+ * Tasks finished from `sinceIso` (a local date, read from its midnight) until now, for the weekly
+ * review's "What got done". Read-only, newest first; subtasks are left out so a checklist doesn't
+ * drown the list. One page of 200 is plenty for a week.
+ */
+export async function getCompletedSince(sinceIso: string, timezone: string): Promise<CompletedTask[]> {
+  if (!config.todoist.token) throw new Error("Todoist not configured");
+  const since = dayBoundsUtc(sinceIso, timezone).timeMin;
+  const until = new Date().toISOString();
+  const res = await fetch(
+    `${API}/tasks/completed/by_completion_date?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}&limit=200`,
+    { headers: { Authorization: `Bearer ${config.todoist.token}` }, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" },
+  );
+  if (!res.ok) throw new Error(`Todoist /tasks/completed responded ${res.status}`);
+  const body = (await res.json()) as { items?: TodoistCompleted[] };
+  const projects = new Map((await listProjects().catch(() => [] as Project[])).map((p) => [p.id, p]));
+  return (body.items ?? [])
+    .filter((t) => !t.parent_id)
+    .sort((a, b) => b.completed_at.localeCompare(a.completed_at))
+    .map((t) => {
+      const p = projects.get(t.project_id);
+      return {
+        id: t.id,
+        name: t.content,
+        day: isoDateInZone(new Date(t.completed_at), timezone),
+        ...(p ? { project: p.name, ...(p.color ? { projectColor: p.color } : {}) } : {}),
+      };
+    });
 }
 
 /**

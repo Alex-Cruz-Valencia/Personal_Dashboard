@@ -100,6 +100,10 @@ function Menu({ settings, page, healthPage, quickAdd, onClose }: { settings: Das
       if (hash) flashRow(hash);
       return;
     }
+    if (c.event) {
+      window.dispatchEvent(new Event(c.event));
+      return;
+    }
     if (c.patch) {
       const before = readPrefs();
       writePrefs(c.patch);
