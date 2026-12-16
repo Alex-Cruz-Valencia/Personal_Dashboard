@@ -45,6 +45,7 @@ the task card (takes room on the first screen for something a key can summon).
 **Tradeoffs** — The preview can miss phrases Todoist understands (the toast shows them). Quick Add only
 exists where Todoist is set up and privacy mode is off, like every other way of adding a task. Health gained
 the undo toast so Q works there too.
+
 ## 2026-12-16 — Meeting prep without AI, back-to-back runs, deadlines at risk
 
 **Problem / trigger** — Three research candidates (C17, C20, C75) shared one idea: the dashboard already
