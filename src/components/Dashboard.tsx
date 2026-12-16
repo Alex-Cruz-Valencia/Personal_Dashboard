@@ -9,6 +9,8 @@ import { reviewMode, reviewTasks } from "@/lib/day-review";
 import { slippedTasks } from "@/lib/weekly-review";
 import { MOCK_TODAY } from "@/lib/mock-data";
 import { AttentionStrip } from "./AttentionStrip";
+import { AtRiskChip } from "./AtRisk";
+import { deadlineRisk, freeMinutesByDay } from "@/lib/deadline-risk";
 import { CalendarAlerts, MessagesStrip, OverdueChip } from "./MessagesStrip";
 import { attachTriage, CHANNELS, fromReplies, previewMessages } from "@/lib/messages";
 import { redactMessage } from "@/lib/privacy";
@@ -91,6 +93,24 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
   const channels = (commsPreview || commsClear) && !data.comms ? CHANNELS.map((c) => c.id) : data.channels;
   // A failed source shows why, never sample rows that look like yours; one that isn't set up has no card.
   const stage = setupStage(data.sources, data.demo ?? null);
+  // Deadlines at risk: today's list plus the deadline read. Free time counts only with a live calendar.
+  const risks =
+    data.sources.tasks === "live"
+      ? deadlineRisk([...data.tasks, ...(data.deadlineTasks ?? [])], {
+          todayIso: data.today.iso,
+          free:
+            data.sources.calendar === "live"
+              ? freeMinutesByDay({
+                  todayIso: data.today.iso,
+                  nowHour: data.today.nowHour,
+                  agenda: data.agenda,
+                  week: data.week,
+                  dayStart: settings.dayStart,
+                  windDown: settings.windDown,
+                })
+              : undefined,
+        })
+      : [];
   // A failed read with a last good copy (`lib/last-good.ts`) shows that copy, labeled "As of …".
   const calAsOf = data.sources.calendar === "mock" ? data.asOf?.calendar ?? null : null;
   const tasksAsOf = data.sources.tasks === "mock" ? data.asOf?.tasks ?? null : null;
@@ -117,7 +137,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
     />
   );
   const taskCard = (
-    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} forecast={data.weather.tomorrow} week={data.week} agenda={data.agenda} canPlan={calendarWritable && !privacy} doneToday={data.doneToday} />
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <span className="card__alerts"><OverdueChip tasks={data.tasks} /><AtRiskChip risks={risks} theme={settings.theme} /></span> : null} risks={risks} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} forecast={data.weather.tomorrow} week={data.week} agenda={data.agenda} canPlan={calendarWritable && !privacy} doneToday={data.doneToday} />
   );
   return (
     <PrivacyProvider on={privacy}>
@@ -252,6 +272,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
             triage={data.triage}
             nudges={data.nudges}
             okShared={data.okConflicts}
+            atRisk={risks}
             incomplete={data.sources.calendar === "mock" || data.sources.tasks === "mock" || data.sources.email === "mock"}
             nowHour={data.today.nowHour}
             theme={settings.theme}

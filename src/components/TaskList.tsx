@@ -18,6 +18,7 @@ import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
 import { OVERDUE_OPEN_KEY, readOverdueOpen, reschedulable, rescheduleText, splitOverdue, storedOverdueOpen } from "@/lib/overdue-group";
 import { offerUndo, write } from "@/lib/undo";
 import { use24Hour, type ShownSettings, type Theme } from "@/lib/settings";
+import type { DeadlineRisk } from "@/lib/deadline-risk";
 import type { AgendaEvent, SliceSource, Task, Weather, WeekDay } from "@/lib/types";
 import { NewTaskForm } from "./NewTaskForm";
 import { Popover } from "./Popover";
@@ -66,9 +67,11 @@ interface TaskListProps {
   canPlan: boolean;
   /** What was finished today (Todoist), for the faint "N done today"; null when not read. */
   doneToday?: DoneTask[] | null;
+  /** Deadlines at risk (`deadlineRisk`): their rows get a quiet "at risk" with the reason. */
+  risks?: DeadlineRisk[];
 }
 
-export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, forecast, week = null, agenda, canPlan, doneToday = null }: TaskListProps) {
+export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, forecast, week = null, agenda, canPlan, doneToday = null, risks = [] }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -90,6 +93,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
   const taskIds = new Set(tasks.map((t) => t.id));
   const doneVisible = new Set([...done].filter((id) => taskIds.has(id)));
   const blocked = blockedTasks(agenda);
+  const riskOf = new Map(risks.flatMap((r) => (r.task.id ? [[r.task.id, r] as const] : [])));
   // Late tasks get their own group above today's, oldest first (Todoist's Today view does the same).
   const { overdue: lateRows, today: todayRows } = splitOverdue(rows);
   const [lateOpen, setLateOpen] = useState(true);
@@ -191,6 +195,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
     const canCheck = Boolean(id) && !isBusy && !isDone;
     const task = tasks.find((x) => x.id === id);
     const block = blocked.get(id);
+    const risk = riskOf.get(id);
     const resume = resumeNoteOf(task?.description);
     return (
       <li
@@ -265,6 +270,11 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
                   <circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
                 </svg>
                 {t.deadlineLabel}
+              </span>
+            ) : null}
+            {risk ? (
+              <span className="task__risk" title={risk.reason}>
+                at risk
               </span>
             ) : null}
             {/* No project name (privacy mode) means no "#" either: a lone mark on its own line says nothing. */}

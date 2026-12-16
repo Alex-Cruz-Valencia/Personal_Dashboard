@@ -45,7 +45,7 @@ import {
   MOCK_USER,
   MOCK_WEATHER,
 } from "./mock-data";
-import { getDoneToday, getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
+import { getDeadlineTasks, getDoneToday, getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
 import { SAMPLE_DONE_TODAY } from "./done-today";
 import { addDays, buildWeek, fetchWeekAgendas } from "./week";
 import { decimalHourInZone, isoDateInZone } from "./time";
@@ -240,6 +240,10 @@ export async function getDashboardData(
   // blanks only the strip, and is reported like any other.
   const laterAgendas = use.calendar
     ? soft("google", "Week ahead events", fetchWeekAgendas(today.iso, location.timezone), null)
+    : Promise.resolve(null);
+  // Deadlines close at hand, for "at risk": most have no due date, so today's list misses them.
+  const deadlineTasks: Promise<Task[] | null> = use.todoist
+    ? soft("todoist", "Upcoming deadlines", getDeadlineTasks(today.iso, location.timezone), null)
     : Promise.resolve(null);
   const weekTasks = use.todoist
     ? soft("todoist", "Week ahead tasks", getWeekTasks(location.timezone), null)
@@ -451,6 +455,7 @@ export async function getDashboardData(
     weather: { ...weather.value, place },
     dayNote: summary.value,
     tasks: attachDeferrals(keptTasks ? keptTasks.value : tasks.value, await deferrals),
+    deadlineTasks: tasks.live ? await deadlineTasks : null,
     agenda: keptAgenda ? keptAgenda.value : agenda.value,
     asOf: keptTasks || keptAgenda ? { tasks: keptTasks?.at, calendar: keptAgenda?.at } : undefined,
     replies: replies.value,

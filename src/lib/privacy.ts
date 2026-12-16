@@ -191,6 +191,7 @@ export function redactDashboard(data: DashboardData): DashboardData {
     ...data,
     dayNote: privateDayNote(data),
     tasks: data.tasks.map(redactTask),
+    deadlineTasks: data.deadlineTasks ? data.deadlineTasks.map(redactTask) : data.deadlineTasks,
     // The count stays; what was done doesn't.
     doneToday: data.doneToday ? data.doneToday.map((d) => ({ id: d.id, name: TASK_LABEL, at: d.at })) : data.doneToday,
     agenda: redactEvents(data.agenda),

@@ -209,6 +209,15 @@
     left out) as muted text "Work · School · Personal". No chips or logos (owner found them distracting). Same
     bar height; a one-time settle when the last row clears in the tab. Taller widgets add a centered check.
     `?comms=clear` previews it without touching real messages.
+  - **Back-to-back runs** (2026-12-16, C20): `meetingRuns()` in `attention.ts` (3+ meetings, each <10 min after
+    the run so far; overlaps chain). One `run` item per run replaces the tight pairs inside it; its chip is
+    "3 back-to-back 1–4pm" (`compactSpan`), opens `ConflictCard`, "It's fine" by `okKey`. `DayCalendar` draws a
+    `.vcal__run` bracket. Never books or moves anything.
+  - **Deadlines at risk** (2026-12-16, C75): `lib/deadline-risk.ts` (`deadlineRisk`, `freeMinutesByDay`): deadline
+    within 2 days with no due date on/before it, or duration (else 30 min) > free time until wind-down. Fed by
+    `data.tasks` + `DashboardData.deadlineTasks` (`getDeadlineTasks`, Todoist `deadline before: in 3 days`).
+    Rows get "at risk"; `AtRiskChip` (`AtRisk.tsx`) sits beside `OverdueChip` in `.card__alerts`; `buildAttention`
+    takes `atRisk` (kind `risk`). Warns only.
   - **Later, task+archive, safer AI** (2026-12-16): Later is a split button (`lib/later.ts`, pure, tested): one
     click = tomorrow at `settings.dayStart`, ▾ for This afternoon / Tonight / Next week, toast states the real
     return time (`laterToast`). Snoozes are hide id → epoch ms on the server (`later-store.ts`: Redis
@@ -814,3 +823,9 @@
   date/start/end, location, description, and delete; guests, reminders and
   recurrence are deliberately not editable here — `event.htmlLink` ("Open
   in Calendar") is the escape hatch for those.
+- **Meeting prep** (2026-12-16, C17, no AI): `EventPrep.tsx` in `EventRead` under the guests, when there are
+  guests besides you. `POST /api/events/prep` (`rejectCrossSite`, `rejectInPrivacy`, `parsePrepRequest`) →
+  `getThreadsWith` (`gmail.ts`: one thread search + Subject headers, GETs via `googleFetch`, 3 threads) and
+  `searchTaskNames` (`todoist.ts`, one filter, whole-word matches via `matchPrepTasks`). Pure helpers in
+  `lib/meeting-prep.ts` (≤10 guests, 90 days). Each part null on failure; the Gmail search link always shows.
+  Cached per session in the browser; subjects and dates only, never bodies.
