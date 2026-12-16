@@ -1,6 +1,7 @@
 import "server-only";
 import { revalidateTag } from "next/cache";
 import { config, features } from "@/lib/config";
+import type { McpVia } from "@/lib/connections";
 import { getDashboardData } from "@/lib/dashboard-data";
 import { WIND_DOWN_HOUR } from "@/lib/day-note";
 import { getHevyTraining } from "@/lib/hevy/data";
@@ -297,9 +298,10 @@ export const AI_TOOLS: McpTool[] = [
 
 /**
  * What a caller sees. Claude Code on this computer (the local token) gets task writes when they're
- * on; Claude chat, signed in from outside, gets reads only.
+ * on; the read-only token (`DASHBOARD_MCP_READ_TOKEN`) and Claude chat, signed in from outside, get
+ * reads only, whatever `DASHBOARD_MCP_WRITES` says.
  */
-export function toolsFor(via: "token" | "chat"): McpTool[] {
+export function toolsFor(via: McpVia): McpTool[] {
   if (via !== "token") return MCP_TOOLS;
   return [...MCP_TOOLS, ...AI_TOOLS, ...(config.mcp.writes ? WRITE_TOOLS : [])];
 }

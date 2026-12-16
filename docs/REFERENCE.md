@@ -445,6 +445,20 @@ before each call unless you've allowed the tool. A slice that couldn't be read c
 as sample data. Message text is marked as third-party content. Sleep, energy and water
 check-ins live in the browser only, so the MCP can't see them.
 
+**A read-only token.** `DASHBOARD_MCP_READ_TOKEN` (optional, another `openssl rand -hex 32`) is a
+second bearer token that only ever gets the read tools: no task writes even with
+`DASHBOARD_MCP_WRITES=true`, and no `get_ai_work`/`save_ai_suggestions`. Give it to everyday
+clients and keep `DASHBOARD_MCP_TOKEN` for the one that should write. It's compared in equal time
+like the main token and follows the same rules (404 when nothing is set, off on Vercel without
+`DASHBOARD_MCP_REMOTE=true`, 403 for a foreign `Origin`). Set to the same value as the main token,
+it wins, so that token only reads. Either token alone turns the MCP on.
+
+**Access log.** Every tool call is recorded with its time, tool, caller (Claude Code, the
+read-only token, Claude chat), whether it worked, and for a Todoist write the task's id. Never
+arguments, results or any text. Settings → Connections shows the last 20 as "Claude · last 20
+calls". It's kept 14 days (Redis list `dashboard:mcp:log`, capped at 200, or
+`.data/mcp-log.json`).
+
 ### Claude chat (remote, read-only)
 
 Claude chat runs on Anthropic's servers, so it can't reach `localhost`, and the private

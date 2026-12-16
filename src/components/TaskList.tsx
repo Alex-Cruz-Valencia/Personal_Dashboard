@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { settingsHref } from "@/lib/settings-registry";
@@ -10,7 +10,8 @@ import { setReviewOpen, useReviewOpen } from "@/lib/review-state";
 import { formatHour } from "@/lib/format";
 import { blockedTasks } from "@/lib/plan";
 import { setDraggedTask } from "@/lib/task-drag";
-import { uncompleteRequest } from "@/lib/task-undo";
+import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
+import { OVERDUE_OPEN_KEY, readOverdueOpen, reschedulable, rescheduleText, splitOverdue, storedOverdueOpen } from "@/lib/overdue-group";
 import { offerUndo, write } from "@/lib/undo";
 import { use24Hour, type ShownSettings, type Theme } from "@/lib/settings";
 import type { AgendaEvent, SliceSource, Task, WeekDay } from "@/lib/types";
@@ -70,6 +71,55 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
   const taskIds = new Set(tasks.map((t) => t.id));
   const doneVisible = new Set([...done].filter((id) => taskIds.has(id)));
   const blocked = blockedTasks(agenda);
+  // Late tasks get their own group above today's, oldest first (Todoist's Today view does the same).
+  const { overdue: lateRows, today: todayRows } = splitOverdue(rows);
+  const [lateOpen, setLateOpen] = useState(true);
+  const [moving, setMoving] = useState(false);
+
+  // Restore the group's open state after hydration (localStorage doesn't exist on the server).
+  useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(OVERDUE_OPEN_KEY);
+    } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLateOpen(readOverdueOpen(raw));
+  }, []);
+
+  const toggleLate = () => {
+    const next = !lateOpen;
+    setLateOpen(next);
+    try {
+      localStorage.setItem(OVERDUE_OPEN_KEY, storedOverdueOpen(next));
+    } catch {}
+  };
+
+  /** One click moves every late task to today (time and repeat kept), and one undo takes them all back. */
+  const rescheduleAll = async () => {
+    const late = reschedulable(tasks.filter((t) => (t.overdueDays ?? 0) > 0));
+    if (!late.length) return;
+    setMoving(true);
+    setError(null);
+    const moved: Task[] = [];
+    for (const task of late) {
+      try {
+        await write(`/api/tasks/${task.id}`, "PATCH", { date: todayIso });
+        moved.push(task);
+      } catch {
+        break; // the rest stay overdue, so nothing is moved twice
+      }
+    }
+    const { toast, error: partial } = rescheduleText(moved.length, late.length);
+    if (partial) setError(moved.length ? partial : "Couldn't reschedule those tasks — try again.");
+    setMoving(false);
+    router.refresh();
+    if (moved.length) {
+      offerUndo(toast, async () => {
+        for (const task of moved) await write(`/api/tasks/${task.id}`, "PATCH", revertPatch(task, { date: todayIso }));
+        router.refresh();
+      });
+    }
+  };
 
   const undone = (id: string) =>
     setDone((s) => {
@@ -105,6 +155,91 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
           return n;
         });
       });
+  };
+
+  const row = (t: (typeof rows)[number], i: number) => {
+    const id = t.id ?? "";
+    const isDone = id ? doneVisible.has(id) : false;
+    const isBusy = id ? busy.has(id) : false;
+    const canCheck = Boolean(id) && !isBusy && !isDone;
+    const task = tasks.find((x) => x.id === id);
+    const block = blocked.get(id);
+    return (
+      <li
+        key={id || `task${i}`}
+        className={`${t.cls}${isDone ? " task--done" : ""}${
+          task && isSelected(task) ? " task--selected" : ""
+        }`}
+        draggable={canPlan && Boolean(task) && !isDone}
+        onDragStart={(e) => {
+          if (!task) return;
+          setDraggedTask(task);
+          e.dataTransfer.effectAllowed = "copy";
+          e.dataTransfer.setData("text/plain", task.name);
+        }}
+        onDragEnd={() => setDraggedTask(null)}
+        onContextMenu={(e) => {
+          // Right-click anywhere on the row: Todoist's task menu, at the pointer.
+          const body = e.currentTarget.querySelector<HTMLElement>(".task__body");
+          if (!task || !body) return;
+          e.preventDefault();
+          openMenu(task, e.clientX, e.clientY, body);
+        }}
+      >
+        <i
+          className="task__check"
+          role="checkbox"
+          aria-checked={isDone}
+          aria-label={`Mark "${t.name}" done`}
+          tabIndex={canCheck ? 0 : -1}
+          onClick={() => canCheck && mark(id)}
+          onKeyDown={(e) => {
+            if (canCheck && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              mark(id);
+            }
+          }}
+        />
+        <div
+          className="task__body"
+          role={task && !privacy ? "button" : undefined}
+          tabIndex={task && !privacy ? 0 : -1}
+          title={task && !privacy ? (canPlan ? "Click for the menu, or drag onto the calendar" : "Task menu") : undefined}
+          aria-haspopup={task && !privacy ? "menu" : undefined}
+          // A click opens the same Todoist menu as a right-click; its Edit opens the full editor.
+          onClick={(e) => task && openMenu(task, e.clientX, e.clientY, e.currentTarget)}
+          onKeyDown={(e) => {
+            if (task && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              const r = e.currentTarget.getBoundingClientRect();
+              openMenu(task, r.left + 12, r.bottom, e.currentTarget);
+            }
+          }}
+        >
+          <div className="task__name">{t.name}</div>
+          <div className="task__meta">
+            {t.dueShown ? <span className="task__when">{t.dueShown}</span> : null}
+            {block ? <span className="task__block">{formatHour(block.start, use24)} on calendar</span> : null}
+            {t.deadlineLabel ? (
+              <span className="task__deadline" title="Deadline">
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  <circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+                {t.deadlineLabel}
+              </span>
+            ) : null}
+            {/* No project name (privacy mode) means no "#" either: a lone mark on its own line says nothing. */}
+            {t.place ? (
+              <span className="task__place">
+                {t.place}
+                <span className="task__hash" style={t.projectColor ? { color: t.projectColor } : undefined} aria-hidden>#</span>
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </li>
+    );
   };
 
   if (reviewing && !privacy) {
@@ -156,92 +291,35 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
             }}
           />
         ) : null}
+        {lateRows.length ? (
+          <div className="tasks__late">
+            <div className="tasks__late-head">
+              <button type="button" className="tasks__late-toggle" aria-expanded={lateOpen} aria-controls="tasks-late" onClick={toggleLate}>
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" className="tasks__late-caret">
+                  <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Overdue <span className="tasks__late-count">{lateRows.length}</span>
+              </button>
+              {source === "live" && !privacy ? (
+                <span className="tasks__late-acts">
+                  {/* The morning review is the one-at-a-time way through the same tasks. */}
+                  <button type="button" className="tasks__late-act" disabled={moving} onClick={() => setReviewOpen(true)}>
+                    One by one
+                  </button>
+                  <button type="button" className="tasks__late-act tasks__late-act--main" disabled={moving} onClick={rescheduleAll}>
+                    {moving ? "Moving…" : "Reschedule all to today"}
+                  </button>
+                </span>
+              ) : null}
+            </div>
+            <ul className={`tasks${stale ? " tasks--stale" : ""}`} id="tasks-late" hidden={!lateOpen} inert={stale || undefined}>
+              {lateRows.map(row)}
+            </ul>
+          </div>
+        ) : null}
         {/* Last good rows are for reading: no checking, menus or dragging until Todoist answers. */}
         <ul className={`tasks${stale ? " tasks--stale" : ""}`} inert={stale || undefined}>
-          {rows.map((t, i) => {
-            const id = t.id ?? "";
-            const isDone = id ? doneVisible.has(id) : false;
-            const isBusy = id ? busy.has(id) : false;
-            const canCheck = Boolean(id) && !isBusy && !isDone;
-            const task = tasks.find((x) => x.id === id);
-            const block = blocked.get(id);
-            return (
-              <li
-                key={id || `task${i}`}
-                className={`${t.cls}${isDone ? " task--done" : ""}${
-                  task && isSelected(task) ? " task--selected" : ""
-                }`}
-                draggable={canPlan && Boolean(task) && !isDone}
-                onDragStart={(e) => {
-                  if (!task) return;
-                  setDraggedTask(task);
-                  e.dataTransfer.effectAllowed = "copy";
-                  e.dataTransfer.setData("text/plain", task.name);
-                }}
-                onDragEnd={() => setDraggedTask(null)}
-                onContextMenu={(e) => {
-                  // Right-click anywhere on the row: Todoist's task menu, at the pointer.
-                  const body = e.currentTarget.querySelector<HTMLElement>(".task__body");
-                  if (!task || !body) return;
-                  e.preventDefault();
-                  openMenu(task, e.clientX, e.clientY, body);
-                }}
-              >
-                <i
-                  className="task__check"
-                  role="checkbox"
-                  aria-checked={isDone}
-                  aria-label={`Mark "${t.name}" done`}
-                  tabIndex={canCheck ? 0 : -1}
-                  onClick={() => canCheck && mark(id)}
-                  onKeyDown={(e) => {
-                    if (canCheck && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      mark(id);
-                    }
-                  }}
-                />
-                <div
-                  className="task__body"
-                  role={task && !privacy ? "button" : undefined}
-                  tabIndex={task && !privacy ? 0 : -1}
-                  title={task && !privacy ? (canPlan ? "Click for the menu, or drag onto the calendar" : "Task menu") : undefined}
-                  aria-haspopup={task && !privacy ? "menu" : undefined}
-                  // A click opens the same Todoist menu as a right-click; its Edit opens the full editor.
-                  onClick={(e) => task && openMenu(task, e.clientX, e.clientY, e.currentTarget)}
-                  onKeyDown={(e) => {
-                    if (task && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      const r = e.currentTarget.getBoundingClientRect();
-                      openMenu(task, r.left + 12, r.bottom, e.currentTarget);
-                    }
-                  }}
-                >
-                  <div className="task__name">{t.name}</div>
-                  <div className="task__meta">
-                    {t.dueShown ? <span className="task__when">{t.dueShown}</span> : null}
-                    {block ? <span className="task__block">{formatHour(block.start, use24)} on calendar</span> : null}
-                    {t.deadlineLabel ? (
-                      <span className="task__deadline" title="Deadline">
-                        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                          <circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                        </svg>
-                        {t.deadlineLabel}
-                      </span>
-                    ) : null}
-                    {/* No project name (privacy mode) means no "#" either: a lone mark on its own line says nothing. */}
-                    {t.place ? (
-                      <span className="task__place">
-                        {t.place}
-                        <span className="task__hash" style={t.projectColor ? { color: t.projectColor } : undefined} aria-hidden>#</span>
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
+          {todayRows.map(row)}
         </ul>
         {error ? <p className="tasks__error">{error}</p> : null}
       </div>
