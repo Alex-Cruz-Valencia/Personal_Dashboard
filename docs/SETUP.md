@@ -38,9 +38,13 @@ checklist in the same order, with the same times, that ticks off each step as it
 
 **Option A: on Vercel (recommended, works on your phone too).**
 
-1. Fork this repository on GitHub (the **Fork** button, top right).
-2. In Vercel, choose **Add New → Project**, import your fork and click **Deploy**. With no settings it
-   deploys the demo.
+1. Click **Deploy with Vercel** in the [README](../README.md#get-started). It copies the code into
+   your GitHub account, asks for one setting, `DASHBOARD_TIMEZONE` (your time zone, like
+   `America/New_York`; the page's own location takes over once your browser shares it), and adds a
+   free Upstash Redis database, which is step 3 below done for you. Don't add any keys yet: step 2
+   comes first.
+   (Or fork this repository and, in Vercel, choose **Add New → Project** and import your fork.)
+2. Click **Deploy**. With no keys set it deploys the demo.
 3. Note your address, for example `https://your-dashboard.vercel.app`. You'll need it for Google.
 
 Every setting below is added in **Vercel → your project → Settings → Environment Variables**. After
@@ -59,6 +63,123 @@ npm run dev
 Open <http://localhost:3000>. Settings go into `.env.local` (one `NAME="value"` per line; this file is
 never committed). Restart `npm run dev` after changing it.
 
+**Option C: with Docker** (a home server, a NAS, a small VPS). See [Run with Docker](#run-with-docker).
+
+### Run with Docker
+
+You need Docker with Compose. In a copy of this repository (or just its `docker-compose.yml` and
+`.env.example`):
+
+```bash
+cp .env.example .env.local
+docker compose up -d
+```
+
+Open <http://localhost:3000>. Settings go into `.env.local` exactly as in Option B; it's read when the
+container starts, never built into the image. After changing it run
+`docker compose up -d --force-recreate`. Your Google sign-in, saved keys and AI notes live in the
+`dashboard-data` volume (`/app/.data` in the container), so they survive updates. Without Redis, that
+volume is your storage and step 3 doesn't apply; to use Redis anyway, `docker-compose.yml` has an
+optional `redis` profile with instructions.
+
+- **No image published yet?** If the pull fails, Compose builds this checkout instead (it takes a few
+  minutes the first time). Compose 2.24 or newer is needed.
+- **Update:** `docker compose pull && docker compose up -d`. The image is
+  `ghcr.io/alex-cruz-valencia/personal_dashboard`, tagged by version (`1.2.0`, `1.2`) and `latest`.
+- **Build it yourself instead:** `docker compose build` (or `docker build -t morning-dashboard .`).
+  Do this if you use the Health preferences (`NEXT_PUBLIC_HEALTH_REST_DAYS`,
+  `NEXT_PUBLIC_NUTRITION_GOALS`): Next.js bakes `NEXT_PUBLIC_` values in at build time, so put them in
+  a `.env` file next to `docker-compose.yml` before building. The build downloads the Google fonts;
+  if it fails on `next/font` with Docker Desktop, its built-in proxy is mangling them: add
+  `--build-arg HTTPS_PROXY= --build-arg HTTP_PROXY=` to `docker build`.
+- **Reaching it from other devices.** Compose publishes the port on this computer only
+  (`127.0.0.1:3000`). The dashboard has no login of its own, so before you open it to your network,
+  protect it the way [step 2](#2-lock-it-down-hosted-only) describes: keep it on a private network you
+  trust (a VPN such as Tailscale) or behind a reverse proxy with sign-in. Then change the port line to
+  `"3000:3000"` and list the name or address you use in `ALLOWED_HOSTS`; it refuses any other.
+  Set `DASHBOARD_BASE_URL` and the Google redirect URI to that address too.
+
+**Releases (for maintainers).** Pushing a version tag will build the image for amd64 and arm64 and
+publish it to GitHub's registry; nothing else does.
+
+> **Pending:** the release workflow isn't in the repository yet. Adding a file under `.github/workflows/`
+> needs a GitHub sign-in with the `workflow` scope (`gh auth refresh -h github.com -s workflow`). Until
+> it's added, no image is published and `docker compose up` builds from your checkout. To add it, save
+> this as `.github/workflows/release-image.yml`:
+>
+> <details><summary>release-image.yml</summary>
+>
+> ```yaml
+> # Builds the Docker image for amd64 and arm64 and pushes it to GitHub's registry (GHCR), only when a
+> # version tag such as v1.2.0 is pushed. Pull requests and pushes to main don't run it.
+> # How to cut a release: docs/SETUP.md → "Run with Docker" → "Releases".
+> name: Release image
+>
+> on:
+>   push:
+>     tags: ["v*.*.*"]
+>
+> permissions:
+>   contents: read
+>   packages: write
+>
+> concurrency:
+>   group: release-image-${{ github.ref }}
+>   cancel-in-progress: false
+>
+> jobs:
+>   image:
+>     runs-on: ubuntu-latest
+>     timeout-minutes: 60
+>     steps:
+>       - uses: actions/checkout@v4
+>
+>       - uses: docker/setup-qemu-action@v3
+>       - uses: docker/setup-buildx-action@v3
+>
+>       - uses: docker/login-action@v3
+>         with:
+>           registry: ghcr.io
+>           username: ${{ github.actor }}
+>           password: ${{ secrets.GITHUB_TOKEN }}
+>
+>       # ghcr.io/<owner>/<repo> (lowercased), tagged 1.2.0, 1.2 and latest.
+>       - id: meta
+>         uses: docker/metadata-action@v5
+>         with:
+>           images: ghcr.io/${{ github.repository }}
+>           tags: |
+>             type=semver,pattern={{version}}
+>             type=semver,pattern={{major}}.{{minor}}
+>             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+>
+>       # No secrets go into the build: the image reads every key at runtime.
+>       - uses: docker/build-push-action@v6
+>         with:
+>           context: .
+>           platforms: linux/amd64,linux/arm64
+>           push: true
+>           tags: ${{ steps.meta.outputs.tags }}
+>           labels: ${{ steps.meta.outputs.labels }}
+>           cache-from: type=gha
+>           cache-to: type=gha,mode=max
+> ```
+>
+> </details>
+
+Once it's in place:
+
+```bash
+git checkout main && git pull
+git tag -a v1.2.0 -m "v1.2.0"
+git push origin v1.2.0
+```
+
+Then write the release notes on GitHub (**Releases → Draft a new release**, pick the tag), starting
+with anything a self-hoster must do: new settings, or reconnecting Google. The first time, make the
+package public: **your profile → Packages → personal_dashboard → Package settings → Change
+visibility**. A tag with a hyphen (`v1.3.0-rc.1`) is published without moving `latest`.
+
 ## 2. Lock it down (hosted only)
 
 > **Do this before connecting anything.** The dashboard has no login of its own. On Vercel, the only
@@ -73,10 +194,16 @@ never committed). Restart `npm run dev` after changing it.
 Running only on your own computer? Skip this: the dashboard refuses requests from any address other
 than this machine unless you list one in `ALLOWED_HOSTS`.
 
+**On your own server (Docker or Node)?** Nothing signs people in for you. Keep the port on the
+machine, or reach it only through a private network you trust (a VPN such as Tailscale) or a reverse
+proxy that asks for a sign-in. Only then list its name in `ALLOWED_HOSTS`. **Check it** the same way:
+from a device that shouldn't have access, you must not see the dashboard.
+
 ## 3. Redis storage (hosted only)
 
-*About 3 minutes.* On Vercel, files don't persist between requests, so the dashboard keeps your
-Google sign-in (and a few small notes, like conflicts you marked "fine") in Redis.
+*About 3 minutes.* On Vercel, files don't persist between requests, so the dashboard keeps your Google sign-in (and a
+few small notes, like conflicts you marked "fine") in Redis. **Used the Deploy button? This is done
+already** (check **Storage** in your project); skip to step 4.
 
 1. **Vercel → your project → Storage → Create** (or the **Marketplace**), choose **Upstash for Redis**
    and connect it to this project. The free plan is plenty.

@@ -16,7 +16,7 @@ import { offerUndo, write } from "@/lib/undo";
 import type { Project, Section, Task } from "@/lib/types";
 import { useFocus } from "./Focus";
 import { flushFocus, Popover } from "./Popover";
-import { TaskFieldsMenu, TaskMenu, type TaskFields } from "./TaskMenu";
+import { TaskFieldsMenu, TaskMenu, type Planning, type TaskFields } from "./TaskMenu";
 import { usePrivacy } from "./Privacy";
 
 interface Meta {
@@ -48,9 +48,12 @@ export function TaskDetailProvider({
   theme,
   todayIso,
   ai,
+  planning = null,
   children,
 }: {
   theme: Theme;
+  /** Today's live calendar, for the menu's "Put on calendar…"; null hides it. */
+  planning?: Planning | null;
   /** The AI model is set up (DashboardData.ai), so the menu offers Task Assist. */
   ai: boolean;
   /** The dashboard's day, for the menu's date shortcuts. */
@@ -120,6 +123,7 @@ export function TaskDetailProvider({
           todayIso={todayIso}
           meta={meta ?? { projects: [], labels: [] }}
           ai={ai}
+          planning={planning}
           onEdit={() => open(menu.task, menu.rowEl)}
           onClose={closeMenu}
         />
@@ -230,7 +234,7 @@ function TaskDetailCard({
           className="taskedit__focus"
           onClick={() => {
             const m = task.durationMinutes && task.durationMinutes > 0 ? Math.min(120, Math.max(5, task.durationMinutes)) : 25;
-            focus.start(task.name, m);
+            focus.start(task.name, m, task.id);
             onClose();
           }}
         >

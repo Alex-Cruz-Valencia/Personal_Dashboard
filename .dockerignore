@@ -1,0 +1,28 @@
+# Never send secrets or local state into the image.
+.env*
+!.env.example
+.data
+.vercel
+*.pem
+cookies.txt
+cj.txt
+
+# Built or installed inside the image instead.
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Not needed to build or run.
+.git
+.github
+.claude
+.agents
+docs
+*.md
+!README.md
+Dockerfile
+docker-compose.yml
+.DS_Store

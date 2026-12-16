@@ -1,3 +1,4 @@
+import type { DoneTask } from "./done-today";
 import type { ConnectionsView } from "./connections";
 import type { Channel, Message } from "./messages";
 import type { SourceIssue } from "./source-issues";
@@ -133,6 +134,8 @@ export interface Task {
   sectionId?: string;
   /** The local day it's due, "YYYY-MM-DD" (absent with no due date). */
   dueDate?: string;
+  /** How often the dashboard pushed it to a later day (`lib/deferrals.ts`); absent when never. */
+  deferrals?: number;
 }
 
 /** A Todoist project, for the task editor's "move to" control. */
@@ -390,6 +393,8 @@ export interface DashboardData {
   canAddTasks: boolean;
   /** How much is waiting in Clarify; null when neither source answered. */
   clarifyCount: number | null;
+  /** Tasks finished today (Todoist's completed list), newest first; null when it wasn't read. */
+  doneToday?: DoneTask[] | null;
   /** Every connection's state on this load, the MCP server and the running version (Connections window). */
   connections: ConnectionsView;
   /** Today's all-day events (deadlines, holidays, terms), shown as banners. Kept out of `agenda`. */

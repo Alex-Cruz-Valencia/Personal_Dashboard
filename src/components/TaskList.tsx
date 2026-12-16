@@ -5,8 +5,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { settingsHref } from "@/lib/settings-registry";
 import { buildTasks, taskCountLabel } from "@/lib/format";
+import { closedDayFor, isDayClosed } from "@/lib/day-closed";
+import { useClosedDay } from "@/lib/day-closed-state";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
+import { isStuck, movedLabel } from "@/lib/deferrals";
 import { setReviewOpen, useReviewOpen } from "@/lib/review-state";
+import { setWeeklyOpen, useWeeklyOpen } from "@/lib/weekly-review-state";
 import { formatHour } from "@/lib/format";
 import { blockedTasks } from "@/lib/plan";
 import { setDraggedTask } from "@/lib/task-drag";
@@ -14,18 +18,23 @@ import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
 import { OVERDUE_OPEN_KEY, readOverdueOpen, reschedulable, rescheduleText, splitOverdue, storedOverdueOpen } from "@/lib/overdue-group";
 import { offerUndo, write } from "@/lib/undo";
 import { use24Hour, type ShownSettings, type Theme } from "@/lib/settings";
-import type { AgendaEvent, SliceSource, Task, WeekDay } from "@/lib/types";
+import type { AgendaEvent, SliceSource, Task, Weather, WeekDay } from "@/lib/types";
 import { NewTaskForm } from "./NewTaskForm";
 import { Popover } from "./Popover";
 import { RambleButton } from "./Ramble";
 import { StaleTag } from "./StaleTag";
 import { useTaskDetail } from "./TaskDetail";
 import { setClarifyOpen } from "@/lib/clarify-open";
+import { DayClosed } from "./DayClosed";
 import { DayReview } from "./DayReview";
+import { WeeklyReview } from "./WeeklyReview";
 import { HighlightPin } from "./Highlight";
 import { freeSpans } from "@/lib/attention";
 import { SourceMark } from "./SourceMark";
 import { usePrivacy } from "./Privacy";
+import { ResumePrompt } from "./ResumePrompt";
+import { resumeNoteOf } from "@/lib/resume-note";
+import { doneTodayLabel, type DoneTask } from "@/lib/done-today";
 
 interface TaskListProps {
   /** Extra controls in the header (PROTOTYPE: the overdue chip). */
@@ -47,20 +56,30 @@ interface TaskListProps {
   /** For the day review's mode, and what its end says about tomorrow. */
   nowHour: number;
   tomorrow: WeekDay | null;
+  /** Tomorrow's forecast, for the closed day's glance. */
+  forecast?: Weather["tomorrow"];
+  /** The week strip's days, for the weekly review's "Next week". */
+  week?: WeekDay[] | null;
   /** Today's events, to show which tasks are already blocked on the calendar. */
   agenda: AgendaEvent[];
   /** The calendar is live, so a task can be dragged onto it. */
   canPlan: boolean;
+  /** What was finished today (Todoist), for the faint "N done today"; null when not read. */
+  doneToday?: DoneTask[] | null;
 }
 
-export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
+export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, forecast, week = null, agenda, canPlan, doneToday = null }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const reviewing = useReviewOpen();
+  const weekly = useWeeklyOpen();
   const privacy = usePrivacy();
+  const closedOn = useClosedDay();
+  const [showDone, setShowDone] = useState(false);
+  const doneLabel = doneTodayLabel(doneToday?.length ?? 0);
 
   // Sample tasks keep their reference labels ("EOD"); live ones follow ⚙ Time.
   const use24 = use24Hour(settings); // a plain function, but named like a hook: call it unconditionally
@@ -157,6 +176,14 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
       });
   };
 
+  if (weekly && !privacy && source === "live") {
+    return (
+      <section className="card column--tasks">
+        <WeeklyReview tasks={tasks} week={week} clarifyCount={clarifyCount} todayIso={todayIso} onExit={() => setWeeklyOpen(false)} />
+      </section>
+    );
+  }
+
   const row = (t: (typeof rows)[number], i: number) => {
     const id = t.id ?? "";
     const isDone = id ? doneVisible.has(id) : false;
@@ -164,6 +191,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
     const canCheck = Boolean(id) && !isBusy && !isDone;
     const task = tasks.find((x) => x.id === id);
     const block = blocked.get(id);
+    const resume = resumeNoteOf(task?.description);
     return (
       <li
         key={id || `task${i}`}
@@ -217,9 +245,19 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
           }}
         >
           <div className="task__name">{t.name}</div>
+          {resume ? (
+            <div className="task__resume">
+              <span aria-hidden>↪</span> {resume}
+            </div>
+          ) : null}
           <div className="task__meta">
             {t.dueShown ? <span className="task__when">{t.dueShown}</span> : null}
             {block ? <span className="task__block">{formatHour(block.start, use24)} on calendar</span> : null}
+            {task && isStuck(task.deferrals) ? (
+              <span className="task__moved" title="Moved to a later day this many times from the dashboard">
+                {movedLabel(task.deferrals as number)}
+              </span>
+            ) : null}
             {t.deadlineLabel ? (
               <span className="task__deadline" title="Deadline">
                 <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
@@ -246,9 +284,26 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
     const mode = reviewMode(nowHour, settings.windDown);
     return (
       <section className="card column--tasks">
-        <DayReview tasks={reviewTasks(tasks, mode)} allTasks={tasks} mode={mode} todayIso={todayIso} nowHour={nowHour} tomorrow={tomorrow} use24={use24} onExit={() => setReviewOpen(false)} />
+        <DayReview
+          tasks={reviewTasks(tasks, mode)}
+          allTasks={tasks}
+          mode={mode}
+          todayIso={todayIso}
+          nowHour={nowHour}
+          tomorrow={tomorrow}
+          use24={use24}
+          ai={ai}
+          doneToday={doneToday}
+          closeAs={closedDayFor(todayIso, nowHour, settings.dayStart)}
+          onExit={() => setReviewOpen(false)}
+        />
       </section>
     );
+  }
+
+  // The night review closed the day: until morning the card is calm, with tomorrow and Reopen.
+  if (source === "live" && isDayClosed(closedOn, todayIso, nowHour, settings.dayStart)) {
+    return <DayClosed tomorrow={tomorrow} forecast={forecast} use24={use24} left={tasks.length} />;
   }
 
   return (
@@ -263,6 +318,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
         <StaleTag source={source} asOf={asOf} timezone={timezone} use24={use24} />
       </div>
       <div className="card__body">
+        {privacy || source === "mock" ? null : <ResumePrompt tasks={tasks} />}
         {failed ? (
           <p className="card__error" role="alert">
             Couldn&rsquo;t load your tasks from Todoist. {loadError ?? "See the notice above."}
@@ -322,11 +378,26 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
           {todayRows.map(row)}
         </ul>
         {error ? <p className="tasks__error">{error}</p> : null}
+        {showDone && doneLabel && doneToday ? (
+          <ul className="tasks__donelist" aria-label="Done today">
+            {doneToday.map((d) => (
+              <li key={d.id} className="tasks__doneitem">
+                <span className="tasks__donename">{d.name}</span>
+                <span className="tasks__donewhen">{formatHour(d.at, use24)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       {/* Privacy mode: nothing to add or sort here, just the list as it stands. */}
       {privacy ? null : <div className="tasks__adds">
         <AddTask theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} />
         {ai && source === "live" ? <RambleButton theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} /> : null}
+        {doneLabel ? (
+          <button type="button" className="tasks__add tasks__done" aria-expanded={showDone} onClick={() => setShowDone((s) => !s)}>
+            {doneLabel}
+          </button>
+        ) : null}
         {clarifyCount ? (
           <button type="button" className="tasks__add tasks__clarify" title={`${clarifyCount} in your Inbox and to-do emails to go through`} onClick={() => setClarifyOpen(true)}>
             Clarify

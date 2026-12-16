@@ -17,6 +17,8 @@ import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
+import { readDeferrals } from "./deferral-store";
+import { attachDeferrals, type Deferrals } from "./deferrals";
 import { NO_HIGHLIGHTS } from "./highlight";
 import { readHighlights } from "./highlight-store";
 import { mergeAgendas } from "./calendar-merge";
@@ -43,7 +45,8 @@ import {
   MOCK_USER,
   MOCK_WEATHER,
 } from "./mock-data";
-import { getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
+import { getDoneToday, getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
+import { SAMPLE_DONE_TODAY } from "./done-today";
 import { addDays, buildWeek, fetchWeekAgendas } from "./week";
 import { decimalHourInZone, isoDateInZone } from "./time";
 import type {
@@ -188,6 +191,7 @@ export async function getDashboardData(
       canAddTasks: false,
       // Clarify has sample items in demo mode, so the faint word shows and the flow can be tried.
       clarifyCount: sampleClarifyItems().length,
+      doneToday: SAMPLE_DONE_TODAY,
       connections: connectionsView([], [], null),
       allDay: [],
       triage: {},
@@ -284,6 +288,14 @@ export async function getDashboardData(
   const okConflicts = anyCalendar
     ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
     : Promise.resolve([] as string[]);
+
+  // How often each task was pushed back (counts only); a store that can't be read shows none.
+  const deferrals = use.todoist
+    ? soft("store", "Task move counts", readDeferrals(today.iso), {} as Deferrals)
+    : Promise.resolve({} as Deferrals);
+
+  // "N done today" and the night review's opening; a failed read just leaves them out.
+  const doneToday = use.todoist ? soft("todoist", "Tasks done today", getDoneToday(today.iso, location.timezone), null) : Promise.resolve(null);
 
   // The day's one thing, picked on any device; a store that can't be read shows none (and says so).
   const highlights = use.todoist
@@ -438,7 +450,7 @@ export async function getDashboardData(
     today,
     weather: { ...weather.value, place },
     dayNote: summary.value,
-    tasks: keptTasks ? keptTasks.value : tasks.value,
+    tasks: attachDeferrals(keptTasks ? keptTasks.value : tasks.value, await deferrals),
     agenda: keptAgenda ? keptAgenda.value : agenda.value,
     asOf: keptTasks || keptAgenda ? { tasks: keptTasks?.at, calendar: keptAgenda?.at } : undefined,
     replies: replies.value,
@@ -461,6 +473,7 @@ export async function getDashboardData(
     ai: use.ai && features.google,
     canAddTasks: use.todoist,
     clarifyCount: counted.length ? counted.reduce((a, b) => a + b, 0) : null,
+    doneToday: await doneToday,
     allDay,
     triage,
     nudges,
