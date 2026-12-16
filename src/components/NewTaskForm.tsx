@@ -29,6 +29,8 @@ interface Props {
   /** The dashboard's day, for the menu's date shortcuts. */
   todayIso: string;
   submitLabel?: string;
+  /** A second add button (e.g. "Add task only"); `onAdded` is told which one was used. */
+  altLabel?: string;
   /** AI helper: returns fields to overwrite (content, priority, due). */
   onFill?: () => Promise<Partial<TaskDraft>>;
   /** Run `onFill` once on open (read-only; adding still takes the click). */
@@ -38,11 +40,11 @@ interface Props {
   onCancel?: () => void;
   /** Told whether anything's been typed, so its popover can stay open. Pass a stable function. */
   onDirty?: (dirty: boolean) => void;
-  onAdded: () => void;
+  onAdded: (how: "main" | "alt") => void;
 }
 
 /** Fill in a task the way Todoist does, then add it. Nothing is written until Add. */
-export function NewTaskForm({ initial, todayIso, submitLabel = "Add task", onFill, autoFill, extra, onCancel, onDirty, onAdded }: Props) {
+export function NewTaskForm({ initial, todayIso, submitLabel = "Add task", altLabel, onFill, autoFill, extra, onCancel, onDirty, onAdded }: Props) {
   const [d, setD] = useState<TaskDraft>({ ...EMPTY_DRAFT, ...initial });
   const [phase, setPhase] = useState<"edit" | "reading" | "saving">(autoFill && onFill ? "reading" : "edit");
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export function NewTaskForm({ initial, todayIso, submitLabel = "Add task", onFil
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const submit = async () => {
+  const submit = async (used: "main" | "alt" = "main") => {
     const content = d.content.trim();
     if (!content || busy) return;
     setError(null);
@@ -104,7 +106,7 @@ export function NewTaskForm({ initial, todayIso, submitLabel = "Add task", onFil
         }),
       });
       if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || "Couldn't add the task.");
-      onAdded();
+      onAdded(used);
     } catch (e) {
       setError((e as Error).message);
       setPhase("edit");
@@ -139,7 +141,8 @@ export function NewTaskForm({ initial, todayIso, submitLabel = "Add task", onFil
         todayIso={todayIso}
         busy={busy}
         submitLabel={phase === "saving" ? "Adding…" : submitLabel}
-        onSubmit={submit}
+        alt={altLabel ? { label: altLabel, onClick: () => void submit("alt") } : undefined}
+        onSubmit={() => void submit("main")}
         onCancel={onCancel}
         footer={
           <>

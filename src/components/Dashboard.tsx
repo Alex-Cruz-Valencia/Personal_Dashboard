@@ -19,6 +19,7 @@ import { ClockCard } from "./ClockCard";
 import { DayCalendar } from "./DayCalendar";
 import { FocusProvider } from "./Focus";
 import { EventAlerts } from "./EventAlerts";
+import { TabTitle } from "./TabTitle";
 import { EventDetailProvider } from "./EventDetail";
 import { Footline } from "./Footline";
 import { AmbientClock } from "./Ambient";
@@ -223,6 +224,9 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
               channels={channels}
               canTask={data.canAddTasks && !privacy}
               todayIso={data.today.iso}
+              timeZone={data.today.timezone}
+              dayStart={settings.dayStart}
+              use24={use24}
               waiting={waitingList}
               nudges={data.nudges}
               aiDraft={data.ai && !privacy}
@@ -269,6 +273,9 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
                     channels={channels}
                     canTask={data.canAddTasks && !privacy}
                     todayIso={data.today.iso}
+                    timeZone={data.today.timezone}
+                    dayStart={settings.dayStart}
+                    use24={use24}
                     waiting={waitingList}
                     nudges={data.nudges}
                     aiDraft={data.ai && !privacy}
@@ -332,6 +339,17 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
           <UndoToast />
           <PrivacyControl on={privacy} />
           {data.sources.calendar === "live" ? <EventAlerts agenda={data.agenda} today={data.today} use24={use24} /> : null}
+          {/* The demo has nothing live to glance at, so its tab keeps the page's own title. */}
+          {data.demo ? null : (
+            <TabTitle
+              mode={settings.tabTitle}
+              privacy={privacy}
+              agenda={data.sources.calendar === "live" ? data.agenda : null}
+              tasks={data.sources.tasks === "live" ? data.tasks : null}
+              today={data.today}
+              frozen={data.today.preview === true}
+            />
+          )}
           </div>
           </div>
         </div>
