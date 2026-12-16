@@ -7,7 +7,7 @@
 import { googleErrorCode, googleErrorHelp } from "@/lib/google/sign-in-help";
 import { missingLabelText, type MissingLabelError } from "@/lib/todo-label";
 
-export type IssueService = "todoist" | "google" | "composio" | "notion" | "weather" | "ai" | "store" | "hevy" | "fatsecret";
+export type IssueService = "todoist" | "google" | "ical" | "composio" | "notion" | "weather" | "ai" | "store" | "hevy" | "fatsecret";
 
 export type IssueKind =
   /** The credentials were refused: only the owner can fix it. */
@@ -33,6 +33,7 @@ export interface SourceIssue {
 const SERVICE_NAME: Record<IssueService, string> = {
   todoist: "Todoist",
   google: "Google",
+  ical: "Your calendar link",
   composio: "Composio",
   notion: "Notion",
   weather: "The weather service",
@@ -60,6 +61,8 @@ function authFix(service: IssueService): SourceIssue["fix"] {
       return { text: "Reconnect Google.", href: "/api/auth/google?return=settings" };
     case "ai":
       return { text: "Check LLM_API_KEY." };
+    case "ical":
+      return { text: "Copy the calendar's secret iCal address again (it changes when it's reset) and update ICAL_URLS." };
     case "hevy":
       return { text: "Check HEVY_API_KEY, locally and on your host." };
     case "fatsecret":
@@ -114,8 +117,12 @@ export function classifyError(service: IssueService, what: string, err: unknown,
     // Notion answers 404 for anything the integration hasn't been given, not only for what's gone.
     return { service, kind: "auth", what, reason: "Notion can't see the in-tray database (404): it isn't shared with the integration", fix: authFix("notion") };
   }
+  if (service === "ical" && (status === 404 || status === 410)) {
+    // A secret address that was reset (or a typo) answers "not found", not "forbidden".
+    return { service, kind: "auth", what, reason: `The calendar link wasn't found (${status}): the secret address may have been reset`, fix: authFix("ical") };
+  }
   if (status === 401 || status === 403) {
-    const credential = service === "todoist" || service === "notion" ? "the API token" : service === "ai" || service === "composio" || service === "hevy" ? "the API key" : "the credentials";
+    const credential = service === "ical" ? "the secret address" : service === "todoist" || service === "notion" ? "the API token" : service === "ai" || service === "composio" || service === "hevy" ? "the API key" : "the credentials";
     return { service, kind: "auth", what, reason: `${name} rejected ${credential} (${status})`, fix: authFix(service) };
   }
   if (status === 429) {
@@ -128,7 +135,7 @@ export function classifyError(service: IssueService, what: string, err: unknown,
     return { service, kind: "error", what, reason: `${name} answered ${status}` };
   }
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|network/i.test(message)) {
-    return { service, kind: "unavailable", what, reason: `Couldn't reach ${name}`, fix: { text: "Check the connection; it will retry on the next refresh." } };
+    return { service, kind: "unavailable", what, reason: `Couldn't reach ${service === "ical" ? "your calendar link" : name}`, fix: { text: "Check the connection; it will retry on the next refresh." } };
   }
   // `quiet` (answers sent to the browser, like Connections' Test): never the raw error text.
   return { service, kind: "error", what, reason: quiet ? `${name} failed` : `${name} failed: ${message.slice(0, 120)}` };

@@ -302,6 +302,21 @@ asking to reconnect.
 
 Sources: [`src/lib/google/`](../src/lib/google/).
 
+### Phase 4a — Calendar link (read-only iCal, no sign-in)
+`ICAL_URLS` takes one or more secret iCal addresses, comma-separated (Google's "Secret address in iCal
+format", an iCloud public calendar's `webcal://` link, Outlook's published ICS). The server fetches
+each with a 10 s timeout and a 5 MB cap, keeps the text in memory for 5 minutes, and parses it with a
+small reader (`src/lib/ical/parse.ts`: VEVENT, DTSTART/DTEND/DURATION with TZID, UTC, floating and
+all-day times, Outlook's Windows zone names, RRULE DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT,
+UNTIL, BYDAY, BYMONTHDAY, BYMONTH and BYSETPOS, EXDATE, RECURRENCE-ID overrides, cancelled and free
+events). Occurrences from today through the next six days become read-only events (no `id`) and join
+the agenda, all-day banners and week strip through `mergeAgendas`, so a meeting on both a link and
+Google shows once (Google's editable copy wins). With only links, the calendar card is live but takes
+no drops or edits (`DashboardData.calendarWritable`). Each link fails on its own as a `SourceIssue`
+("Calendar link 2"); the address never appears in an error, log or the page.
+
+Sources: [`src/lib/ical/`](../src/lib/ical/).
+
 ### Phase 4b — Work and school channels (Composio)
 Slack, a work and a school Gmail, and the work and school calendars, read through
 [Composio](https://composio.dev) connections you've already made. Set

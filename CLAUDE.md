@@ -667,6 +667,16 @@
   `docs/REFERENCE.md` the full technical reference (the old README), `docs/PRIVACY.md` what a copy reads/stores/sends.
   Settings → Connections shows a "Get started" checklist (`lib/first-run.ts`) linking to SETUP.md anchors; renaming
   a SETUP.md heading means updating those anchors. A new integration's variables go in REFERENCE.md and `.env.example`.
+- **Get started + calendar link** (2026-12-16): `firstRunSteps` (`lib/first-run.ts`) runs fastest first with a `time`
+  and `optional` per step (Redis hosted-only, Weather 1 min, Todoist 2 min, "Add your calendar" 2 min = a working
+  `ical` row **or** Google connected, Google ~15 min optional); `firstRunProgress`/`showFirstRun` count required steps
+  only. SETUP.md mirrors the order (4 Weather, 5 Todoist, 6 Calendar link, 7 Google; anchors in `first-run.ts`).
+  `ICAL_URLS` (server-only, `config.ical`, `features.ical`; counts against demo mode and turns weather on) is read by
+  `lib/ical/feed.ts` (10s timeout, 5 MB cap via `readCapped`, 5-min RAM cache, errors scrubbed of the address) and
+  parsed by pure `lib/ical/parse.ts` into `GCalEvent`s (RRULE expanded over today…+6 only). They join as extra
+  calendars with no `id` through `mergeAgendas`; with only links, `agenda` is live from them and
+  `DashboardData.calendarWritable` is false (no drops/edits) and `googleCalendar` false (no Google logo by "Today"). Connection key `ical` ("Calendar link", group `links`),
+  `IssueService` "ical", labelled "Calendar link N" — never log or show an address.
 - **Docker and the Deploy button** (2026-12-16): `Dockerfile` (multi-stage, standalone server, user `node`, volume
   `/app/.data`) sets `DASHBOARD_STANDALONE=true`, the only switch for `output: "standalone"` in `next.config.ts`, so Vercel
   builds are unchanged. `docker-compose.yml`: `.env.local` at runtime, port on 127.0.0.1, optional `redis` profile
@@ -677,7 +687,7 @@
   outside `.data` must be traced into standalone; check `docker build` when adding one. Route files export only
   handlers and route config (shared cookie names are in `lib/oauth-cookies.ts`); `npm ci` must pass on Linux.
 - **Setup stages** (2026-12-16, `lib/setup-stage.ts`): a slice that's `off` (not set up) is empty, never sample
-  rows; My day hides its card (the other goes full width) and `SetupHint` names it with a link to Connections.
+  rows; My day hides its card (the other goes full width) and `SetupHint` names it ("A calendar" for Google or a link) with a link to Connections.
   Only the demo (`DashboardData.demo`, "local" | "hosted") shows sample data, under `DemoBanner`. No
   `DASHBOARD_USER_NAME` → the greeting has no name.
 - **Last good data** (2026-12-16, `lib/last-good.ts`): `dashboard-data.ts` keeps the newest live read of today's

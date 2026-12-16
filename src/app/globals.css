@@ -4105,6 +4105,8 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .firstrun__step.is-done .firstrun__mark { border-color: var(--accent); background: var(--accent-tint); }
 .firstrun__label { font-weight: 600; color: var(--ink); }
 .firstrun__step.is-done .firstrun__label { color: var(--ink-soft); font-weight: 500; }
+.firstrun__time { font-weight: 500; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.firstrun__opt { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--ink-soft); vertical-align: 1px; }
 .firstrun__todo { color: var(--ink-soft); }
 .firstrun__todo a { color: var(--accent); font-weight: 600; }
 .firstrun__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
