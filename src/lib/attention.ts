@@ -5,6 +5,7 @@
  * Times are decimal hours in the viewer's local day, like everywhere else.
  */
 
+import { takesTime } from "./event-status";
 import { minutesLabel } from "./plan";
 import type { AgendaEvent, Reply, Task, Waiting } from "./types";
 
@@ -76,9 +77,10 @@ export function buildAttention(input: {
   const { agenda, tasks, replies, waiting = [], nowHour, todayIso = "" } = input;
   const items: AttentionItem[] = [];
 
-  // Only what's still ahead (or underway) matters for conflicts and gaps.
+  // Only what's still ahead (or underway) matters for conflicts and gaps. Free events and
+  // invitations not answered yet hold no time, so they can't conflict or crowd a turnaround.
   const upcoming = agenda
-    .filter((e) => e.end > nowHour && e.end - e.start < ALL_DAY_HOURS && !e.free)
+    .filter((e) => e.end > nowHour && e.end - e.start < ALL_DAY_HOURS && takesTime(e))
     .sort((a, b) => a.start - b.start || a.end - b.end);
 
   // Conflicts: each event against every later one that starts before it ends.
@@ -223,9 +225,12 @@ export function attentionChips(items: AttentionItem[]): AttentionChip[] {
   return [...chips.values()].map((c) => ({ ...c, label: chipLabel(c.id, c.count) }));
 }
 
-/** Real, timed events that take up time (not all-day banners, not ones marked free). */
+/**
+ * Real, timed events that take up time: not all-day banners, not ones marked free, not
+ * invitations still waiting for an answer.
+ */
 function timed(agenda: AgendaEvent[]): AgendaEvent[] {
-  return agenda.filter((e) => e.end - e.start < ALL_DAY_HOURS && !e.free);
+  return agenda.filter((e) => e.end - e.start < ALL_DAY_HOURS && takesTime(e));
 }
 
 /** Open stretches in [from, to] at least `minMinutes` long, for the arc's "free" labels. */
@@ -282,7 +287,8 @@ export interface UpNext {
 
 /** "Now: X, 20 min left" or "Next: Y in 1h 5m"; null when the day is clear. */
 export function upNext(agenda: AgendaEvent[], nowHour: number): UpNext | null {
-  const ev = timed(agenda);
+  // An unanswered invitation still gets the readout (and its Join): you may well go. Free ones don't.
+  const ev = agenda.filter((e) => e.end - e.start < ALL_DAY_HOURS && !e.free);
   const current = ev
     .filter((e) => e.start <= nowHour && e.end > nowHour)
     .sort((a, b) => a.end - b.end)[0];

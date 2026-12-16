@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useRefreshHold } from "./useRefreshHold";
 
 /**
  * The one confirm for actions that can't be undone (Settings phase 4): Disconnect Google, Disconnect
@@ -29,6 +30,7 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useRefreshHold("confirm");
   const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
