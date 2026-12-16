@@ -9,7 +9,7 @@ async function disconnect(origin: string) {
   return NextResponse.redirect(home);
 }
 
-// GET stays so the README's "visit /api/auth/google/logout" works from the
+// GET stays so the reference's "visit /api/auth/google/logout" works from the
 // address bar, but a link or image on another site can't disconnect you.
 export async function GET(request: Request) {
   const blocked = rejectCrossSite(request, { allowDirect: true });

@@ -550,6 +550,10 @@
   `DashboardData.issues` and `console.error` it (production too, no bodies or tokens). `SourceNotice` lists them
   with cause and fix; task and calendar cards show `card__error` instead of sample rows. Never add a bare
   `.catch(() => fallback)` to a page read; use `soft()`. Todoist task reads are `cache: "no-store"`.
+- **Docs for newcomers** (2026-12-16): `README.md` is the short public pitch, `docs/SETUP.md` the walkthrough,
+  `docs/REFERENCE.md` the full technical reference (the old README), `docs/PRIVACY.md` what a copy reads/stores/sends.
+  Settings → Connections shows a "Get started" checklist (`lib/first-run.ts`) linking to SETUP.md anchors; renaming
+  a SETUP.md heading means updating those anchors. A new integration's variables go in REFERENCE.md and `.env.example`.
 - **Setup stages** (2026-12-16, `lib/setup-stage.ts`): a slice that's `off` (not set up) is empty, never sample
   rows; My day hides its card (the other goes full width) and `SetupHint` names it with a link to Connections.
   Only the demo (`DashboardData.demo`, "local" | "hosted") shows sample data, under `DemoBanner`. No
@@ -572,7 +576,7 @@
 - Nothing configured → demo mode (frozen `mock-data.ts`, exact reference).
   Every `/api/tasks*` write route checks `features.todoist`/`features.google`
   before calling out, so a deployment with no secrets fails closed (400) —
-  this is what makes the public demo deployment safe. See README → Deploying.
+  this is what makes the public demo deployment safe. See docs/REFERENCE.md → Deploying.
 - Google token storage (`src/lib/google/tokens.ts`) auto-picks its backend:
   Redis when `UPSTASH_REDIS_REST_URL`/`_TOKEN` **or** `KV_REST_API_URL`/
   `KV_REST_API_TOKEN` are set (required on serverless hosts — the local file

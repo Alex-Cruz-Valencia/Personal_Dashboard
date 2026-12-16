@@ -8,6 +8,7 @@ import { writePrefs } from "@/lib/prefs-cookie";
 import type { ConnectionsSettings, KeysView } from "@/lib/settings-connections";
 import { isKeyVar, type KeyVar } from "@/lib/keys/fields";
 import { KeyForm } from "./KeyForm";
+import { showFirstRun, SETUP_GUIDE, type FirstRunStep } from "@/lib/first-run";
 import { ConfirmDialog } from "../ConfirmDialog";
 
 const STATE_TEXT: Record<RowState, string> = {
@@ -58,6 +59,7 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
             : "This deployment runs in demo mode: everything you see is sample data and nothing can be connected here."}
         </p>
       ) : null}
+      {showFirstRun(data.firstRun) && !(data.demo && !data.keys.enabled) ? <FirstRun steps={data.firstRun} /> : null}
       {note ? (
         <p className="setp__banner" role="status">
           {note}
@@ -243,5 +245,32 @@ function GoogleAccount({ state, returnTo }: { state: ConnectionsSettings["google
         </ConfirmDialog>
       ) : null}
     </div>
+  );
+}
+
+/** "Get started": the core steps in the guide's order, each ticked when it works. Gone once all are. */
+function FirstRun({ steps }: { steps: FirstRunStep[] }) {
+  const left = steps.filter((s) => !s.done).length;
+  return (
+    <section className="firstrun" aria-labelledby="firstrun-title">
+      <div className="firstrun__head">
+        <h3 id="firstrun-title">Get started</h3>
+        <span className="firstrun__count">{steps.length - left} of {steps.length} done</span>
+        <a className="firstrun__guide" href={SETUP_GUIDE} target="_blank" rel="noreferrer">Setup guide →</a>
+      </div>
+      <ol className="firstrun__steps">
+        {steps.map((s) => (
+          <li key={s.id} className={`firstrun__step${s.done ? " is-done" : ""}`}>
+            <span className="firstrun__mark" aria-hidden="true">{s.done ? "✓" : ""}</span>
+            <span className="firstrun__label">{s.label}</span>
+            {s.done ? <span className="firstrun__sr">, done</span> : (
+              <span className="firstrun__todo">
+                {s.todo} · <a href={s.href} target="_blank" rel="noreferrer">How</a>
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

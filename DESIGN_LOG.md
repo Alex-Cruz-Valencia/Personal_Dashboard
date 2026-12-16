@@ -9,6 +9,42 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Going public, steps 3–5 and 7: a guide, a checklist, a README for strangers
+
+**Problem / trigger** — The README was written for its owner: integration "phases" in build order, file
+paths, and deployment notes mixed together. Someone arriving from a link couldn't tell what the dashboard
+is, whether it's safe, or where to start, and the Google step (where most people give up) was six terse
+lines with no warning about the "unverified app" screen or the 7-day sign-in limit.
+
+**Decision** —
+- **Three documents, three readers.** `README.md` is a short pitch with demo screenshots, a "Your data
+  stays yours" section and a Deploy button. `docs/SETUP.md` is a numbered walkthrough. The old README
+  moved, unchanged apart from its links, to `docs/REFERENCE.md` for people who want every variable.
+- **Lock it down before connecting anything.** The guide's step 2 is Vercel Authentication, with a
+  check ("open it in a private window; you should hit a sign-in page") before any key goes in. The
+  dashboard has no login of its own, so this order matters more than any other.
+- **Warn about the two Google screens that look like bugs** (unverified app, 7-day expiry in Testing)
+  and recommend staying in Testing and reconnecting weekly rather than publishing, which can trigger
+  Google's verification for a Gmail-reading app.
+- **A "Get started" checklist in Settings → Connections** (`lib/first-run.ts`): Redis (hosted only),
+  weather, Google, Todoist, each ticked only when it actually works, each linking to its guide
+  section. It disappears when all are done and never shows on a hosted demo that can't be set up.
+- **A privacy page** (`docs/PRIVACY.md`) that lists what a copy reads, stores and sends, written from
+  the code rather than from intentions (for example, it names the AI profiles kept in Redis).
+
+**Reasoning** — Function first: a stranger should be able to answer "what is it, is it safe, how do I
+start" from the first screen of the README. Ticking steps off only when they *work* turns the checklist
+into a diagnostic, not a to-do list.
+
+**Alternatives considered** — An in-app setup wizard (more code, and most steps happen in Google's and
+Vercel's consoles anyway); keeping one long README (the owner's reference buried the newcomer's path);
+screenshots of Google Cloud's screens (they change often and would go stale).
+
+**Tradeoffs** — Two documents to keep in step with the code. The Google instructions name today's
+console labels ("Google Auth Platform", "Audience", "Clients") with the older names in brackets, and
+will drift when Google renames them again. The guide hasn't been followed end to end by someone new
+yet; that's step 6.
+
 ## 2026-12-16 — Going public, step 2: every setup stage reads honestly
 
 **Problem / trigger** — Someone setting up their own copy connects one service at a time. Between "nothing" (the
