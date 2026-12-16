@@ -23,6 +23,18 @@ Newest first. Each entry:
 
 **Tradeoffs.** The note is visible to anyone who sees the Todoist task, and editing the description in Todoist can remove it (that's fine: it's the person's text). Privacy mode hides both (descriptions and done names are redacted; the count stays). No "resume cue" after a meeting or absence yet.
 
+## 2026-12-16 — Overdue tasks get their own group; the tab title becomes a glance
+
+**Problem.** Late tasks were mixed into the P1→P4 list, so a three-day-old P4 sat below today's P1s and was easy to keep ignoring, and clearing several meant one menu per task. Separately, the dashboard lives in a pinned tab all day, but its tab said only "Morning Dashboard": you had to switch to it to learn the next meeting was in ten minutes.
+
+**Decision.**
+- **Overdue group (C12).** Late tasks fold into one "Overdue N" group above today's, oldest first (ties keep the P1→P4 order), like Todoist's Today view. It's open by default and its folded state is remembered per browser (localStorage `dashboard_overdue_open`); anything unreadable counts as open so late tasks never hide by accident. The header has "Reschedule all to today": one PATCH `date` per task through the normal task route (time and repeat kept), stopping at the first failure so nothing moves twice, then one undo that puts every date back. Beside it, "One by one" opens the morning Day review, the existing way to decide each task. The OverdueChip and the review banner are unchanged: they announce, the group is where the tasks are. Actions hide in privacy mode and when tasks aren't live.
+- **Tab title (C41).** While no Focus session exists, My day's tab reads like "Event in 12m · 2 due · 1 late" ("ends in" during an event), on the page's existing minute tick. Counts only is the default, so a shared screen shows no names; ⚙ Privacy → Tab title adds the event's name (cut at 24 characters) or turns it off. Privacy mode always uses counts. A part only shows when its source is live, the demo keeps the page's title, and Focus's countdown always wins.
+
+**Alternatives.** A Reschedule menu with Tomorrow / Next week / pick a day, as the research suggested: the Day review already offers those one task at a time, and "today" is the one-click batch most mornings need. Keeping P1 and deadline rows visible while the group is folded: folding is a deliberate choice, so it hides everything and the count stays in the header. A favicon dot and the app badge (also in C41): left for later, since the title alone covers the glance. Putting the event name in by default: rejected for screen sharing.
+
+**Tradeoffs.** On mornings with late tasks, "overdue" now shows in three places (banner, chip, group header), but each does a different job. Batch reschedule moves tasks one request at a time, which is slower than a bulk call but goes through the same checked route as every other task write. Next writes its metadata title back after hydration and refreshes, so the glance watches `<head>` and puts itself back.
+
 
 ## 2026-12-16 — AI lines are screened for injected content; drafts with [placeholders] can't be saved
 
