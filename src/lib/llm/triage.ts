@@ -3,6 +3,7 @@ import { config } from "@/lib/config";
 import { chat } from "./client";
 import type { TriageSuggestion } from "@/lib/types";
 import { triageAction, type EmailProfile } from "./email-profile";
+import { previewOf, screenAiLine, screenSummary, sourceText } from "./summary-guard";
 
 export type { TriageSuggestion };
 
@@ -27,7 +28,10 @@ const MIN_BODY_CHARS = 250;
 /**
  * Model output → checked suggestions. The emails are untrusted, so the only
  * things kept are an index we gave out, an action from the fixed list, a label
- * that really exists in the person's Gmail, and a short plain reason.
+ * that really exists in the person's Gmail, and a short plain reason. The summary and reason
+ * pass `summary-guard`: no contact details the email doesn't hold, no urgent security or payment
+ * language, and no summary that only repeats the preview. A held summary is marked so the
+ * background pass doesn't ask again.
  */
 export function parseTriage(text: string, emails: TriageEmail[], labels: string[]): TriageSuggestion[] {
   const start = text.indexOf("{");
@@ -51,14 +55,16 @@ export function parseTriage(text: string, emails: TriageEmail[], labels: string[
     // Filing needs a real label; anything else simply has no suggestion.
     if (action === "file" && !label) continue;
     const line = (v: unknown) => (typeof v === "string" ? v.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 140) : "");
-    const reason = line(s.reason);
-    const summary = line(s.summary);
+    const source = sourceText(email);
+    const reason = screenAiLine(line(s.reason), source);
+    const said = line(s.summary);
+    const summary = screenSummary(said, source, previewOf(email));
     out.set(email.id, {
       id: email.id,
       action,
       ...(label && (action === "file" || action === "reply") ? { label } : {}),
       reason,
-      ...(summary ? { summary } : {}),
+      ...(summary ? { summary } : said ? { summaryHeld: true } : {}),
     });
   }
   return [...out.values()];

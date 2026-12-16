@@ -2,7 +2,7 @@ import "server-only";
 import { Redis } from "@upstash/redis";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { McpCall } from "@/lib/connections";
+import type { McpCall, McpVia } from "@/lib/connections";
 
 /**
  * When Claude last called the dashboard's MCP server, and which tool: the Connections window
@@ -26,7 +26,7 @@ const valid = (v: unknown): v is McpCall =>
   typeof (v as McpCall).at === "number" &&
   typeof (v as McpCall).tool === "string" &&
   /^[a-z_]{1,40}$/.test((v as McpCall).tool) &&
-  ((v as McpCall).via === undefined || (v as McpCall).via === "token" || (v as McpCall).via === "chat");
+  ((v as McpCall).via === undefined || (v as McpCall).via === "token" || (v as McpCall).via === "read" || (v as McpCall).via === "chat");
 
 export async function readMcpLastCall(): Promise<McpCall | null> {
   if (kv) {
@@ -42,7 +42,7 @@ export async function readMcpLastCall(): Promise<McpCall | null> {
 }
 
 /** Remember this call. `tool` must be one of the server's own tool names. */
-export async function recordMcpCall(tool: string, via: "token" | "chat"): Promise<void> {
+export async function recordMcpCall(tool: string, via: McpVia): Promise<void> {
   const call: McpCall = { at: Date.now(), tool, via };
   if (!valid(call)) return;
   if (kv) {

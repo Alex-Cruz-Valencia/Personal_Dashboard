@@ -217,7 +217,7 @@ export async function getDashboardData(
   const { soft } = log;
   // When Claude last used the dashboard's MCP; only worth a read when it's set up.
   const chatOn = Boolean(oauthConfig());
-  const mcpLast: Promise<McpCall | null> = config.mcp.token || chatOn ? soft("store", "MCP last used", readMcpLastCall(), null) : Promise.resolve(null);
+  const mcpLast: Promise<McpCall | null> = config.mcp.token || config.mcp.readToken || chatOn ? soft("store", "MCP last used", readMcpLastCall(), null) : Promise.resolve(null);
   const chatGrant = chatOn ? soft("store", "Claude chat sign-in", readGrant(), null) : Promise.resolve(null);
 
   // The week strip reads the next six days on its own, in parallel. A failure there
@@ -459,6 +459,7 @@ function connectionsView(issues: SourceIssue[], off: readonly ConnectionKey[], l
     health: connectionsHealth(list, issues),
     mcp: mcpStatus({
       token: Boolean(config.mcp.token),
+      readToken: Boolean(config.mcp.readToken),
       remote: config.mcp.remote,
       onVercel: Boolean(process.env.VERCEL),
       writes: config.mcp.writes,
