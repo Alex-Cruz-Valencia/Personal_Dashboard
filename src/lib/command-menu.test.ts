@@ -66,3 +66,13 @@ test("the weekly review opens in place on My day and by link elsewhere", () => {
   expect(away?.href).toBe("/?theme=dark&review=week");
   expect(away?.event).toBeUndefined();
 });
+
+test("Add a task is listed only where Quick Add works, and found by its words", () => {
+  expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true, false).some((c) => c.id === "action:quick-add")).toBe(false);
+  const withQuick = buildCommands(DEFAULT_SETTINGS, {}, "day", true, true);
+  const add = withQuick.find((c) => c.id === "action:quick-add");
+  expect(add).toMatchObject({ kind: "action", action: "quick-add", hint: "Q" });
+  expect(searchCommands(withQuick, "")[0].id).toBe("action:quick-add");
+  expect(searchCommands(withQuick, "quick add")[0].id).toBe("action:quick-add");
+  expect(searchCommands(withQuick, "todo")[0].id).toBe("action:quick-add");
+});

@@ -42,6 +42,43 @@ instead of the task card (loses the calendar beside it).
 (`lib/deferrals.ts`) and join the Slipped step once it lands. "Week ahead" is the next six days from the strip,
 so on Friday it covers the weekend plus Monday–Thursday, not a calendar week. The prompt state is per browser.
 
+## 2026-12-16 — Quick Add: press Q, type one line, Todoist parses it
+
+**Problem / trigger** — Capturing a task is the most frequent action on the page, and it took the most
+clicks: "+ Add task" opens the full composer, where date, priority and project are each their own chip and
+menu. Ramble covers speech but needs the AI model. Todoist's own app has a one-line Quick Add ("Call dentist
+tomorrow 3pm p2 #Personal") that its users already type from muscle memory.
+
+**Decision** — Press Q anywhere (or ⌘K → "Add a task") for a one-line box. The line goes to a new
+`POST /api/tasks/quick`, which hands it to Todoist's own quick-add endpoint, so Todoist does the real parsing.
+Before Enter, chips preview what the words will set (date, P1–P3, #project, /section, @label, {deadline}),
+from a small pure parser (`lib/quick-add.ts`) that mirrors Todoist's tokens. After adding, the toast says
+what Todoist actually saved ("Added “Call dentist” · Dec 17 3:00 PM · P2"), read from Todoist's answer, and
+Undo deletes the task just made.
+
+**Reasoning** —
+- *Todoist stays the parser.* A second date parser would drift from Todoist's and save the wrong day. The
+  preview only reads, and the toast reports Todoist's own result, so a guess the preview got wrong is visible
+  at once and is one Undo away.
+- *The date chip shows the phrase, not a computed day.* Working out "next friday" locally would be a claim
+  the dashboard can't back; the phrase plus the toast's real date is honest.
+- *Undo deletes.* The undo rules keep a confirm on deleting an existing task because that can't be reversed.
+  A task created eight seconds ago is different: deleting it returns things exactly as they were, the same
+  undo Clarify already uses for the tasks it creates. Closing it instead would leave a completed stray.
+- *Q, not ⌘K.* ⌘K is already the command menu, and browsers own many modifier shortcuts. Q is Todoist's
+  own key. It's ignored inside fields, with a modifier, on key repeat and while any dialog or popover is open.
+- *The preview is conservative.* Abbreviated weekdays only count after "next/this/on" ("Buy sun cream" is
+  not a Sunday), and short forms like "tom" are left out ("Call Tom"). A missed chip costs nothing, since
+  Todoist still reads it; a wrong one would mislead.
+
+**Alternatives** — Our own parser writing structured fields (drifts from Todoist, more to maintain); the
+LLM (needs a key, slower, and not needed for a syntax Todoist already parses); a persistent capture field on
+the task card (takes room on the first screen for something a key can summon).
+
+**Tradeoffs** — The preview can miss phrases Todoist understands (the toast shows them). Quick Add only
+exists where Todoist is set up and privacy mode is off, like every other way of adding a task. Health gained
+the undo toast so Q works there too.
+
 ## 2026-12-16 — Warn before Google's weekly sign-in ends; exact fixes for sign-in errors; a Test button per connection
 
 **Problem / trigger** — A Google app left in Testing (what the setup guide tells newcomers to do) gets sign-ins that
