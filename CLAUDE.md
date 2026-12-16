@@ -582,8 +582,8 @@
 - **Docker and the Deploy button** (2026-12-16): `Dockerfile` (multi-stage, standalone server, user `node`, volume
   `/app/.data`) sets `DASHBOARD_STANDALONE=true`, the only switch for `output: "standalone"` in `next.config.ts`, so Vercel
   builds are unchanged. `docker-compose.yml`: `.env.local` at runtime, port on 127.0.0.1, optional `redis` profile
-  (Redis + serverless-redis-http, since the app speaks Upstash REST). `.github/workflows/release-image.yml` pushes
-  amd64+arm64 to GHCR on `v*.*.*` tags only; cutting a release is in SETUP.md "Run with Docker". Never bake secrets or
+  (Redis + serverless-redis-http, since the app speaks Upstash REST). The GHCR release workflow (amd64+arm64 on `v*.*.*`
+  tags only) is pending, its YAML in SETUP.md (BACKLOG B-17); cutting a release is in SETUP.md "Run with Docker". Never bake secrets or
   `.env*` into the image (`.dockerignore`). README's Deploy button prompts only `DASHBOARD_TIMEZONE` (never keys: the
   deployment isn't locked yet) and provisions Upstash via `stores` (`upstash` / `upstash-kv`). A file read at runtime
   outside `.data` must be traced into standalone; check `docker build` when adding one. Route files export only

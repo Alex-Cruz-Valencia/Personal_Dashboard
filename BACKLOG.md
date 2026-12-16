@@ -37,6 +37,14 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
+### B-17. Add the Docker release workflow
+- **Problem:** the image release workflow (C57) couldn't be pushed: the GitHub sign-in used for it lacks
+  the `workflow` scope. Until it lands, no image is published to GHCR, and Compose builds the checkout.
+- **To do:** run `gh auth refresh -h github.com -s workflow`, then add the YAML from
+  [SETUP.md → Run with Docker → Releases](docs/SETUP.md#run-with-docker) as
+  `.github/workflows/release-image.yml`, cut `v0.1.0`, and make the GHCR package public.
+- **Effort:** S.
+
 ### B-16. Settings → Connections: what phase 1 left
 - **Problem:** Hevy, FatSecret and Notion have no per-browser switch (they aren't read through
   `dashboard-data`'s `use` map); "last read" lives in one server's memory, so a fresh Vercel instance says
