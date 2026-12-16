@@ -14,7 +14,7 @@
  * dashboard never sends. Sample rows only hide in this tab.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { MessageFull } from "./MessageFull";
 import { NewTaskForm } from "./NewTaskForm";
 import { attentionChips, buildAttention, type AttentionChip, type AttentionItem } from "@/lib/attention";
@@ -25,6 +25,7 @@ import {
   channelCounts,
   channelLabel,
   CHANNELS,
+  clearSummary,
   sortMessages,
   triageVerdict,
   type Channel,
@@ -114,7 +115,10 @@ export function MessagesStrip({
   canTask,
   todayIso,
   widget = false,
+  channels = [],
 }: {
+  /** The channels that were read this render; with nothing waiting, each shows as a clear chip. */
+  channels?: Channel[];
   /** In the widgets layout: always the open card (the widget's size decides how much shows), no Collapse. */
   widget?: boolean;
   messages: Message[];
@@ -153,6 +157,14 @@ export function MessagesStrip({
   );
   const stillWaiting = waiting.filter((w) => !snoozed.has(w.id));
   const counts = channelCounts(live);
+  // Clearing the last message in this tab settles the bar once; a page that loads clear just shows it.
+  const total = live.length + stillWaiting.length;
+  const [prevTotal, setPrevTotal] = useState(total);
+  const [justCleared, setJustCleared] = useState(false);
+  if (total !== prevTotal) {
+    setPrevTotal(total);
+    setJustCleared(total === 0 && prevTotal > 0);
+  }
   // A filter whose channel just emptied falls back to everything.
   const shownFilter = filter === "all" || counts.some((c) => c.channel === filter) ? filter : "all";
 
@@ -221,13 +233,7 @@ export function MessagesStrip({
     }
   };
 
-  if (!live.length && !stillWaiting.length) {
-    return (
-      <section className="attn attn--clear msgs" aria-label="Messages">
-        <span className="attn__clear">No messages waiting on you. Slack and all three inboxes are clear.</span>
-      </section>
-    );
-  }
+  if (!total) return <MessagesClear channels={channels} widget={widget} settle={justCleared} />;
 
   const open = (widget || expanded) && live.length > 0 && !privacy;
   return (
@@ -332,6 +338,65 @@ export function MessagesStrip({
         <WaitingList waiting={stillWaiting} nudges={aiDraft ? nudges : {}} anchorEl={waitingAt} theme={theme} onClose={() => setWaitingAt(null)} />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Nothing waiting: the same bar as when there is, each read channel's chip at rest with a check where
+ * its count was, and "All clear" where "Show all" sits, so the page keeps its height and its shape.
+ * Not buttons: there is nothing to open. A taller widget also says it in its empty body.
+ */
+function MessagesClear({ channels, widget, settle }: { channels: Channel[]; widget: boolean; settle: boolean }) {
+  const summary = clearSummary(channels);
+  // Narrow widgets have no room for the chips: the short names stand in as one quiet line.
+  const who = channels.length ? (
+    <span className="msgs__who" aria-hidden="true">
+      {channels.map((c) => CHANNELS.find((x) => x.id === c)?.short).join(" · ")}
+    </span>
+  ) : null;
+  return (
+    <section className={`attn msgs msgs--clear${settle ? " msgs--settle" : ""}`} aria-label="Messages">
+      <div className="msgs__bar">
+        <h2 className="attn__title">Messages</h2>
+        {/* The chips restate the status line below, so screen readers hear it once, there. */}
+        {channels.length ? (
+          <ul className="attn__list msgs__zero" title={summary} aria-hidden="true">
+            {channels.map((c, i) => (
+              <li key={c} className={`msgs__zchip msgs__chip--${c}`} style={{ "--i": i } as CSSProperties}>
+                <ChannelLogo channel={c} />
+                <span className="msgs__chip-label">{CHANNELS.find((x) => x.id === c)?.short}</span>
+                <span className="msgs__zcheck">
+                  <CheckMark />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="msgs__allclear" role="status">
+          <span aria-hidden={channels.length ? true : undefined}>All clear</span>
+          {widget ? who : null}
+          {channels.length ? <span className="msgs__sr">{summary}</span> : null}
+        </p>
+      </div>
+      {widget ? (
+        <div className="msgs__body msgs__calm" aria-hidden="true">
+          <span className="msgs__calm-mark">
+            <CheckMark />
+          </span>
+          <span className="msgs__calm-text">Nothing waiting on you</span>
+          {who}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** A small check, drawn as a stroke so the settle can draw it in. Decorative. */
+function CheckMark() {
+  return (
+    <svg className="msgs__check" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
+      <path d="M2.5 6.4 5 8.8l4.5-5.3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
+    </svg>
   );
 }
 

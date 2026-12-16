@@ -7,7 +7,7 @@ import { reviewMode, reviewTasks } from "@/lib/day-review";
 import { MOCK_TODAY } from "@/lib/mock-data";
 import { AttentionStrip } from "./AttentionStrip";
 import { CalendarAlerts, MessagesStrip, OverdueChip } from "./MessagesStrip";
-import { attachTriage, fromReplies, previewMessages } from "@/lib/messages";
+import { attachTriage, CHANNELS, fromReplies, previewMessages } from "@/lib/messages";
 import { redactMessage } from "@/lib/privacy";
 import { SkyTint } from "./SkyTint";
 import { SplitColumns } from "./SplitColumns";
@@ -41,15 +41,18 @@ interface DashboardProps {
   connectFailed?: boolean;
   /** `?comms=preview`: Messages with sample Slack, work and school rows, before Composio is set up. */
   commsPreview?: boolean;
+  /** `?comms=clear`: Messages as it looks with nothing waiting, without touching a real message. */
+  commsClear?: boolean;
 }
 
 /**
  * The full morning view. Layout and class names mirror the Claude Design
  * source exactly — see `globals.css` for the ported stylesheet.
  */
-export function Dashboard({ data, settings: chosen, connectFailed = false, commsPreview = false }: DashboardProps) {
-  // Messages replaces "Needs attention" once Composio is set up; `?comms=preview` shows it with sample rows.
-  const comms = data.comms || commsPreview;
+export function Dashboard({ data, settings: chosen, connectFailed = false, commsPreview = false, commsClear = false }: DashboardProps) {
+  // Messages replaces "Needs attention" once Composio is set up; `?comms=preview` shows it with sample rows,
+  // `?comms=clear` with none (its rows are only left out of this render; nothing is archived or marked read).
+  const comms = data.comms || commsPreview || commsClear;
   // "timed" resolves to light or dark by the sun for this render; AutoRefresh's
   // minute re-render flips it at sunrise / sunset. The panel still sees the choice.
   // Picking Night under ⚙ Sky time always shows the dark page, since that's what the night sky is made for.
@@ -64,10 +67,15 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
   const pageScene = settings.motion === "on" && settings.background === "scene";
   // Privacy mode: `data` is already redacted on the server (page.tsx); here nothing opens details or writes a placeholder back.
   const privacy = chosen.privacy === "on";
-  const messageList = [
-    ...attachTriage([...data.messages, ...(data.sources.email === "live" ? fromReplies(data.replies) : [])], data.triage),
-    ...(!commsPreview || data.comms ? [] : privacy ? previewMessages().map(redactMessage) : previewMessages()),
-  ];
+  const messageList = commsClear
+    ? []
+    : [
+        ...attachTriage([...data.messages, ...(data.sources.email === "live" ? fromReplies(data.replies) : [])], data.triage),
+        ...(!commsPreview || data.comms ? [] : privacy ? previewMessages().map(redactMessage) : previewMessages()),
+      ];
+  const waitingList = commsClear ? [] : data.waiting;
+  // The all-clear names the channels that were read; a preview without Composio stands in all four.
+  const channels = (commsPreview || commsClear) && !data.comms ? CHANNELS.map((c) => c.id) : data.channels;
   // A failed source shows why, never sample rows that look like yours.
   const calendarCard = (
     <DayCalendar
@@ -171,9 +179,10 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           {settings.layout === "widgets" && comms ? null : comms ? (
             <MessagesStrip
               messages={messageList}
+              channels={channels}
               canTask={data.canAddTasks && !privacy}
               todayIso={data.today.iso}
-              waiting={data.waiting}
+              waiting={waitingList}
               nudges={data.nudges}
               aiDraft={data.ai && !privacy}
               theme={settings.theme}
@@ -215,9 +224,10 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
                     key="messages"
                     widget
                     messages={messageList}
+                    channels={channels}
                     canTask={data.canAddTasks && !privacy}
                     todayIso={data.today.iso}
-                    waiting={data.waiting}
+                    waiting={waitingList}
                     nudges={data.nudges}
                     aiDraft={data.ai && !privacy}
                     theme={settings.theme}

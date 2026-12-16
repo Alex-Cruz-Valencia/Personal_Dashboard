@@ -131,6 +131,20 @@ export function channelCounts(messages: Message[]): ChannelCount[] {
 }
 
 
+/** The channels Messages read this render (configured, and the read worked), in the fixed order. */
+export function readChannels(ok: Partial<Record<Channel, boolean>>): Channel[] {
+  return CHANNELS.filter((c) => ok[c.id]).map((c) => c.id);
+}
+
+/** The all-clear state in words, for screen readers and the tooltip: which channels are empty. */
+export function clearSummary(channels: Channel[]): string {
+  const names = CHANNELS.filter((c) => channels.includes(c.id)).map((c) => c.label.toLowerCase().replace(/^slack$/, "Slack"));
+  if (!names.length) return "Nothing waiting on you.";
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+  return `Nothing waiting in ${list}.`;
+}
+
+
 /** "25m" → 25, "3h" → 180, "2d" → 2880. Unknown sorts last. */
 export function ageMinutes(age: string): number {
   const m = /^(\d+(?:\.\d+)?)\s*([mhdw])/i.exec(age.trim());

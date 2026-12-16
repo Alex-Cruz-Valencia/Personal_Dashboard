@@ -62,6 +62,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         settings={settings}
         connectFailed={typeof sp.google === "string" && sp.google.startsWith("error:")}
         commsPreview={sp.comms === "preview"}
+        commsClear={sp.comms === "clear"}
       />
       {/* The public demo has nothing to localize, so it doesn't ask for your position. */}
       {features.google || features.todoist ? <LocationSync /> : null}

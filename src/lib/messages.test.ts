@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachTriage, fromReplies, sortByUrgency, sortMessages, triageVerdict, type Message } from "./messages";
+import { attachTriage, clearSummary, fromReplies, readChannels, sortByUrgency, sortMessages, triageVerdict, type Message } from "./messages";
 
 const row = (over: Partial<Message>): Message => ({ key: "work:a1", channel: "work", sourceId: "a1", from: "Sam", where: "Hi", text: "t", age: "1h", urgency: 2, ...over });
 
@@ -107,5 +107,25 @@ describe("triageVerdict", () => {
     expect(triageVerdict(r, "archive")).toBeNull();
     expect(triageVerdict({ ...r, preview: true, suggestion: { action: "archive", reason: "" } }, "task")).toBeNull();
     expect(triageVerdict({ ...r, suggestion: { action: "archive", reason: "" } }, "later")).toBeNull();
+  });
+});
+
+describe("readChannels", () => {
+  it("keeps only channels that were read, in the fixed order", () => {
+    expect(readChannels({ personal: true, slack: true, work: false })).toEqual(["slack", "personal"]);
+    expect(readChannels({})).toEqual([]);
+  });
+});
+
+describe("clearSummary", () => {
+  it("names every empty channel", () => {
+    expect(clearSummary(["slack", "work", "school", "personal"])).toBe(
+      "Nothing waiting in Slack, work mail, school mail or personal mail.",
+    );
+    expect(clearSummary(["work", "slack"])).toBe("Nothing waiting in Slack or work mail.");
+    expect(clearSummary(["personal"])).toBe("Nothing waiting in personal mail.");
+  });
+  it("still reads when no channel is known", () => {
+    expect(clearSummary([])).toBe("Nothing waiting on you.");
   });
 });

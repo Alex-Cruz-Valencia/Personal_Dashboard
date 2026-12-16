@@ -1,5 +1,5 @@
 import type { ConnectionsView } from "./connections";
-import type { Message } from "./messages";
+import type { Channel, Message } from "./messages";
 import type { SourceIssue } from "./source-issues";
 import type { EventColor } from "./event-colors";
 /**
@@ -345,6 +345,8 @@ export interface DashboardData {
   messages: Message[];
   /** Composio is configured: Messages shows the real channels, not sample rows. */
   comms: boolean;
+  /** The message channels read this render (configured and answered): the all-clear names only these. */
+  channels: Channel[];
   /** Today's conflicts marked "It's fine" on any device (`okKey`s); empty without a store. */
   okConflicts: string[];
   arc: ArcWindow;
