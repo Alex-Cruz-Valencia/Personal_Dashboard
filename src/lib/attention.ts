@@ -7,6 +7,7 @@
 
 import { takesTime } from "./event-status";
 import { minutesLabel } from "./plan";
+import type { DeadlineRisk } from "./deadline-risk";
 import type { AgendaEvent, Reply, Task, Waiting } from "./types";
 
 /** Back-to-back events closer than this are flagged as a tight turnaround. */
@@ -14,7 +15,7 @@ export const TIGHT_GAP_MINUTES = 10;
 /** Events this long are treated as all-day banners, not conflicts. */
 const ALL_DAY_HOURS = 12;
 
-export type AttentionKind = "conflict" | "tight" | "overdue" | "reply" | "waiting";
+export type AttentionKind = "conflict" | "tight" | "run" | "overdue" | "risk" | "reply" | "waiting";
 
 export interface AttentionItem {
   id: string;
@@ -38,6 +39,10 @@ export interface AttentionItem {
    * only until either event moves.
    */
   okKey?: string;
+  /** For back-to-back runs: when it starts and ends, so the chip can say "1–4pm". */
+  span?: { start: number; end: number };
+  /** For deadlines at risk: the tasks it counts. */
+  taskIds?: string[];
 }
 
 const pairKey = (todayIso: string, a: AgendaEvent, b: AgendaEvent) =>
@@ -73,8 +78,10 @@ export function buildAttention(input: {
   nowHour: number;
   /** Ties a dismissed conflict to today, so "It's fine" doesn't carry over to a repeat tomorrow. */
   todayIso?: string;
+  /** Deadlines at risk (`deadlineRisk`), rolled up after overdue. */
+  atRisk?: DeadlineRisk[];
 }): AttentionItem[] {
-  const { agenda, tasks, replies, waiting = [], nowHour, todayIso = "" } = input;
+  const { agenda, tasks, replies, waiting = [], nowHour, todayIso = "", atRisk = [] } = input;
   const items: AttentionItem[] = [];
 
   // Only what's still ahead (or underway) matters for conflicts and gaps. Free events and
@@ -108,12 +115,31 @@ export function buildAttention(input: {
     }
   }
 
+  // Back-to-back runs: one line for the stretch, instead of a "tight" chip for every pair in it.
+  const runs = meetingRuns(agenda, nowHour);
+  const inRun = new Set<AgendaEvent>(runs.flatMap((r) => r.events));
+  runs.forEach((r, i) => {
+    items.push({
+      id: `run-${i}`,
+      kind: "run",
+      label: "Back-to-back",
+      title: `${r.events.length} meetings back to back`,
+      detail: r.events.map((e) => e.name).join(", "),
+      count: r.events.length,
+      target: "arc",
+      events: r.events,
+      span: { start: r.start, end: r.end },
+      okKey: `run|${[todayIso, ...r.events.map((e) => `${e.id ?? e.name}@${e.start}-${e.end}`)].join("|")}`,
+    });
+  });
+
   // Tight gaps: consecutive, non-overlapping events with almost no breathing room.
   for (let i = 0; i < upcoming.length - 1; i++) {
     const a = upcoming[i];
     const b = upcoming[i + 1];
     const gap = Math.round((b.start - a.end) * 60);
     if (gap < 0 || gap >= TIGHT_GAP_MINUTES || b.start <= nowHour) continue;
+    if (inRun.has(a) && inRun.has(b)) continue;
     items.push({
       id: `tight-${i}`,
       kind: "tight",
@@ -140,6 +166,21 @@ export function buildAttention(input: {
       detail: `Oldest: ${oldest.name} (${plural(oldest.overdueDays ?? 0, "day")})`,
       count: overdue.length,
       target: "tasks",
+    });
+  }
+
+  // Deadlines at risk: next to overdue, since both are "this task needs a decision".
+  if (atRisk.length) {
+    const first = atRisk[0];
+    items.push({
+      id: "risk",
+      kind: "risk",
+      label: "At risk",
+      title: `${plural(atRisk.length, "deadline")} at risk`,
+      detail: `${first.task.name}: ${first.reason}`,
+      count: atRisk.length,
+      target: "tasks",
+      taskIds: atRisk.flatMap((r) => (r.task.id ? [r.task.id] : [])),
     });
   }
 
@@ -206,7 +247,9 @@ export interface AttentionChip {
 function chipLabel(id: string, n: number): string {
   if (id === "conflict") return n === 1 ? "conflict" : "conflicts";
   if (id === "tight") return n === 1 ? "tight turnaround" : "tight turnarounds";
+  if (id.startsWith("run")) return "back-to-back";
   if (id === "overdue") return "overdue";
+  if (id === "risk") return "at risk";
   if (id === "reply-blocking") return "blocking someone";
   if (id === "waiting") return "waiting on others";
   return n === 1 ? "reply waiting" : "replies waiting";
@@ -216,7 +259,8 @@ function chipLabel(id: string, n: number): string {
 export function attentionChips(items: AttentionItem[]): AttentionChip[] {
   const chips = new Map<string, AttentionChip>();
   for (const it of items) {
-    const id = it.kind === "reply" ? it.id : it.kind;
+    // Replies split by urgency, and each run is its own chip: two runs aren't "7 back-to-back".
+    const id = it.kind === "reply" || it.kind === "run" ? it.id : it.kind;
     const chip = chips.get(id) ?? { id, kind: it.kind, count: 0, label: "", items: [] };
     chip.count += it.count ?? 1;
     chip.items.push(it);
@@ -316,4 +360,74 @@ export function upNextWhen(next: UpNext, clock: (h: number) => string, span: (mi
   return next.mode === "now"
     ? `until ${clock(next.event.end)} · ${span(next.minutes)} left`
     : `${clock(next.event.start)} · in ${span(next.minutes)}`;
+}
+
+/* ---------- back-to-back runs ---------- */
+
+/** This many meetings in a row, each with less than TIGHT_GAP_MINUTES before the next, make a run. */
+export const RUN_MIN_MEETINGS = 3;
+
+/** A stretch of meetings with no real break between them. */
+export interface MeetingRun {
+  start: number;
+  end: number;
+  /** The meetings in it, in order (one meeting on two calendars counts once). */
+  events: AgendaEvent[];
+}
+
+/**
+ * Back-to-back runs: RUN_MIN_MEETINGS or more timed meetings (not all-day, not "free") where each
+ * starts less than TIGHT_GAP_MINUTES after the run so far has ended. Overlaps chain too: a conflict
+ * inside a run is still no break. Only runs that haven't ended by `nowHour` count. Nothing here
+ * books or moves anything; it's for a quiet mark.
+ */
+export function meetingRuns(agenda: AgendaEvent[], nowHour = 0): MeetingRun[] {
+  const ev = timed(agenda).sort((a, b) => a.start - b.start || a.end - b.end);
+  const runs: MeetingRun[] = [];
+  let cur: MeetingRun | null = null;
+  const close = () => {
+    if (cur && cur.events.length >= RUN_MIN_MEETINGS && cur.end > nowHour) runs.push(cur);
+  };
+  for (const e of ev) {
+    // Gaps compare in whole minutes, like the tight-turnaround check, so 9.99999 isn't a gap.
+    if (cur && Math.round((e.start - cur.end) * 60) < TIGHT_GAP_MINUTES) {
+      if (!cur.events.some((x) => sameMeeting(x, e))) cur.events.push(e);
+      cur.end = Math.max(cur.end, e.end);
+      continue;
+    }
+    close();
+    cur = { start: e.start, end: e.end, events: [e] };
+  }
+  close();
+  return runs;
+}
+
+/** "1–4pm", "11:30am–1pm", or "13:00–16:00" in 24-hour time. For short, one-line labels. */
+export function compactSpan(start: number, end: number, use24 = false): string {
+  const hm = (h: number) => {
+    const x = ((h % 24) + 24) % 24;
+    let hh = Math.floor(x);
+    let mm = Math.round((x - hh) * 60);
+    if (mm === 60) {
+      hh = (hh + 1) % 24;
+      mm = 0;
+    }
+    return { hh, mm };
+  };
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (use24) {
+    const f = (h: number) => {
+      const { hh, mm } = hm(h);
+      return `${pad(hh)}:${pad(mm)}`;
+    };
+    return `${f(start)}–${f(end)}`;
+  }
+  const f = (h: number) => {
+    const { hh, mm } = hm(h);
+    const twelve = hh % 12 === 0 ? 12 : hh % 12;
+    return { text: mm ? `${twelve}:${pad(mm)}` : `${twelve}`, mer: hh < 12 ? "am" : "pm" };
+  };
+  const a = f(start);
+  const b = f(end);
+  return `${a.text}${a.mer === b.mer ? "" : a.mer}–${b.text}${b.mer}`;
 }

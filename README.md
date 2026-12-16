@@ -50,9 +50,12 @@ The [setup guide](docs/SETUP.md) walks through it in about 30–45 minutes: depl
 weather, Google and Todoist. Once it's running, **Settings → Connections** ticks off each step as it
 starts working.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAlex-Cruz-Valencia%2FPersonal_Dashboard&project-name=morning-dashboard)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAlex-Cruz-Valencia%2FPersonal_Dashboard&project-name=morning-dashboard&repository-name=morning-dashboard&env=DASHBOARD_TIMEZONE&envDefaults=%7B%22DASHBOARD_TIMEZONE%22%3A%22America%2FLos_Angeles%22%7D&envDescription=Your%20time%20zone%2C%20like%20America%2FNew_York%20%28not%20a%20secret%29.%20Add%20keys%20only%20after%20the%20setup%20guide%20has%20you%20lock%20the%20deployment.&envLink=https%3A%2F%2Fgithub.com%2FAlex-Cruz-Valencia%2FPersonal_Dashboard%2Fblob%2Fmain%2Fdocs%2FSETUP.md%231-get-the-code-running&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22upstash%22%2C%22productSlug%22%3A%22upstash-kv%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
-The button gives you the demo on your own address; follow the guide from step 2 to make it yours.
+The button asks for your time zone, adds a free Upstash Redis database (step 3 of the guide, done for you)
+and gives you the demo on your own address. Follow the guide from step 2 to make it yours.
+
+Prefer your own server? [Run it with Docker](docs/SETUP.md#run-with-docker).
 
 To try it locally instead:
 

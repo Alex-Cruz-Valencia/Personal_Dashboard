@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent, type WheelEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { upNext, upNextKey, upNextWhen } from "@/lib/attention";
+import { meetingRuns, upNext, upNextKey, upNextWhen } from "@/lib/attention";
 import { endOfDayShown } from "@/lib/day-part";
 import { unanswered } from "@/lib/event-status";
 import { isTypingTarget, joinTarget } from "@/lib/meeting-link";
@@ -82,6 +82,8 @@ interface DayCalendarProps {
   error?: string | null;
   /** Google's stored sign-in is dead — offer a reconnect link on the tag. */
   reconnect?: boolean;
+  /** The Google Calendar logo: only when Google is a source, not for a calendar made only of links. */
+  googleMark?: boolean;
   /** The read failed; `agenda` is its last good read, from this time (epoch ms). */
   asOf?: number | null;
   /** Today's sunset (decimal hours); the goodnight scene can start once it's dark. */
@@ -99,7 +101,7 @@ interface DayCalendarProps {
  * Google is connected, drag one to move it, drag its bottom edge to resize it,
  * or drag on an empty stretch to add a new one. Nothing is saved until you let go.
  */
-export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAllDay = [], arc, today, settings, frozen = false, editable = false, source = "live", error = null, reconnect = false, asOf = null, tomorrow = null, sunset, forecast }: DayCalendarProps) {
+export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAllDay = [], arc, today, settings, frozen = false, editable = false, source = "live", error = null, reconnect = false, googleMark = true, asOf = null, tomorrow = null, sunset, forecast }: DayCalendarProps) {
   const use24 = use24Hour(settings);
   const { open, isSelected } = useEventDetail();
   const focus = useFocus();
@@ -130,6 +132,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   });
   const lanes = layoutOverlaps(agenda);
   const next = upNext(agenda, nowHour);
+  const runs = meetingRuns(agenda, nowHour);
   // The readout under the heading, unless × hid it for this event.
   const hiddenUpNext = useHiddenUpNext();
   const readoutKey = next ? upNextKey(today.iso, next.event) : null;
@@ -144,7 +147,8 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== "j" || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey || ev.defaultPrevented || ev.repeat) return;
       const target = ev.target as HTMLElement | null;
-      if (isTypingTarget(target) || target?.closest?.("dialog, [role='dialog']")) return;
+      // Inside a panel with its own keys (the day review, Clarify, Messages), J means "next" there.
+      if (isTypingTarget(target) || target?.closest?.("dialog, [role='dialog'], [data-keyscope]")) return;
       ev.preventDefault();
       window.open(join, "_blank", "noopener,noreferrer");
     };
@@ -534,7 +538,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     <section ref={cardRef} className={`card vcal${collapsed ? "" : " vcal--full"}${sceneFull ? " vcal--done" : ""}${asOf ? " vcal--stale" : ""}`} style={lockH ? { height: lockH } : undefined} aria-label="Today's calendar">
       <div className="vcal__head">
         <h2 className="card__title">
-          <SourceMark source="gcal" />
+          {googleMark ? <SourceMark source="gcal" /> : null}
           Today
           <StaleTag source={source} reconnect={reconnect} asOf={asOf} timezone={today.timezone} use24={use24} />
         </h2>
@@ -620,7 +624,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
       </div>
       {source === "mock" && !asOf ? (
         <p className="card__error vcal__error" role="alert">
-          Couldn&rsquo;t load today&rsquo;s events from Google. {error ?? "See the notice above."}
+          Couldn&rsquo;t load today&rsquo;s events. {error ?? "See the notice above."}
         </p>
       ) : null}
       {allDay.length ? (
@@ -771,6 +775,16 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
           >
             {hourMarks.map((h) => (
               <div key={h} className="vcal__line" style={{ top: y(h) }} />
+            ))}
+
+            {/* Back-to-back runs: a quiet bracket down the column's edge; the header chip says what it is. */}
+            {runs.map((r) => (
+              <div
+                key={`run${r.start}`}
+                className="vcal__run"
+                style={{ top: y(r.start) + 1, height: Math.max(8, y(r.end) - y(r.start) - 2) }}
+                aria-hidden="true"
+              />
             ))}
 
             {focus.session ? (

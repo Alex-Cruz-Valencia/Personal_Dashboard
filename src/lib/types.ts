@@ -134,6 +134,8 @@ export interface Task {
   sectionId?: string;
   /** The local day it's due, "YYYY-MM-DD" (absent with no due date). */
   dueDate?: string;
+  /** How often the dashboard pushed it to a later day (`lib/deferrals.ts`); absent when never. */
+  deferrals?: number;
 }
 
 /** A Todoist project, for the task editor's "move to" control. */
@@ -348,6 +350,11 @@ export interface DashboardData {
   /** One-sentence "shape of the day" note (AI-generated when configured). */
   dayNote: string;
   tasks: Task[];
+  /**
+   * Open tasks with a Todoist deadline within a few days, for "at risk" (`deadline-risk.ts`);
+   * null when tasks aren't live. Optional: the demo and older shapes leave it out.
+   */
+  deadlineTasks?: Task[] | null;
   agenda: AgendaEvent[];
   replies: Reply[];
   /** Sent emails still waiting on an answer; empty when Gmail isn't connected or can't be read. */
@@ -375,6 +382,12 @@ export interface DashboardData {
   /** Google is configured but its stored connection is dead (revoked or
    *  expired refresh token) — the cards offer a "Reconnect" link. */
   googleReconnect: boolean;
+  /** Events can be dropped, edited and planned here: Google's calendar is live. False with only a
+   *  read-only calendar link (`ICAL_URLS`); left out in the demo. */
+  calendarWritable?: boolean;
+  /** Google Calendar is one of the calendar's sources on this load (its logo shows); false when the
+   *  calendar is only calendar links. Left out in the demo. */
+  googleCalendar?: boolean;
   /** "Google sign-in ends tomorrow at 9:05am" while a Testing-mode sign-in has under a day left; else null. */
   googleEnding?: string | null;
   /** Today + the next six days; null when neither calendar nor tasks are connected. */

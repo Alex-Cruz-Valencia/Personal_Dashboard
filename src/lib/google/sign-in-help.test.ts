@@ -38,8 +38,8 @@ describe("googleErrorHelp", () => {
     expect(googleErrorHelp("access_denied").fix).toMatch(/Test users/);
     expect(googleErrorHelp("invalid_client").fix).toMatch(/GOOGLE_CLIENT_SECRET/);
     expect(googleErrorHelp("service_disabled").fix).toMatch(/Gmail API/);
-    expect(googleErrorHelp("invalid_grant").guide).toMatch(/SETUP\.md#56-stop-the-weekly-sign-in$/);
-    expect(googleErrorHelp("redirect_uri_mismatch").guide).toMatch(/#5-google-calendar-and-gmail$/);
+    expect(googleErrorHelp("invalid_grant").guide).toMatch(/SETUP\.md#76-stop-the-weekly-sign-in$/);
+    expect(googleErrorHelp("redirect_uri_mismatch").guide).toMatch(/#7-google-calendar-and-gmail$/);
   });
 
   it("turns ?google=error:<code> back into help, and nothing else", () => {

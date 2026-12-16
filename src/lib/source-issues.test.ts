@@ -24,7 +24,7 @@ describe("classifyError", () => {
     expect(i.kind).toBe("auth");
     expect(i.fix?.href).toBe("/api/auth/google?return=settings");
     expect(i.reason).toMatch(/Testing-mode sign-ins last 7 days/);
-    expect(i.fix?.guide).toMatch(/#56-stop-the-weekly-sign-in$/);
+    expect(i.fix?.guide).toMatch(/#76-stop-the-weekly-sign-in$/);
   });
 
   it("names a Google API that isn't enabled instead of asking to reconnect", () => {
@@ -32,7 +32,7 @@ describe("classifyError", () => {
     const i = classifyError("google", "Emails", err);
     expect(i.reason).toMatch(/isn't turned on/);
     expect(i.fix?.text).toMatch(/APIs & Services → Library/);
-    expect(i.fix?.href).toMatch(/SETUP\.md#5-google-calendar-and-gmail$/);
+    expect(i.fix?.href).toMatch(/SETUP\.md#7-google-calendar-and-gmail$/);
   });
 
   it("a refused app credential names the exact fix, not Google's text", () => {
@@ -88,5 +88,21 @@ describe("Notion", () => {
   });
   it("names the token on a 401", () => {
     expect(classifyError("notion", "x", new Error("Notion GET /pages responded 401")).reason).toBe("Notion rejected the API token (401)");
+  });
+});
+
+describe("calendar link", () => {
+  it("reads a 404 as a reset secret address, and never needs the address to say so", () => {
+    const i = classifyError("ical", "Calendar link", new Error("The calendar link answered 404"));
+    expect(i).toMatchObject({ kind: "auth", what: "Calendar link" });
+    expect(i.reason).toMatch(/reset/);
+    expect(i.fix?.text).toMatch(/ICAL_URLS/);
+  });
+  it("tells a timeout and an outage apart", () => {
+    const t = new Error("The calendar link timed out");
+    t.name = "TimeoutError";
+    expect(classifyError("ical", "Calendar link", t).kind).toBe("unavailable");
+    expect(classifyError("ical", "Calendar link", new Error("The calendar link answered 503")).kind).toBe("unavailable");
+    expect(classifyError("ical", "Calendar link", new Error("The calendar link fetch failed")).kind).toBe("unavailable");
   });
 });

@@ -209,6 +209,15 @@
     left out) as muted text "Work · School · Personal". No chips or logos (owner found them distracting). Same
     bar height; a one-time settle when the last row clears in the tab. Taller widgets add a centered check.
     `?comms=clear` previews it without touching real messages.
+  - **Back-to-back runs** (2026-12-16, C20): `meetingRuns()` in `attention.ts` (3+ meetings, each <10 min after
+    the run so far; overlaps chain). One `run` item per run replaces the tight pairs inside it; its chip is
+    "3 back-to-back 1–4pm" (`compactSpan`), opens `ConflictCard`, "It's fine" by `okKey`. `DayCalendar` draws a
+    `.vcal__run` bracket. Never books or moves anything.
+  - **Deadlines at risk** (2026-12-16, C75): `lib/deadline-risk.ts` (`deadlineRisk`, `freeMinutesByDay`): deadline
+    within 2 days with no due date on/before it, or duration (else 30 min) > free time until wind-down. Fed by
+    `data.tasks` + `DashboardData.deadlineTasks` (`getDeadlineTasks`, Todoist `deadline before: in 3 days`).
+    Rows get "at risk"; `AtRiskChip` (`AtRisk.tsx`) sits beside `OverdueChip` in `.card__alerts`; `buildAttention`
+    takes `atRisk` (kind `risk`). Warns only.
   - **Later, task+archive, safer AI** (2026-12-16): Later is a split button (`lib/later.ts`, pure, tested): one
     click = tomorrow at `settings.dayStart`, ▾ for This afternoon / Tonight / Next week, toast states the real
     return time (`laterToast`). Snoozes are hide id → epoch ms on the server (`later-store.ts`: Redis
@@ -432,6 +441,35 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Deferrals, tomorrow's load, day closed** (2026-12-16):
+  - **Moved 3×** (`lib/deferrals.ts` pure, `deferral-store.ts`): `applyTaskEdit` counts each move to a later day
+    (`rescheduleTask` returns the old date; earlier takes one off) in Redis `dashboard:deferrals` or `.data/deferrals.json`
+    (ids + counts, 60 days, 500 max), fail-soft. `Task.deferrals` via `attachDeferrals`. `isStuck` (≥3): row marker,
+    Day review and `TaskMenu` lead with Break it down / Write the first step (`lib/task-steps.ts`, undo deletes them) /
+    Someday (`somedayChange`) / Delete; bulk move skips them (`splitStuck`). Neutral, never red.
+  - **Tomorrow's load**: night review only, `tomorrowLoad`/`loadLine` in `day-review.ts`; heavy is `lib/heavy-day.ts`
+    (shared with `week.ts`, client-safe); heavy makes Next week primary.
+  - **Day closed** (`lib/day-closed.ts` pure, `day-closed-state.ts`, `DayClosed.tsx`): finishing the night review
+    stores `closedDayFor()` in localStorage `dashboard_day_closed`; `isDayClosed` holds until `settings.dayStart`.
+    The task card shows Tomorrow at a glance + Reopen (undo); `ReviewPrompt` hides.
+- **Keyboard-first** (2026-12-16, C16, `lib/shortcuts.ts` pure): one table (`SHORTCUTS`) drives the day review
+  (`reviewKeyAction`), the open Messages card (`messageKeyAction`, `onKeyDown` on `.msgs__body`), the `?` overlay
+  (`ShortcutsOverlay.tsx`, mounted in `Footline`) and ⌘K entries (`shortcutEntries`, kind "shortcut", `SHORTCUTS_EVENT`).
+  Keys count only inside a `data-keyscope` panel with focus, never in fields or with ⌘/Ctrl/Alt (`plainKey`); a handled key
+  calls `preventDefault`, and Join's J skips `[data-keyscope]`. Clarify keeps its own keys (an item's key wins over Skip
+  via `defaultPrevented`). A new panel key goes in `SHORTCUTS` and its mapping function, with a test. No Q (Quick Add).
+- **Put on calendar…** (2026-12-16, C22, WCAG 2.5.7): `TaskMenu` view "calendar" (key C) lists `calendarSlots`
+  (`lib/calendar-slots.ts`: `freeSpans` from now, rounded to the quarter hour, until `slotWindowEnd` = wind down or
+  midnight) for `taskMinutes`. A pick is the drop's `POST /api/events` with `taskId`, with Undo. `TaskDetailProvider`'s
+  `planning` prop (null unless the calendar is live and privacy is off) gates it. User-initiated only, never suggested.
+- **Weekly review** (2026-12-16, `WeeklyReview.tsx`, pure `lib/weekly-review.ts`, state `lib/weekly-review-state.ts`):
+  takes over the task card like the day review. Steps: Done (`GET /api/review/week` → `getCompletedSince`, read-only,
+  loaded on open, privacy-guarded), Slipped (`slippedTasks`: overdue, oldest first; Tomorrow / next Monday / Pick a
+  day / Someday / Delete with confirm, undo on all but delete), Week ahead (`aheadDays` + `weekShapeLine` from
+  `data.week`; suggests, never books), Inbox (Clarify count → `setClarifyOpen`). `WeeklyPrompt` shows on
+  `settings.weeklyReview` ("fri" default: Fri ≥15:00 through Sunday; "sun": Sun ≥15:00; "off", `?weekly=`) until
+  Later/finish (localStorage `dashboard_weekly_review`, slot = the week's Monday). ⌘K "Weekly review" (kind
+  `action`, `event` on My day, else `/?review=week`). Deferral counts wait for `lib/deferrals.ts`.
 - **Today's one thing** (2026-12-16, `lib/highlight.ts` pure, `highlight-store.ts`, `POST /api/highlight`, `Highlight.tsx`):
   the Day review's end asks for today's (morning) or tomorrow's (night) one thing (`highlightChoices`, `HighlightPick`).
   Stored per date for every device (Redis `dashboard:highlight:<date>`, 3 days, or `.data/highlights.json`): task id +
@@ -647,8 +685,27 @@
   `docs/REFERENCE.md` the full technical reference (the old README), `docs/PRIVACY.md` what a copy reads/stores/sends.
   Settings → Connections shows a "Get started" checklist (`lib/first-run.ts`) linking to SETUP.md anchors; renaming
   a SETUP.md heading means updating those anchors. A new integration's variables go in REFERENCE.md and `.env.example`.
+- **Get started + calendar link** (2026-12-16): `firstRunSteps` (`lib/first-run.ts`) runs fastest first with a `time`
+  and `optional` per step (Redis hosted-only, Weather 1 min, Todoist 2 min, "Add your calendar" 2 min = a working
+  `ical` row **or** Google connected, Google ~15 min optional); `firstRunProgress`/`showFirstRun` count required steps
+  only. SETUP.md mirrors the order (4 Weather, 5 Todoist, 6 Calendar link, 7 Google; anchors in `first-run.ts`).
+  `ICAL_URLS` (server-only, `config.ical`, `features.ical`; counts against demo mode and turns weather on) is read by
+  `lib/ical/feed.ts` (10s timeout, 5 MB cap via `readCapped`, 5-min RAM cache, errors scrubbed of the address) and
+  parsed by pure `lib/ical/parse.ts` into `GCalEvent`s (RRULE expanded over today…+6 only). They join as extra
+  calendars with no `id` through `mergeAgendas`; with only links, `agenda` is live from them and
+  `DashboardData.calendarWritable` is false (no drops/edits) and `googleCalendar` false (no Google logo by "Today"). Connection key `ical` ("Calendar link", group `links`),
+  `IssueService` "ical", labelled "Calendar link N" — never log or show an address.
+- **Docker and the Deploy button** (2026-12-16): `Dockerfile` (multi-stage, standalone server, user `node`, volume
+  `/app/.data`) sets `DASHBOARD_STANDALONE=true`, the only switch for `output: "standalone"` in `next.config.ts`, so Vercel
+  builds are unchanged. `docker-compose.yml`: `.env.local` at runtime, port on 127.0.0.1, optional `redis` profile
+  (Redis + serverless-redis-http, since the app speaks Upstash REST). The GHCR release workflow (amd64+arm64 on `v*.*.*`
+  tags only) is pending, its YAML in SETUP.md (BACKLOG B-19); cutting a release is in SETUP.md "Run with Docker". Never bake secrets or
+  `.env*` into the image (`.dockerignore`). README's Deploy button prompts only `DASHBOARD_TIMEZONE` (never keys: the
+  deployment isn't locked yet) and provisions Upstash via `stores` (`upstash` / `upstash-kv`). A file read at runtime
+  outside `.data` must be traced into standalone; check `docker build` when adding one. Route files export only
+  handlers and route config (shared cookie names are in `lib/oauth-cookies.ts`); `npm ci` must pass on Linux.
 - **Setup stages** (2026-12-16, `lib/setup-stage.ts`): a slice that's `off` (not set up) is empty, never sample
-  rows; My day hides its card (the other goes full width) and `SetupHint` names it with a link to Connections.
+  rows; My day hides its card (the other goes full width) and `SetupHint` names it ("A calendar" for Google or a link) with a link to Connections.
   Only the demo (`DashboardData.demo`, "local" | "hosted") shows sample data, under `DemoBanner`. No
   `DASHBOARD_USER_NAME` → the greeting has no name.
 - **Last good data** (2026-12-16, `lib/last-good.ts`): `dashboard-data.ts` keeps the newest live read of today's
@@ -775,3 +832,9 @@
   date/start/end, location, description, and delete; guests, reminders and
   recurrence are deliberately not editable here — `event.htmlLink` ("Open
   in Calendar") is the escape hatch for those.
+- **Meeting prep** (2026-12-16, C17, no AI): `EventPrep.tsx` in `EventRead` under the guests, when there are
+  guests besides you. `POST /api/events/prep` (`rejectCrossSite`, `rejectInPrivacy`, `parsePrepRequest`) →
+  `getThreadsWith` (`gmail.ts`: one thread search + Subject headers, GETs via `googleFetch`, 3 threads) and
+  `searchTaskNames` (`todoist.ts`, one filter, whole-word matches via `matchPrepTasks`). Pure helpers in
+  `lib/meeting-prep.ts` (≤10 guests, 90 days). Each part null on failure; the Gmail search link always shows.
+  Cached per session in the browser; subjects and dates only, never bodies.

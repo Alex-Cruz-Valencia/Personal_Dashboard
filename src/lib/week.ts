@@ -5,11 +5,10 @@
 
 import { getWeekAgendas } from "./google/calendar";
 import { takesTime } from "./event-status";
-import { DEFAULT_TASK_MINUTES } from "./plan";
+import { isHeavy } from "./heavy-day";
 import type { AgendaEvent, WeekDay, WeekTask } from "./types";
 
-/** Booked hours + estimated task time at or past this reads as a heavy day. */
-export const HEAVY_HOURS = 6;
+export { HEAVY_HOURS, isHeavy } from "./heavy-day";
 /** Events this long are all-day banners, not booked time. */
 const ALL_DAY_HOURS = 12;
 
@@ -36,11 +35,6 @@ export function bookedHours(events: AgendaEvent[]): number {
   }
   if (cur) total += cur[1] - cur[0];
   return total;
-}
-
-export function isHeavy(booked: number | null, tasksDue: number | null): boolean {
-  const load = (booked ?? 0) + ((tasksDue ?? 0) * DEFAULT_TASK_MINUTES) / 60;
-  return load >= HEAVY_HOURS;
 }
 
 /**

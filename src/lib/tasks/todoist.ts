@@ -11,9 +11,11 @@
 
 import "server-only";
 import { config } from "@/lib/config";
+import { noteMove } from "@/lib/deferral-store";
 import { formatHour } from "@/lib/format";
 import { pickDoneToday, type CompletedItem, type DoneTask } from "@/lib/done-today";
 import { dayBoundsUtc, decimalHourForTimestamp, isoDateInZone, sameClockOnDay } from "@/lib/time";
+import type { CompletedTask } from "@/lib/weekly-review";
 import type { ClarifyItem, Priority, Project, Section, Task, WeekTask } from "@/lib/types";
 
 const API = "https://api.todoist.com/api/v1";
@@ -223,6 +225,44 @@ export async function getTasks(
 }
 
 /**
+ * Tasks whose Todoist deadline is within the next few days (or already past), for the "at risk"
+ * check: most of them have no due date, so today's list never holds them. One read; projects and
+ * sections are left out, since only the name, dates and duration are used.
+ */
+export async function getDeadlineTasks(todayIso: string, timezone: string): Promise<Task[]> {
+  if (!config.todoist.token) throw new Error("Todoist not configured");
+  const page = await todoistGet<TodoistTask>(
+    `/tasks/filter?query=${encodeURIComponent("deadline before: in 3 days")}&limit=100`,
+  );
+  return page.results
+    .filter((t) => t.deadline?.date)
+    .map<Task>((t) => ({
+      id: t.id,
+      name: t.content,
+      priority: mapPriority(t.priority),
+      meta: "",
+      todoistPriority: (5 - t.priority) as 1 | 2 | 3 | 4,
+      dueDate: t.due ? dueDayOf(t.due, timezone) : undefined,
+      due: dueLabel(t.due, todayIso, timezone),
+      dueHour: dueHourOf(t.due, todayIso, timezone),
+      overdueDays: overdueDaysOf(t.due, todayIso, timezone) || undefined,
+      deadline: t.deadline?.date ?? null,
+      durationMinutes: durationToMinutes(t.duration),
+    }));
+}
+
+/**
+ * Meeting prep: open tasks whose names mention any of the terms (`todoistSearchQuery`). One read,
+ * at most 50 back; `matchPrepTasks` then keeps whole-word matches.
+ */
+export async function searchTaskNames(query: string): Promise<{ id: string; name: string; url: string }[]> {
+  if (!config.todoist.token) throw new Error("Todoist not configured");
+  if (!query) return [];
+  const page = await todoistGet<TodoistTask>(`/tasks/filter?query=${encodeURIComponent(query)}&limit=50`);
+  return page.results.map((t) => ({ id: t.id, name: t.content, url: `https://app.todoist.com/app/task/${encodeURIComponent(t.id)}` }));
+}
+
+/**
  * The rough tasks Clarify works through: the Inbox, minus subtasks (they belong to their parent)
  * and repeating tasks (something already decided those).
  */
@@ -406,7 +446,15 @@ export async function applyTaskEdit(
   const { projectId, sectionId, date, ...patch } = edit;
   if (patch.content !== undefined) patch.content = patch.content.trim();
   if (projectId || sectionId) await moveTask(id, { projectId, sectionId });
-  if (date !== undefined) await rescheduleTask(id, date, timezone);
+  if (date !== undefined) {
+    const from = await rescheduleTask(id, date, timezone);
+    // Counting is a side note: a store that can't be written never fails the move itself.
+    if (date) {
+      await noteMove(id, from, date, isoDateInZone(new Date(), timezone)).catch((e: unknown) =>
+        console.error(`[deferrals] couldn't count a move: ${(e as Error).message}`),
+      );
+    }
+  }
   const hasPatch = Object.values(patch).some((v) => v !== undefined);
   return hasPatch ? updateTask(id, patch) : null;
 }
@@ -473,20 +521,22 @@ function movedDue(due: TodoistDue, isoDate: string, timezone: string): Record<st
  * Move a task to another day, like Todoist's date shortcuts: the time of day stays, and a
  * repeating task keeps repeating (only this occurrence moves). null clears the date.
  */
-export async function rescheduleTask(id: string, isoDate: string | null, timezone: string): Promise<void> {
+export async function rescheduleTask(id: string, isoDate: string | null, timezone: string): Promise<string | null> {
   if (isoDate === null) {
     await updateTask(id, { due: null });
-    return;
+    return null;
   }
   const t = await getTask(id);
+  const from = t.due ? dueDayOf(t.due, timezone) : null;
   // A one-off date (or floating time) goes in as text, so Todoist names it the way the app
   // does ("Oct 31 3:00 PM"); due_date or Sync would leave the bare ISO date as its name.
   if (!t.due || (!t.due.is_recurring && !(isTimed(t.due) && hasExplicitZone(t.due.date)))) {
     const time = t.due && isTimed(t.due) ? ` ${t.due.date.slice(11, 16)}` : "";
     await todoistWrite(`/tasks/${id}`, "POST", { due_string: isoDate + time });
-    return;
+    return from;
   }
   await syncCommand("item_update", { id, due: movedDue(t.due, isoDate, timezone) });
+  return from;
 }
 
 /** A copy of a task in the same project and section, with its date (and repeat), labels, priority, deadline and notes. */
@@ -575,6 +625,44 @@ export async function getWeekTasks(
     list.sort((a, b) => a.priority - b.priority || (a.dueHour ?? 99) - (b.dueHour ?? 99) || a.name.localeCompare(b.name));
   }
   return byDay;
+}
+
+interface TodoistCompleted {
+  id: string;
+  content: string;
+  completed_at: string;
+  project_id: string;
+  parent_id?: string | null;
+}
+
+/**
+ * Tasks finished from `sinceIso` (a local date, read from its midnight) until now, for the weekly
+ * review's "What got done". Read-only, newest first; subtasks are left out so a checklist doesn't
+ * drown the list. One page of 200 is plenty for a week.
+ */
+export async function getCompletedSince(sinceIso: string, timezone: string): Promise<CompletedTask[]> {
+  if (!config.todoist.token) throw new Error("Todoist not configured");
+  const since = dayBoundsUtc(sinceIso, timezone).timeMin;
+  const until = new Date().toISOString();
+  const res = await fetch(
+    `${API}/tasks/completed/by_completion_date?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}&limit=200`,
+    { headers: { Authorization: `Bearer ${config.todoist.token}` }, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" },
+  );
+  if (!res.ok) throw new Error(`Todoist /tasks/completed responded ${res.status}`);
+  const body = (await res.json()) as { items?: TodoistCompleted[] };
+  const projects = new Map((await listProjects().catch(() => [] as Project[])).map((p) => [p.id, p]));
+  return (body.items ?? [])
+    .filter((t) => !t.parent_id)
+    .sort((a, b) => b.completed_at.localeCompare(a.completed_at))
+    .map((t) => {
+      const p = projects.get(t.project_id);
+      return {
+        id: t.id,
+        name: t.content,
+        day: isoDateInZone(new Date(t.completed_at), timezone),
+        ...(p ? { project: p.name, ...(p.color ? { projectColor: p.color } : {}) } : {}),
+      };
+    });
 }
 
 /**

@@ -16,11 +16,11 @@
  * never sends. Sample rows only hide in this tab.
  */
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { MessageFull } from "./MessageFull";
 import { NewTaskForm } from "./NewTaskForm";
 import { Popover } from "./Popover";
-import { attentionChips, buildAttention, type AttentionChip, type AttentionItem } from "@/lib/attention";
+import { attentionChips, buildAttention, compactSpan, type AttentionChip, type AttentionItem } from "@/lib/attention";
 import { useDismissedConflicts } from "@/lib/conflict-state";
 import {
   actionLabel,
@@ -40,6 +40,7 @@ import { reportChange, reportKept } from "@/lib/ai-feedback-client";
 import { DEFAULT_PRESET, laterToast, laterUntil, offeredPresets, presetName, returnWhen, type LaterPreset } from "@/lib/later";
 import { cancelLater, hideReply, laterReply, showReply, snoozeReply, unsnoozeReply, useHiddenReplyIds, useReturnedIds } from "@/lib/reply-state";
 import { setReviewOpen } from "@/lib/review-state";
+import { hintLine, messageKeyAction, plainKey, stepIndex } from "@/lib/shortcuts";
 import type { Theme } from "@/lib/settings";
 import { offerUndo, write } from "@/lib/undo";
 import type { AgendaEvent, Nudge, Task, Waiting } from "@/lib/types";
@@ -61,6 +62,9 @@ const DONE_HOURS = 24 * 30;
 
 /** The suggested action's color family, the same hues Clarify uses (`.oc--*`). */
 const MSG_OC: Record<MessageAction, string> = { reply: "reply", task: "task", archive: "archive", read: "done", later: "someday" };
+
+/** Each row action's single key (lib/shortcuts.ts), for its button's hint. */
+const MSG_KEY: Record<MessageAction, string> = { reply: "R", task: "T", archive: "A", read: "A", later: "L" };
 
 /** The learning loop: was the row's AI suggestion taken, or something else done instead? */
 function judge(m: Message, did: MessageAction): void {
@@ -532,19 +536,50 @@ function MessageList({
       else next.add(key);
       return next;
     });
+  const available = (m: Message) => actionsFor(m.channel).filter((a) => a !== "task" || canTask || m.preview);
+
+  // Keys (lib/shortcuts.ts) count only inside the open card: J / K walk the rows, a letter acts on
+  // the row with focus through the same handlers as its buttons. Rows are found in the DOM so the
+  // order is what's on screen.
+  const body = useRef<HTMLDivElement>(null);
+  const rowEls = () => [...(body.current?.querySelectorAll<HTMLElement>(".msgs__main--toggle") ?? [])];
+  const focusRow = (i: number) => {
+    const el = rowEls()[i];
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "nearest" });
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    const key = plainKey(e, target);
+    if (!key || target.closest(".msgs__task")) return; // the task form's chips are its own
+    const li = target.closest<HTMLElement>("li[data-key]");
+    const m = li ? messages.find((x) => x.key === li.dataset.key) : undefined;
+    const action = m ? messageKeyAction(key, m.channel, available(m)) : key === "j" || key === "k" ? (key === "j" ? "next" : "prev") : null;
+    if (!action) return;
+    e.preventDefault();
+    e.stopPropagation(); // J here is "next", not the calendar's Join
+    const at = m ? messages.indexOf(m) : -1;
+    if (action === "next" || action === "prev") return focusRow(stepIndex(at, action === "next" ? 1 : -1, messages.length));
+    if (!m) return;
+    if (action === "open") return toggleRead(m.key);
+    if (action === "reply") return li?.querySelector<HTMLElement>(".msgs__acts .msgs__reply")?.click();
+    onAction(m, action);
+    // Archive and Later take the row away: focus lands on the one that took its place.
+    if (action !== "task") window.setTimeout(() => focusRow(Math.min(at, rowEls().length - 1)), 0);
+  };
+
   const actions = (m: Message) =>
-    actionsFor(m.channel)
-      .filter((a) => a !== "task" || canTask || m.preview)
+    available(m)
       .map((a) =>
         a === "reply" && !m.preview ? (
-          <a key={a} className={`rq__btn ${replyClass(m.channel)}`} href={m.url ?? gmailLink(m.sourceId)} target="_blank" rel="noreferrer" onClick={() => judge(m, "reply")}>
+          <a key={a} className={`rq__btn ${replyClass(m.channel)}`} href={m.url ?? gmailLink(m.sourceId)} target="_blank" rel="noreferrer" aria-keyshortcuts={MSG_KEY[a]} title={`${actionLabel(m.channel, a)} (${MSG_KEY[a]})`} onClick={() => judge(m, "reply")}>
             <ServiceMark channel={m.channel} />
             {actionLabel(m.channel, a)}
           </a>
         ) : a === "later" ? (
           // One click puts it off until tomorrow morning; the caret offers the other times.
           <span key={a} className="msgs__later">
-            <button type="button" className="rq__btn msgs__later-main" title={laterTitle} onClick={() => onAction(m, a)}>
+            <button type="button" className="rq__btn msgs__later-main" title={`${laterTitle} (L)`} aria-keyshortcuts="L" onClick={() => onAction(m, a)}>
               {actionLabel(m.channel, a)}
             </button>
             <button
@@ -563,6 +598,8 @@ function MessageList({
             type="button"
             className={`rq__btn${a === "reply" ? ` ${replyClass(m.channel)}` : ""}`}
             aria-expanded={a === "task" ? tasking === m.key : undefined}
+            aria-keyshortcuts={MSG_KEY[a]}
+            title={`${actionLabel(m.channel, a)} (${MSG_KEY[a]})`}
             onClick={() => onAction(m, a)}
           >
             {a === "reply" ? <ServiceMark channel={m.channel} /> : null}
@@ -571,12 +608,12 @@ function MessageList({
         ),
       );
   return (
-    <div className="msgs__body" id="msgs-list">
+    <div className="msgs__body" id="msgs-list" ref={body} data-keyscope="messages" onKeyDown={onKeyDown}>
       <ul className="msgs__rows">
         {messages.map((m) => {
           const isOpen = read.has(m.key);
           return (
-          <li key={m.key} className={`msgs__row msgs__row--${m.channel}${isOpen ? " msgs__row--read" : ""}`}>
+          <li key={m.key} data-key={m.key} className={`msgs__row msgs__row--${m.channel}${isOpen ? " msgs__row--read" : ""}`}>
             <div
               className="msgs__main msgs__main--toggle"
               role="button"
@@ -667,6 +704,9 @@ function MessageList({
           );
         })}
       </ul>
+      <p className="msgs__keys" aria-hidden="true">
+        {hintLine("messages")}
+      </p>
       {messages.some((m) => m.preview) ? (
         <p className="msgs__foot">Sample rows stand in for Slack, work and school until Composio is connected.</p>
       ) : null}
@@ -734,7 +774,7 @@ export function CalendarAlerts({
   const [picking, setPicking] = useState<{ chip: AttentionChip; el: HTMLElement } | null>(null);
   const [resolving, setResolving] = useState<{ item: AttentionItem; el: HTMLElement } | null>(null);
   const items = buildAttention({ agenda, tasks: [], replies: [], nowHour, todayIso }).filter(
-    (it) => (it.kind === "conflict" || it.kind === "tight") && !(it.okKey && ok.has(it.okKey)),
+    (it) => (it.kind === "conflict" || it.kind === "tight" || it.kind === "run") && !(it.okKey && ok.has(it.okKey)),
   );
   if (!items.length) return null;
   return (
@@ -753,6 +793,7 @@ export function CalendarAlerts({
         >
           <span>
             <span className="attn__count">{chip.count}</span> {chip.label}
+            {chip.items[0].span ? ` ${compactSpan(chip.items[0].span.start, chip.items[0].span.end, use24)}` : null}
           </span>
         </button>
       ))}

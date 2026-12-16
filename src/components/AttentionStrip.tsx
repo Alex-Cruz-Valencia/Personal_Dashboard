@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { DraftGaps } from "./DraftGaps";
 import { findPlaceholders } from "@/lib/draft-placeholders";
-import { attentionChips, buildAttention, type AttentionChip, type AttentionItem } from "@/lib/attention";
+import { attentionChips, buildAttention, compactSpan, type AttentionChip, type AttentionItem } from "@/lib/attention";
+import type { DeadlineRisk } from "@/lib/deadline-risk";
 import { dismissConflict, useDismissedConflicts } from "@/lib/conflict-state";
 import { formatHour } from "@/lib/format";
 import { snoozeReply, unsnoozeReply, useHiddenReplyIds } from "@/lib/reply-state";
@@ -50,10 +51,13 @@ export function AttentionStrip({
   todayIso,
   use24,
   incomplete = false,
+  atRisk = [],
 }: {
   use24: boolean;
   /** A source is down, so an empty list doesn't mean everything is clear. */
   incomplete?: boolean;
+  /** Deadlines at risk (`deadlineRisk`), rolled up next to overdue. */
+  atRisk?: DeadlineRisk[];
   aiDraft: boolean;
   canTask: boolean;
   todayIso: string;
@@ -85,7 +89,7 @@ export function AttentionStrip({
   const live = replies.filter((r) => !r.id || !hidden.has(r.id));
   // "Later" and "Done" hide a sent thread with the same snooze replies use; nothing touches Gmail.
   const stillWaiting = waiting.filter((w) => !hidden.has(w.id));
-  const items = buildAttention({ agenda, tasks, replies: live, waiting: stillWaiting, nowHour, todayIso }).filter(
+  const items = buildAttention({ agenda, tasks, replies: live, waiting: stillWaiting, nowHour, todayIso, atRisk }).filter(
     (it) => !it.okKey || !okConflicts.has(it.okKey),
   );
 
@@ -127,7 +131,10 @@ export function AttentionStrip({
                   else jump(first.target);
                 }}
               >
-                <span><span className="attn__count">{chip.count}</span> {chip.label}</span>
+                <span>
+                  <span className="attn__count">{chip.count}</span> {chip.label}
+                  {first.span ? ` ${compactSpan(first.span.start, first.span.end, use24)}` : null}
+                </span>
               </button>
             </li>
           );
@@ -376,7 +383,9 @@ export function ConflictCard({
   const events = item.events ?? [];
   return (
     <Popover anchor={anchor} theme={theme} onClose={onClose} ariaLabel={`Resolve: ${item.title}`} className="resolve">
-      <p className="resolve__title">{item.kind === "conflict" ? "These overlap" : "Tight turnaround"}</p>
+      <p className="resolve__title">
+        {item.kind === "conflict" ? "These overlap" : item.kind === "run" ? "Back to back, no break" : "Tight turnaround"}
+      </p>
       <p className="resolve__detail">{item.detail}</p>
       {events.length === 2 ? <OverlapSnippet a={events[0]} b={events[1]} use24={use24} /> : null}
       <ul className="resolve__events">

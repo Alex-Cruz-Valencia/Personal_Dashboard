@@ -52,6 +52,15 @@ export const config = {
   arcFrom: num("DASHBOARD_ARC_FROM") ?? 6,
   arcTo: num("DASHBOARD_ARC_TO") ?? 22,
 
+  /**
+   * Read-only calendars from secret iCal addresses (Google "Secret address in iCal format", iCloud
+   * public calendar, Outlook "publish"), comma-separated. Server-only: each address is a password to
+   * its calendar, so it's never logged, shown or sent to the browser.
+   */
+  ical: {
+    get urls() { return envStr("ICAL_URLS"); },
+  },
+
   weather: {
     /**
      * Open-Meteo needs no key. It goes live automatically once any other
@@ -205,10 +214,11 @@ export const config = {
 const todoist = () => Boolean(config.todoist.token);
 const google = Boolean(config.google.clientId && config.google.clientSecret);
 const anthropic = Boolean(config.anthropic.apiKey);
+const ical = () => Boolean(config.ical.urls?.trim());
 
 /** True when nothing at all is configured — pure reference-reproduction mode. */
 export const isDemoMode = (): boolean =>
-  !todoist() && !google && !anthropic && config.weather.setting !== "true";
+  !todoist() && !google && !anthropic && !ical() && config.weather.setting !== "true";
 
 /** Force the frozen mock dataset even when integrations exist (for pixel checks). */
 export const forceMock = process.env.DASHBOARD_FORCE_MOCK === "true";
@@ -228,10 +238,12 @@ export const features = {
     return features.hevy || features.fatsecret || features.fatsecretDiary || prefs;
   },
   get weather() {
-    return !forceMock && config.weather.setting !== "false" && (config.weather.setting === "true" || todoist() || google || anthropic);
+    return !forceMock && config.weather.setting !== "false" && (config.weather.setting === "true" || todoist() || google || anthropic || ical());
   },
   get todoist() { return !forceMock && todoist(); },
   google: !forceMock && google,
+  /** A calendar link (`ICAL_URLS`): read-only events, no Google sign-in. */
+  get ical() { return !forceMock && ical(); },
   anthropic: !forceMock && anthropic,
   get llm() { return !forceMock && Boolean(config.llm.baseUrl && config.llm.apiKey && config.llm.model); },
   get composio() { return !forceMock && Boolean(config.composio.apiKey); },

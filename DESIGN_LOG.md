@@ -25,6 +25,136 @@ Newest first. Each entry:
 **Alternatives.** OIDC sign-in (more code and secrets for a solo maintainer; proxies already provide it). Probing only once at deploy time (domains get added later). Blocking the whole dashboard when unprotected (would break the keyless public demo, which has nothing to protect; it has no Google keys, so it never runs the check).
 
 **Tradeoffs.** The probe costs one request per address per 10 minutes on the Connections page. A host that can't reach its own address reads "couldn't verify" until the override or a login is set. The rate limit is per server instance. The proxy header trusts that the proxy is the only way in, which the docs spell out. The owner's private deployment needs nothing new: Vercel Authentication answers the probe with a sign-in.
+## 2026-12-16 — Get started runs fastest first; a calendar link gives a read-only calendar in 2 minutes
+
+**Problem.** A newcomer's first half hour went into the Google step: a Cloud project, a consent screen, test users,
+credentials and an "unverified app" warning, all before any of their own day showed up. The Get started checklist
+and SETUP.md put that step second, with no idea of how long anything takes, so the slowest step blocked the quick
+ones and some people would stop there. And without Google there was no calendar at all, even for Apple and Outlook
+users who could never use the Google path anyway.
+
+**Decision.** Two parts (research candidates C61 and C58).
+- *Fastest first, with times.* The checklist and SETUP.md now run Redis (hosted only, 3 min), Weather (1 min),
+  Todoist (2 min), Calendar link (2 min), then Google (~15 min, marked Optional). Each row shows its time; the
+  count ("3 of 4 done") and the strip's disappearance only consider required steps. "Add your calendar" is done
+  by either a working calendar link or a connected Google, so an owner with Google never sees a nag about links.
+- *A read-only calendar link.* `ICAL_URLS` takes secret iCal addresses (Google, iCloud, Outlook). A small reader
+  (`lib/ical/parse.ts`) turns VEVENTs into Google-shaped events, expanding common RRULEs only over today and the
+  week, honouring time zones (IANA, Outlook's Windows names, floating), EXDATE and moved/cancelled occurrences.
+  They join the agenda, banners and week strip through `mergeAgendas` with no `id`, so they're read-only like
+  Composio's calendars, and Google's editable copy of the same meeting wins. With only links the card is live
+  but takes no drops or edits (`calendarWritable`). It's its own Connections row ("Calendar link"), switchable,
+  and each link fails on its own as a `SourceIssue` labelled by position, never by address.
+
+**Reasoning.** Time to value decides whether someone gets past setup: two minutes to see your own calendar beats
+thirty, and doing the quick steps first gives early progress (endowed progress) before the long one. Honest times
+set expectations so the Google step reads as a choice, not a wall. Reusing the Google event shape means every
+existing view (conflicts, free gaps, next-up, week strip) works on link events with no new code paths.
+
+**Alternatives.** A maintained iCal library (node-ical, ical.js): larger, pulls in RRULE/moment-style dependencies,
+and mostly server-only quirks to wrap anyway; the subset feeds actually use is small and now fully tested here.
+Entering the link in Settings (sealed like other keys): useful later, but the address is a password and the env
+route keeps it off the page entirely for now. Ignoring links once Google is connected: the merge already de-dupes,
+and someone may add a calendar Google can't see (an Outlook one), so both stay on.
+
+**Tradeoffs.** Link events can't be edited, dragged onto or answered; that's what Google is for, and the guide
+says so. Feeds can lag (Google updates its iCal export every few hours) and the server keeps each for 5 minutes.
+Rare RRULE parts (HOURLY, RDATE, BYWEEKNO) fall back to the first occurrence. The address in the environment is a
+secret the owner must protect; the guide tells them how to reset it.
+## 2026-12-16 — Moved 3×, tomorrow's load, and a day that actually closes
+
+**Problem / trigger** — The Day review made rescheduling too easy: "Tomorrow" was always the big button and
+"Move the remaining N to tomorrow" swept everything forward, so the same tasks rolled over night after night
+with nothing ever deciding them. Moving tasks into tomorrow also happened blind: nothing said tomorrow was
+already full. And finishing the night review changed nothing: the task card and its review banner were still
+there, asking for more, until midnight.
+
+**Decision** —
+- **Deferral count (C1).** The dashboard counts its own moves to a later day (task menu, Day review, Clarify,
+  MCP; all go through `applyTaskEdit`), one per task, in a key-only store like "It's fine" (Redis
+  `dashboard:deferrals` or `.data/deferrals.json`: task ids, counts and the day of the last move, 60 days).
+  A move back to an earlier day (an undo, or pulling a task forward) takes one off. From three moves the row
+  shows a quiet "moved 3×" and both the Day review and the task menu lead with a decision instead of a date:
+  Break it down (Task Assist's subtasks), Write the first step (a subtask), Someday (a Someday project, else a
+  someday label, else just no date), or Delete (with its confirm). The dates stay, one row down, as "Or move
+  it". The bulk "move the rest" skips stuck tasks and says how many it kept back. Every write is a click on the
+  normal task routes, with undo (added subtasks are deleted again).
+- **Tomorrow's load (C6).** In the night review, one line above the choices: "Tomorrow 4h booked · 7 tasks
+  (3 tonight) · about 7½h in all", from the week strip's tomorrow plus what this review moved there. Past the
+  week strip's own heavy rule (6h of booked time plus 30 min per task) it says "already a full day", and
+  Next week becomes the main button instead of Tomorrow.
+- **Day closed (C4).** Deciding every task in the night review closes the day ("Close the day anyway" when
+  some were skipped). Until morning (⚙ day start) the task card shows only "Day closed", how many open tasks
+  can wait, Tomorrow at a glance and "Reopen today" (with undo), and the review banner stays away. It's kept
+  per browser (localStorage `dashboard_day_closed`, the evening's date).
+
+**Reasoning** — An unfinished goal keeps nagging until there's a specific plan for it (Masicampo &
+Baumeister 2011); a fourth "tomorrow" isn't one, a first step is. Sunsama and Amazing Marvin both count
+rollovers for the same reason. The load line only appears at the moment a task is being put on tomorrow, which
+is where it can change a decision; a passive capacity line was already dropped from the backlog. Closing the
+day is about detachment: once the evening's decisions are made, the page should stop asking.
+
+**Alternatives considered** — Todoist's activity log for the count (it depends on the plan and would cost a
+read per task on every render); counting in localStorage (laptop and iPad would disagree); making stuck tasks
+undeletable from "Tomorrow" (a block, not a nudge); collapsing messages, Waiting on and alerts while the day is
+closed (the research's fuller C4: more state across many components, and the risk of hiding something
+urgent; the task card is where the evening's guilt lives).
+
+**Tradeoffs** — Only moves made through the dashboard count; rescheduling in the Todoist app doesn't. A
+task broken down in the review still counts its old moves, so it stays "moved 4×" until it's done or parked:
+the count is history, not a judgment. The closed state is per browser, so the iPad doesn't know the laptop
+closed the day.
+## 2026-12-16 — Docker and versioned images; a Deploy button that sets up storage
+
+**Problem.** Self-hosters expect a Compose file (Homepage, Glance and Homarr all lead with one), and the repo had no Dockerfile, so "your own server" meant installing Node and running `next build` by hand. On Vercel, the Deploy button gave the demo but left Redis (step 3) as a separate trip through the dashboard, and a deployment without it can't keep a Google sign-in.
+
+**Decision.**
+- A multi-stage `Dockerfile` builds Next's standalone server and runs it as the unprivileged `node` user, with `/app/.data` as a volume (the file stores already live under `process.cwd()/.data`). `docker-compose.yml` reads `.env.local` at start-up, publishes the port on `127.0.0.1` only, and has an optional `redis` profile (Redis plus serverless-redis-http, because the app speaks Upstash's REST API).
+- Standalone output is switched on only by `DASHBOARD_STANDALONE=true`, which the Dockerfile sets, so the Vercel builds of the private and demo projects are byte-for-byte what they were.
+- `.github/workflows/release-image.yml` pushes an amd64 + arm64 image to GHCR on `v*.*.*` tags only; pull requests and main don't build images. Cutting a release is documented in SETUP.md, not automated. (Pending: the workflow file couldn't be pushed without the `workflow` token scope, so its YAML waits in SETUP.md and BACKLOG B-19.)
+- The Deploy button now asks for one non-secret setting (`DASHBOARD_TIMEZONE`, defaulted) with a description and a link to the guide, and provisions Upstash for Redis through Vercel's documented `stores` parameter (`integrationSlug: upstash`, `productSlug: upstash-kv`).
+
+**Reasoning.** No secret goes into an image or a URL: keys are runtime env only, and `.dockerignore` excludes `.env*` and `.data`. The button deliberately prompts for no keys, because a fresh deployment isn't protected yet and the guide's rule is "lock it before you connect it". Binding to localhost by default mirrors the dashboard's own Host check: opening it to a network is a conscious step, documented next to SETUP §2.
+
+**Alternatives.** Always `output: "standalone"` (simpler, but changes the Vercel build for no gain there). Prompting for Todoist and Google keys in the button (faster, but secrets on an unprotected URL). A plain Redis container alone (the app's Upstash client can't talk to it). Publishing an image on every main push (more registry churn and no notion of "what changed"; tags give self-hosters something to pin).
+
+**Found on the way.** Two route files exported cookie names, which only route handlers may do; Turbopack's build never checked it, webpack's does. They moved to `lib/oauth-cookies.ts`. The lockfile was missing two optional wasm entries that a clean Linux `npm ci` insists on; `npm install --package-lock-only` added them without changing any resolved version. The image uses Node 24 (npm 11, matching how the lockfile is written).
+
+**Tradeoffs.** `NEXT_PUBLIC_` Health preferences are baked in at build time, so people who use them build the image themselves. Vercel's `env` parameter only makes required variables, so the button can't offer optional ones. A GHCR package starts private; the maintainer flips it public once.
+
+## 2026-12-16 — Weekly review: a thin, four-step pass on Friday afternoon
+
+**Problem / trigger** — The day review closes one day at a time, and Clarify empties the Inbox, but nothing steps
+back to the week: what actually got done, what has been slipping, and whether next week is already overloaded.
+The research sweep (candidate C3, GTD's weekly review, Sunsama and Akiflow's weekly rituals) ranked it worth a
+*thin* version, warning that weekly rituals often go unused.
+
+**Decision** —
+- A weekly review takes over the task card like the day review: four short steps, each skippable, with tabs to
+  jump between them. (1) **Done**: tasks completed since Monday, read-only from Todoist, grouped by project.
+  (2) **Slipped**: overdue tasks, oldest first, each with Tomorrow / Next week (next Monday) / Pick a day /
+  Someday / Delete. (3) **Week ahead**: booked hours and tasks per day from the week strip, heavy days flagged.
+  (4) **Inbox**: the Clarify count with "Open Clarify".
+- **When:** a quiet banner (the day review's `.review-prompt`, accent bar) on **Friday from 3pm through the
+  weekend** by default, or Sunday from 3pm, or off (⚙ General → Weekly review, `?weekly=`). "Later" or
+  finishing hides it until next week (localStorage). ⌘K "Weekly review" opens it any day; `?review=week` too.
+- Every write is the existing task routes with undo (delete keeps its inline confirm, like the day review). It
+  suggests only: a heavy day gets a line suggesting a task move, never a calendar block.
+
+**Reasoning** — Friday afternoon is when the week's work is mostly in and next week can still be shaped before it
+starts; keeping the banner up through the weekend means a busy Friday doesn't lose it. Sunday suits people who
+plan before the week starts, so it's the one alternative. Reusing the week strip, the overdue list and the Clarify
+count means one extra read (completed tasks), made only when the review opens, never on page render.
+
+**Alternatives considered** — Chaining Waiting on, stale undated tasks, Someday aging, project next actions and
+weekly objectives (the research write-up's full GTD version): more steps than a ritual that's often skipped will
+survive, so they're deferred. A Sunday default (planning-first people) vs. Friday (closing-first); a separate page
+instead of the task card (loses the calendar beside it).
+
+**Tradeoffs** — "Repeatedly deferred" isn't marked yet: deferral counts come from a parallel change
+(`lib/deferrals.ts`) and join the Slipped step once it lands. "Week ahead" is the next six days from the strip,
+so on Friday it covers the weekend plus Monday–Thursday, not a calendar week. The prompt state is per browser.
+
 ## 2026-12-16 — A ready-to-resume note, and "N done today" opening the night review
 
 **Problem.** Stopping a Focus session or walking away from a task mid-way loses the thought of what came next; coming back means rebuilding it (Leroy & Glomb 2018: a one-line ready-to-resume plan cuts attention residue). Separately, the night review opened with what was left over, so a good day still began with a list of failures, and nothing on the page said what had been finished.
@@ -205,6 +335,53 @@ the task card (takes room on the first screen for something a key can summon).
 **Tradeoffs** — The preview can miss phrases Todoist understands (the toast shows them). Quick Add only
 exists where Todoist is set up and privacy mode is off, like every other way of adding a task. Health gained
 the undo toast so Q works there too.
+
+## 2026-12-16 — Meeting prep without AI, back-to-back runs, deadlines at risk
+
+**Problem / trigger** — Three research candidates (C17, C20, C75) shared one idea: the dashboard already
+holds what is needed to warn about a hard stretch or to get ready for a meeting, and it doesn't need a model
+or a calendar write to do it. Before a meeting, finding the last mail with the guests meant leaving for
+Gmail. Three meetings in a row showed up as two separate "tight" chips. A Todoist deadline two days away
+with no day set before it showed nothing, because the task wasn't due today.
+
+**Decision** —
+- **Prep in the event card.** When the card opens and the event has guests (not you, not rooms), a "Prep"
+  section shows a "Recent mail with guests" Gmail search link, the last 3 threads with any guest (subject
+  and date, opening in Gmail), and up to 5 open Todoist tasks that name the event or a guest as a whole word
+  ("Possibly related tasks"). `POST /api/events/prep` does plain reads: one Gmail thread search plus each
+  thread's Subject header, one Todoist filter. At most 10 guests, 90 days back, cached per session in the
+  browser. Each part fails on its own, and the search link always works. POST keeps guests' addresses out
+  of URLs and logs. Privacy mode refuses it like every detail route.
+- **Back-to-back runs.** `meetingRuns()` (`lib/attention.ts`) finds 3+ meetings where each starts less
+  than 10 minutes after the run so far ends; overlaps chain. A run gets one chip, "3 back-to-back 1–4pm",
+  in the calendar header (or the attention strip). It replaces the "tight" chips for pairs inside it, and
+  a thin amber bracket runs down the calendar column's edge. "It's fine" dismisses it like a conflict.
+  Nothing is booked or moved.
+- **Deadlines at risk.** `deadlineRisk()` (`lib/deadline-risk.ts`) flags a task whose deadline is within 2
+  days when it has no due date on or before the deadline, or when its duration (else 30 minutes) is more
+  than the free time left before it: today from now until wind-down, and later days from the day's start.
+  A day whose calendar wasn't read skips that check instead of guessing. Overdue tasks are left out. One
+  extra Todoist read (`deadline before: in 3 days`) finds deadline tasks that today's list never holds.
+  The row gets a quiet "at risk" with the reason as its tooltip. A "1 at risk" chip sits beside Overdue
+  and lists each task with why; a row opens the task's own menu, where you set its date.
+
+**Reasoning** — Each one answers "what should I do about this?" with information the user already has, at
+the moment it matters, and leaves the decision to them. That fits the dashboard's rules: no time-blocking,
+no sending, no AI needed. Prep shows subjects and dates only, never bodies, which keeps it light and
+private. Folding a run into one line cuts noise; the Microsoft EEG study behind it is small (n=14), so the
+mark is quiet, not alarming. Deadline risk only warns. Moving work into free time is what Reclaim and
+Motion do, and the owner doesn't want that.
+
+**Alternatives considered** — AI meeting briefs (rejected: needs a model, sends mail text to it). Searching
+task descriptions or comments for guests (rejected: Todoist's filter matches names, and noise grows fast).
+Keeping the pairwise tight chips alongside the run (rejected: three chips about one afternoon). Booking
+focus time before an at-risk deadline (rejected: no time-blocking). A "deadline passed" warning (left out:
+Todoist already marks it, and it's a different decision).
+
+**Tradeoffs** — Prep adds one Gmail search and up to 3 small header reads each time a card with guests opens
+for the first time in a session. First names can match an unrelated task ("possibly related" says so).
+Deadline risk adds one Todoist read per render. The "room" check is coarse: it sums free minutes and
+doesn't know when you'd actually work.
 
 ## 2026-12-16 — Warn before Google's weekly sign-in ends; exact fixes for sign-in errors; a Test button per connection
 
@@ -5470,6 +5647,37 @@ row in the card; the event still opens in Google Calendar. An unanswered invite 
 shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
 hatched too but can't be answered here.
 
+## 2026-12-16 — Keyboard-first panels and a click alternative to dragging onto the calendar
+
+**Problem.** The daily rituals (the day review, Clarify, the Messages card) were mouse work on a laptop. Clarify had
+its own keys, but the review and Messages had none, and nothing listed them. Separately, putting a task on the
+calendar only worked by HTML5 drag: mouse only, so no keyboard, touch or switch access (WCAG 2.2 SC 2.5.7).
+
+**Decision.** One table of single-key shortcuts (`lib/shortcuts.ts`) drives behavior, hints and the list. The
+vocabulary is shared: J / K (or ↓ / ↑) move, D done, T tomorrow (a task in Clarify and Messages, where there's no
+date), L later, A archive (accept in Clarify), E open or edit, X delete with its confirm, Esc out. The day review adds
+N today (morning only), W next week, P pick a day, S someday. The Messages card adds R reply (opens Gmail or Slack;
+nothing is sent). Keys count only while focus is inside the panel (`data-keyscope`), never in a field and never with
+⌘/Ctrl/Alt, so ⌘K, ⌘Z, ⇧P and Join's page-wide J keep working (Join now ignores keys from inside a keyed panel). `?`
+anywhere opens a list of every shortcut, also found through ⌘K. Each panel shows a one-line hint (hidden on touch
+screens) and its buttons carry `aria-keyshortcuts` and a title. For the calendar: the task menu gets "Put on
+calendar…" (C): a list of today's free stretches the task fits in, from `freeSpans`, soonest first, until wind down.
+Choosing one makes exactly the event a drop makes (`POST /api/events` with `taskId`), with Undo.
+
+**Reasoning.** Function first: these are the actions done every morning and night. One vocabulary is easier to learn
+than three, and scoping keys to the panel with focus avoids stealing letters from the rest of the page. The calendar
+picker is deliberately a menu item the user opens, never a suggestion on the page, which respects the owner's dislike
+of time blocking while closing a real accessibility gap and making the action work on an iPad.
+
+**Alternatives.** Page-wide single keys (collide with Join, Quick Add and typing); a full ⌘K palette over tasks, events
+and messages (the research judges called it scope creep with accessibility pitfalls; the existing ⌘K now lists the
+shortcuts instead); a time field in the menu instead of a slot list (more typing, and it could land on a meeting);
+proposing the next free gap on the row itself (that's time blocking by suggestion).
+
+**Tradeoffs.** Clarify keeps T = task, so T means "tomorrow" in the review but "task" in Clarify and Messages; the
+overlay lists both. Messages keys need a row to have focus first (Tab or a click); J from the card's chips isn't
+caught. The slot list starts at gap starts (plus one an hour later in a long gap), so an exact 3:10 still needs a drag
+or Google Calendar. Delete in the review keeps its confirm, so X is two steps.
 ## 2026-12-16 — "Since you last looked" line, and a glance line under Ambient's clock
 
 **Problem.** Coming back to the dashboard after an hour, nothing said what had changed: every count looked the same

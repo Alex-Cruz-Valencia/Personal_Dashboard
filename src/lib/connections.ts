@@ -7,12 +7,13 @@ import type { SourceIssue } from "./source-issues";
  */
 
 /** Services the page reads on load, each of which can be turned off per browser. */
-export const CONNECTION_KEYS = ["todoist", "calendar", "gmail", "slack", "workMail", "schoolMail", "workCalendar", "schoolCalendar", "weather", "ai"] as const;
+export const CONNECTION_KEYS = ["todoist", "calendar", "ical", "gmail", "slack", "workMail", "schoolMail", "workCalendar", "schoolCalendar", "weather", "ai"] as const;
 export type ConnectionKey = (typeof CONNECTION_KEYS)[number];
 
 export const CONNECTION_NAMES: Record<ConnectionKey, string> = {
   todoist: "Todoist",
   calendar: "Google Calendar",
+  ical: "Calendar link",
   gmail: "Gmail",
   slack: "Slack",
   workMail: "Work mail",
@@ -26,6 +27,7 @@ export const CONNECTION_NAMES: Record<ConnectionKey, string> = {
 const WHAT_IT_DOES: Record<ConnectionKey, string> = {
   todoist: "Tasks, Clarify's Inbox",
   calendar: "Today, the week strip, events",
+  ical: "Read-only events on Today and the week strip",
   gmail: "Replies, Waiting on, Clarify's to-do emails",
   slack: "Messages, through Composio",
   workMail: "Messages, through Composio",
@@ -72,6 +74,8 @@ export function issueConnection(issue: SourceIssue): ConnectionKey | "storage" |
       return "ai";
     case "store":
       return "storage";
+    case "ical":
+      return "ical";
     case "composio": {
       const w = issue.what.toLowerCase();
       if (w.startsWith("slack")) return "slack";

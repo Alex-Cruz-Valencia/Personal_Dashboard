@@ -59,6 +59,7 @@ export function configuredSources(): Record<SourceId, boolean> {
   return {
     todoist: features.todoist,
     calendar: features.google,
+    ical: features.ical,
     gmail: features.google,
     slack: features.composio && Boolean(config.composio.slack),
     workMail: features.composio && Boolean(config.composio.workMail),
