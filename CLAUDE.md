@@ -416,6 +416,14 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Overdue group + tab title** (2026-12-16): `TaskList` splits late rows into a foldable "Overdue N" group above today's
+  (`splitOverdue` in `lib/overdue-group.ts`, oldest first; open state in localStorage `dashboard_overdue_open`, open by default).
+  Its header has "Reschedule all to today" (PATCH `date` per task, one `offerUndo` via `revertPatch`) and "One by one"
+  (opens the morning Day review); both hidden in privacy mode or when tasks aren't live. `TabTitle.tsx` writes
+  `tabGlance()` (`lib/tab-title.ts`: "Event in 12m · 2 due · 1 late") to `document.title` on the minute tick
+  (`useNowSeconds(…, 60)`), re-applying it when Next rewrites `<title>`. ⚙ Privacy → Tab title (`settings.tabTitle`,
+  `?tabtitle=counts|names|off`, default counts); privacy mode forces counts; a non-live source adds no part; the demo keeps
+  its title; it stands aside while a Focus session exists (Focus owns the title).
 - **Planning:** task rows are draggable onto `DayCalendar` while the calendar is live (`lib/task-drag.ts`
   holds the task, since drag data is hidden until drop). A drop is `POST /api/events` with `taskId`,
   which tags the event `[todoist:<id>]`; `blockedTasks()` reads that back for the row's "on calendar".
