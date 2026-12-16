@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 async function check(env: Record<string, string>, answer: (url: string) => Response, host = "personal-dashboard.vercel.app") {
   vi.resetModules();
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
-  const fetchMock = vi.fn(async (url: string) => answer(url));
+  const fetchMock = vi.fn(async (...args: [url: string, init?: RequestInit]) => answer(args[0]));
   vi.stubGlobal("fetch", fetchMock);
   const { checkProtection } = await import("./protection-check");
   const { mayConnect } = await import("./protection");
@@ -26,7 +26,7 @@ describe("checkProtection on a Vercel deployment with no new env vars", () => {
     expect(result.state).toBe("protected");
     expect(may).toBe(true);
     // Cookie-less: the probe sends no cookie or credentials of the viewer.
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0][1] ?? {};
     expect(new Headers(init.headers).get("cookie")).toBeNull();
     expect(init.redirect).toBe("manual");
   });
