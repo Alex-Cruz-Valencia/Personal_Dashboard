@@ -42,6 +42,20 @@ instead of the task card (loses the calendar beside it).
 (`lib/deferrals.ts`) and join the Slipped step once it lands. "Week ahead" is the next six days from the strip,
 so on Friday it covers the weekend plus Monday–Thursday, not a calendar week. The prompt state is per browser.
 
+## 2026-12-16 — A ready-to-resume note, and "N done today" opening the night review
+
+**Problem.** Stopping a Focus session or walking away from a task mid-way loses the thought of what came next; coming back means rebuilding it (Leroy & Glomb 2018: a one-line ready-to-resume plan cuts attention residue). Separately, the night review opened with what was left over, so a good day still began with a list of failures, and nothing on the page said what had been finished.
+
+**Decision.**
+- *Resume note (C2).* Stopping or dismissing a Focus session started from a task, or the task menu's "Where I left off…", puts one optional line at the top of the task card: "Where did you leave X?". Save writes it as the first line of the task's Todoist description, behind a `↪ Next: ` marker (`lib/resume-note.ts`), through the normal `PATCH /api/tasks/[id]`, with Undo (the old description back). Skip or Esc writes nothing. The row shows the line under the name until the task is done.
+- *Done today (C9).* One read of Todoist's completed tasks for the viewer's day (`getDoneToday`, fail-soft). The task card's footer shows a faint "N done today" that expands to a read-only list with times; nothing when it's zero. The night review opens with "Today in review" (count and the first five), which steps aside after the first decision; its end adds "N done today in all".
+
+**Why the description, not a comment.** A comment would need a new comments read on every load to show the line on the row; the description already arrives with each task, already has a validated write route and undo, and shows in Todoist itself. The marker keeps it distinct from the person's own notes, and saving replaces the old line instead of stacking.
+
+**Alternatives.** Local storage only (the research's first idea): no sync between devices, so the phone wouldn't know what the laptop left. A prompt at every exit point (opening a message, moving a task in review): judged nagging; Focus stop plus the menu is the smallest useful start. Reopen in the done list: left out to keep it read-only.
+
+**Tradeoffs.** The note is visible to anyone who sees the Todoist task, and editing the description in Todoist can remove it (that's fine: it's the person's text). Privacy mode hides both (descriptions and done names are redacted; the count stays). No "resume cue" after a meeting or absence yet.
+
 ## 2026-12-16 — Today's one thing: a picked Highlight, and an explained "Next up" without one
 
 **Problem / trigger** — The task card listed everything due today with nothing saying where to start, and the day

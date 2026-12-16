@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { askResume } from "@/lib/resume-prompt";
 
 /** Local only: a focus session is remembered in this browser and writes nothing anywhere. */
 const KEY = "dashboard_focus";
@@ -25,13 +26,15 @@ interface Session {
   endsAt: number | null;
   /** Time left, frozen while paused. */
   remainingMs: number;
+  /** The Todoist task it's for, so stopping can ask where you left it. */
+  taskId?: string;
 }
 
 export interface FocusApi {
   session: Session | null;
   remainingMs: number;
   done: boolean;
-  start: (name: string, minutes: number) => void;
+  start: (name: string, minutes: number, taskId?: string) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
@@ -124,10 +127,10 @@ export function FocusProvider({ nowHour, hideName = false, children }: { nowHour
       session: shown,
       remainingMs,
       done,
-      start: (name, minutes) => {
+      start: (name, minutes, taskId) => {
         const durationMs = minutes * 60_000;
         setNow(Date.now());
-        update({ name, durationMs, startHour: nowHourRef.current, endsAt: Date.now() + durationMs, remainingMs: durationMs });
+        update({ name, durationMs, startHour: nowHourRef.current, endsAt: Date.now() + durationMs, remainingMs: durationMs, ...(taskId ? { taskId } : {}) });
       },
       pause: () => {
         if (session && session.endsAt != null) update({ ...session, endsAt: null, remainingMs: Math.max(0, session.endsAt - Date.now()) });
@@ -136,9 +139,13 @@ export function FocusProvider({ nowHour, hideName = false, children }: { nowHour
         setNow(Date.now());
         if (session && session.endsAt == null) update({ ...session, endsAt: Date.now() + session.remainingMs });
       },
-      stop: () => update(null),
+      // Leaving a task's session (stopped early or finished): offer the one-line "where I left off".
+      stop: () => {
+        if (session?.taskId && !hideName) askResume({ id: session.taskId, name: session.name });
+        update(null);
+      },
     }),
-    [session, shown, remainingMs, done, update],
+    [session, shown, remainingMs, done, update, hideName],
   );
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;

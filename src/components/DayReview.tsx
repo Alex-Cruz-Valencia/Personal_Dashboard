@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { closingLine, firstUp, type ReviewMode } from "@/lib/day-review";
 import { formatHour } from "@/lib/format";
+import { doneTodayShown, todayInReviewLine, type DoneTask } from "@/lib/done-today";
 import { loadTaskMeta } from "@/lib/task-meta";
 import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
 import type { Task, WeekDay } from "@/lib/types";
@@ -25,6 +26,7 @@ export function DayReview({
   nowHour,
   tomorrow,
   use24,
+  doneToday = null,
   onExit,
 }: {
   tasks: Task[];
@@ -35,6 +37,8 @@ export function DayReview({
   nowHour: number;
   tomorrow: WeekDay | null;
   use24: boolean;
+  /** Finished today; the night review opens with it ("Today in review"). Null when unread. */
+  doneToday?: DoneTask[] | null;
   onExit: () => void;
 }) {
   const router = useRouter();
@@ -199,6 +203,9 @@ export function DayReview({
   };
 
   const first = firstUp(tomorrow);
+  // The night review starts from what got done, before what's left; it steps aside after the first choice.
+  const started = counts.finished + counts.moved + counts.removed > 0 || skipped.size > 0;
+  const review = mode === "night" && doneToday && !started ? doneTodayShown(doneToday) : null;
   const closing = closingLine(counts.finished, counts.moved, counts.removed);
   const title = mode === "night" ? "Close the day" : "Overdue";
 
@@ -213,6 +220,23 @@ export function DayReview({
       </div>
 
       <div className="card__body">
+        {review ? (
+          <section className="review__today" aria-label="Today in review">
+            <h3 className="review__today-title">Today in review</h3>
+            <p className="clarify__note">{todayInReviewLine(doneToday?.length ?? 0)}</p>
+            {review.shown.length ? (
+              <ul className="review__today-list">
+                {review.shown.map((d) => (
+                  <li key={d.id}>
+                    <span className="tasks__donename">{d.name}</span>
+                    <span className="tasks__donewhen">{formatHour(d.at, use24)}</span>
+                  </li>
+                ))}
+                {review.more ? <li className="review__today-more">and {review.more} more</li> : null}
+              </ul>
+            ) : null}
+          </section>
+        ) : null}
         {current ? (
           <article className="review__card">
             <h3 className="clarify__raw">{current.name}</h3>
@@ -298,6 +322,7 @@ export function DayReview({
           <div className="clarify__end">
             <p className="clarify__end-big">{queue.length ? `You skipped ${queue.length === 1 ? "one" : queue.length}.` : mode === "night" ? "Day closed." : "All caught up."}</p>
             {closing ? <p className="clarify__note">{closing}</p> : null}
+            {mode === "night" && doneToday?.length ? <p className="clarify__note">{doneToday.length} done today in all.</p> : null}
             {mode === "night" && first ? (
               <p className="clarify__note">
                 First up tomorrow: {first.name}, {formatHour(first.start, use24)}
