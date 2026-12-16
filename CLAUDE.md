@@ -656,6 +656,15 @@
   `docs/REFERENCE.md` the full technical reference (the old README), `docs/PRIVACY.md` what a copy reads/stores/sends.
   Settings → Connections shows a "Get started" checklist (`lib/first-run.ts`) linking to SETUP.md anchors; renaming
   a SETUP.md heading means updating those anchors. A new integration's variables go in REFERENCE.md and `.env.example`.
+- **Docker and the Deploy button** (2026-12-16): `Dockerfile` (multi-stage, standalone server, user `node`, volume
+  `/app/.data`) sets `DASHBOARD_STANDALONE=true`, the only switch for `output: "standalone"` in `next.config.ts`, so Vercel
+  builds are unchanged. `docker-compose.yml`: `.env.local` at runtime, port on 127.0.0.1, optional `redis` profile
+  (Redis + serverless-redis-http, since the app speaks Upstash REST). The GHCR release workflow (amd64+arm64 on `v*.*.*`
+  tags only) is pending, its YAML in SETUP.md (BACKLOG B-19); cutting a release is in SETUP.md "Run with Docker". Never bake secrets or
+  `.env*` into the image (`.dockerignore`). README's Deploy button prompts only `DASHBOARD_TIMEZONE` (never keys: the
+  deployment isn't locked yet) and provisions Upstash via `stores` (`upstash` / `upstash-kv`). A file read at runtime
+  outside `.data` must be traced into standalone; check `docker build` when adding one. Route files export only
+  handlers and route config (shared cookie names are in `lib/oauth-cookies.ts`); `npm ci` must pass on Linux.
 - **Setup stages** (2026-12-16, `lib/setup-stage.ts`): a slice that's `off` (not set up) is empty, never sample
   rows; My day hides its card (the other goes full width) and `SetupHint` names it with a link to Connections.
   Only the demo (`DashboardData.demo`, "local" | "hosted") shows sample data, under `DemoBanner`. No

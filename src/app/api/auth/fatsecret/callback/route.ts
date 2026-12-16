@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { DiaryAuthError, exchangeDiaryToken } from '@/lib/fatsecret/oauth1';
 import { consumePendingDiary, writeDiaryTokens } from '@/lib/fatsecret/token-store';
-import { STATE_COOKIE } from '../route';
+import { FATSECRET_STATE_COOKIE as STATE_COOKIE } from '@/lib/oauth-cookies';
 
 export const dynamic='force-dynamic';
 export async function GET(request:NextRequest) {

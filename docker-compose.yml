@@ -1,0 +1,66 @@
+# Morning Dashboard with Docker Compose. Full walkthrough: docs/SETUP.md → "Run with Docker".
+#
+#   cp .env.example .env.local     # then fill in what you use; never committed, never in the image
+#   docker compose up -d           # http://localhost:3000
+#
+# Settings live in .env.local and are read when the container starts (restart it after a change:
+# `docker compose up -d --force-recreate`). Your Google sign-in, saved keys and AI notes are kept in
+# the `dashboard-data` volume, so they survive image updates.
+#
+# The dashboard has no login of its own. Keep the port on this machine (the default below), or put
+# it behind a sign-in (a VPN such as Tailscale, or a reverse proxy with authentication) and list the
+# name you reach it by in ALLOWED_HOSTS. See docs/SETUP.md §2.
+
+services:
+  dashboard:
+    # Prebuilt image from GitHub's registry; `docker compose build` builds this checkout instead.
+    image: ${DASHBOARD_IMAGE:-ghcr.io/alex-cruz-valencia/personal_dashboard:latest}
+    build:
+      context: .
+      args:
+        # Optional Health preferences, baked in at build time (not secrets). Set them in a `.env`
+        # file next to this one, then `docker compose build`.
+        NEXT_PUBLIC_HEALTH_REST_DAYS: ${NEXT_PUBLIC_HEALTH_REST_DAYS:-}
+        NEXT_PUBLIC_NUTRITION_GOALS: ${NEXT_PUBLIC_NUTRITION_GOALS:-}
+    env_file:
+      - path: .env.local
+        required: false
+    ports:
+      # Only this computer can reach it. To open it to your network, change to "3000:3000"
+      # and protect it first (docs/SETUP.md §2).
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - dashboard-data:/app/.data
+    restart: unless-stopped
+
+  # ---- Optional: Redis -------------------------------------------------------------------------
+  # Not needed: without it the dashboard keeps its small stores in the volume above. Use it if you
+  # prefer Redis (or run more than one container). The dashboard speaks Upstash's REST API, so a
+  # small adapter (serverless-redis-http, the one Upstash suggests for local use) sits in front.
+  #
+  #   1. In a `.env` file next to this one:   REDIS_HTTP_TOKEN="<a long random string>"
+  #   2. In .env.local:                       UPSTASH_REDIS_REST_URL="http://redis-http"
+  #                                           UPSTASH_REDIS_REST_TOKEN="<the same string>"
+  #   3. docker compose --profile redis up -d
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  redis-http:
+    image: hiett/serverless-redis-http:latest
+    profiles: ["redis"]
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: ${REDIS_HTTP_TOKEN:-}
+      SRH_CONNECTION_STRING: redis://redis:6379
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+volumes:
+  dashboard-data:
+  redis-data:
