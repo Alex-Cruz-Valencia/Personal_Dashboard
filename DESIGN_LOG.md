@@ -24,6 +24,7 @@ Newest first. Each entry:
 **Alternatives.** Rewriting suspicious lines; a second model call as a classifier (cost, and it reads the same injection); hiding all AI lines behind a click. For drafts: highlighting inside the textarea with a mirrored backdrop (fragile across fonts and scroll), or warning but allowing the save.
 
 **Tradeoffs.** Some genuine summaries are lost (a real "verify your email" sign-up, a phone number only in the body). "TBD" and lowercase "todo" aren't placeholders: they're normal writing. Markdown links and `[1]` footnotes aren't flagged.
+
 ## 2026-12-16 — Warn before Google's weekly sign-in ends; exact fixes for sign-in errors; a Test button per connection
 
 **Problem / trigger** — A Google app left in Testing (what the setup guide tells newcomers to do) gets sign-ins that
