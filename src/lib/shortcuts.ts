@@ -86,7 +86,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["R"], does: "Reply in Gmail or Slack" },
       { keys: ["A"], does: "Archive (Slack: mark read)" },
       { keys: ["T"], does: "Make a task" },
-      { keys: ["L"], does: "Later: hide it for 24 hours" },
+      { keys: ["L"], does: "Later, at the default time (▾ on the button for others)" },
     ],
   },
 ];

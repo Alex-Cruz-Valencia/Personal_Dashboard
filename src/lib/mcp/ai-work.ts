@@ -84,6 +84,8 @@ async function readItems(refs: ClarifyRef[]): Promise<ClarifyInput[]> {
 interface Mail {
   /** Personal reply-queue emails, by Gmail message id. */
   personal: Set<string>;
+  /** What the page knows of each personal email (sender, subject, snippet): what a summary is checked against. */
+  personalText: Map<string, TriageEmail>;
   /** Slack, work and school rows, by message key, with the text the row shows. */
   others: Map<string, TriageEmail>;
   /** Waiting on threads with my last message, by thread id. */
@@ -94,6 +96,11 @@ async function mailWaiting(): Promise<Mail> {
   const data = await getDashboardData();
   return {
     personal: new Set(data.sources.email === "live" ? data.replies.flatMap((r) => (r.id ? [r.id] : [])) : []),
+    personalText: new Map(
+      data.sources.email === "live"
+        ? data.replies.flatMap((r) => (r.id ? [[r.id, { id: r.id, from: r.from, subject: r.subject, body: r.snippet ?? "" }] as const] : []))
+        : [],
+    ),
     others: new Map(messageTriageInputs(data.messages).map((o) => [o.id, o])),
     waiting: new Map(data.sources.email === "live" ? data.waiting.filter((w) => w.lastId).map((w) => [w.id, w]) : []),
   };
@@ -208,8 +215,10 @@ export async function saveAnswer(args: { job: unknown; ids: unknown; answer: unk
     const current = personal ? mail.personal : new Set(mail.others.keys());
     const problem = batchProblem(args.ids, current, BATCH.triage);
     if (problem) throw new ToolInputError(problem);
-    // The parser maps `n` to these ids and checks labels; it never reads the text.
-    const emails: TriageEmail[] = ids.map((id) => ({ id, from: "", subject: "", body: "" }));
+    // The parser maps `n` to these ids, checks labels, and screens summaries against the text the
+    // page has for each (summary-guard), so a contact detail Claude saw in the full email but the
+    // row doesn't show is held back.
+    const emails: TriageEmail[] = ids.map((id) => (personal ? mail.personalText.get(id) : mail.others.get(id)) ?? { id, from: "", subject: "", body: "" });
     const suggestions = parseTriage(answer, emails, personal ? await gmailLabels() : []);
     if (!suggestions.length) throw new ToolInputError("Nothing in that answer passed the checks: follow the reply format in `instructions`.");
     // Like the dashboard's own pass: an email looked at with nothing to suggest is kept as such.

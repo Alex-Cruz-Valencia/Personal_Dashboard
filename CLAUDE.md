@@ -209,6 +209,15 @@
     left out) as muted text "Work · School · Personal". No chips or logos (owner found them distracting). Same
     bar height; a one-time settle when the last row clears in the tab. Taller widgets add a centered check.
     `?comms=clear` previews it without touching real messages.
+  - **Later, task+archive, safer AI** (2026-12-16): Later is a split button (`lib/later.ts`, pure, tested): one
+    click = tomorrow at `settings.dayStart`, ▾ for This afternoon / Tonight / Next week, toast states the real
+    return time (`laterToast`). Snoozes are hide id → epoch ms on the server (`later-store.ts`: Redis
+    `dashboard:later` or `.data/later.json`; `GET|POST /api/messages/later`, `rejectCrossSite`, `validLaterKey`,
+    `validUntil`), mirrored in localStorage `dashboard_later` (`laterReply`/`cancelLater`/`syncLater` in
+    `reply-state.ts`); sample rows stay local. An ended snooze shows "Back from Later" at the top for 2 days
+    (`useReturnedIds`). Email "Make task" offers "Add task and archive" (archives the thread, undoable) and
+    "Add task only"; the description links back. AI never gets a one-click archive for a real person's mail
+    (`oneClickAllowed` in `lib/triage-safety.ts`, used by `ReplyQueue`); fail toward "person".
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.
@@ -281,6 +290,13 @@
   **Claude first, the `LLM_*` model as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
   gaps at once but saves only through `writeFallback` (`triage-store.ts`), which never overwrites a Claude entry;
   `get_ai_work` treats an unmarked entry as still pending, so Claude replaces it on its next run.
+- **AI line screen + draft placeholders** (2026-12-16, C73/C74): `lib/llm/summary-guard.ts` (pure) drops a model summary
+  or reason with a phone/link/address the message lacks, urgent security/payment words, or (summaries) a repeat of the
+  preview; used by `parseTriage`, `parseNudge(text, source)`, `parseClarify`'s reason and `attachTriage` (against the row's
+  own text). A held summary is stored as `summaryHeld` so it isn't re-asked. The row's "AI" kicker reads "AI summary · may
+  be wrong" (`AI_LINE_NOTE`). `lib/draft-placeholders.ts` (`findPlaceholders`) blocks saving a draft with `[…]`, `{name}`,
+  TODO and the like: `DraftGaps` lists them under both draft editors and `/draft/save` answers 422. Any new AI text line
+  or draft save goes through these.
 - **MCP access log + read token** (2026-12-16, C66): `route.ts` wraps each tool (`watched`) and appends a content-free
   entry (`lib/mcp/access-log.ts` pure: time, tool, `via` token/read/chat, ok, `write`, a Todoist write's `taskId`) to
   `access-log-store.ts` (Redis list `dashboard:mcp:log`, 200, 14 days, or `.data/mcp-log.json`). Settings → Connections
@@ -419,6 +435,14 @@
   (`lib/calendar-slots.ts`: `freeSpans` from now, rounded to the quarter hour, until `slotWindowEnd` = wind down or
   midnight) for `taskMinutes`. A pick is the drop's `POST /api/events` with `taskId`, with Undo. `TaskDetailProvider`'s
   `planning` prop (null unless the calendar is live and privacy is off) gates it. User-initiated only, never suggested.
+- **Overdue group + tab title** (2026-12-16): `TaskList` splits late rows into a foldable "Overdue N" group above today's
+  (`splitOverdue` in `lib/overdue-group.ts`, oldest first; open state in localStorage `dashboard_overdue_open`, open by default).
+  Its header has "Reschedule all to today" (PATCH `date` per task, one `offerUndo` via `revertPatch`) and "One by one"
+  (opens the morning Day review); both hidden in privacy mode or when tasks aren't live. `TabTitle.tsx` writes
+  `tabGlance()` (`lib/tab-title.ts`: "Event in 12m · 2 due · 1 late") to `document.title` on the minute tick
+  (`useNowSeconds(…, 60)`), re-applying it when Next rewrites `<title>`. ⚙ Privacy → Tab title (`settings.tabTitle`,
+  `?tabtitle=counts|names|off`, default counts); privacy mode forces counts; a non-live source adds no part; the demo keeps
+  its title; it stands aside while a Focus session exists (Focus owns the title).
 - **Planning:** task rows are draggable onto `DayCalendar` while the calendar is live (`lib/task-drag.ts`
   holds the task, since drag data is hidden until drop). A drop is `POST /api/events` with `taskId`,
   which tags the event `[todoist:<id>]`; `blockedTasks()` reads that back for the row's "on calendar".
