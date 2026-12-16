@@ -16,6 +16,8 @@ import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
+import { readDeferrals } from "./deferral-store";
+import { attachDeferrals, type Deferrals } from "./deferrals";
 import { mergeAgendas } from "./calendar-merge";
 import { getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, getWorkMail, type ExtraCalendar } from "./composio/data";
 import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents } from "./google/calendar";
@@ -244,6 +246,11 @@ export async function getDashboardData(
     ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
     : Promise.resolve([] as string[]);
 
+  // How often each task was pushed back (counts only); a store that can't be read shows none.
+  const deferrals = use.todoist
+    ? soft("store", "Task move counts", readDeferrals(today.iso), {} as Deferrals)
+    : Promise.resolve({} as Deferrals);
+
   // The count on the Clarify button; a source that fails isn't counted, and says so.
   const clarifyCounts = Promise.all([
     use.todoist ? soft("todoist", "Clarify (Inbox tasks)", getInboxTasks(location.timezone).then((t) => t.length), null) : null,
@@ -375,7 +382,7 @@ export async function getDashboardData(
     today,
     weather: { ...weather.value, place },
     dayNote: summary.value,
-    tasks: tasks.value,
+    tasks: tasks.live ? attachDeferrals(tasks.value, await deferrals) : tasks.value,
     agenda: agenda.value,
     replies: replies.value,
     // No sample data stands in for it; a failure is in `issues`.

@@ -99,7 +99,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
     />
   );
   const taskCard = (
-    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <OverdueChip tasks={data.tasks} /> : null} tasks={data.sources.tasks === "mock" ? [] : data.tasks} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} forecast={data.weather.tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} />
   );
   return (
     <PrivacyProvider on={privacy}>
@@ -176,7 +176,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           <SourceNotice issues={data.issues} connectFailed={connectFailed} />
 
           {data.sources.tasks === "live" && !privacy ? (
-            <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} />
+            <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} nowHour={data.today.nowHour} morningHour={settings.dayStart} />
           ) : null}
 
           {/* Sample rows never count as things that need you; the notice above says what's missing. */}

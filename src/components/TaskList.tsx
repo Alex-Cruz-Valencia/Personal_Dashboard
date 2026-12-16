@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { settingsHref } from "@/lib/settings-registry";
 import { buildTasks, taskCountLabel } from "@/lib/format";
+import { closedDayFor, isDayClosed } from "@/lib/day-closed";
+import { useClosedDay } from "@/lib/day-closed-state";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
+import { isStuck, movedLabel } from "@/lib/deferrals";
 import { setReviewOpen, useReviewOpen } from "@/lib/review-state";
 import { formatHour } from "@/lib/format";
 import { blockedTasks } from "@/lib/plan";
@@ -13,13 +16,14 @@ import { setDraggedTask } from "@/lib/task-drag";
 import { uncompleteRequest } from "@/lib/task-undo";
 import { offerUndo, write } from "@/lib/undo";
 import { use24Hour, type ShownSettings, type Theme } from "@/lib/settings";
-import type { AgendaEvent, SliceSource, Task, WeekDay } from "@/lib/types";
+import type { AgendaEvent, SliceSource, Task, Weather, WeekDay } from "@/lib/types";
 import { NewTaskForm } from "./NewTaskForm";
 import { Popover } from "./Popover";
 import { RambleButton } from "./Ramble";
 import { StaleTag } from "./StaleTag";
 import { useTaskDetail } from "./TaskDetail";
 import { setClarifyOpen } from "@/lib/clarify-open";
+import { DayClosed } from "./DayClosed";
 import { DayReview } from "./DayReview";
 import { SourceMark } from "./SourceMark";
 import { usePrivacy } from "./Privacy";
@@ -41,13 +45,15 @@ interface TaskListProps {
   /** For the day review's mode, and what its end says about tomorrow. */
   nowHour: number;
   tomorrow: WeekDay | null;
+  /** Tomorrow's forecast, for the closed day's glance. */
+  forecast?: Weather["tomorrow"];
   /** Today's events, to show which tasks are already blocked on the calendar. */
   agenda: AgendaEvent[];
   /** The calendar is live, so a task can be dragged onto it. */
   canPlan: boolean;
 }
 
-export function TaskList({ headExtra = null, tasks, error: loadError = null, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, agenda, canPlan }: TaskListProps) {
+export function TaskList({ headExtra = null, tasks, error: loadError = null, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, forecast, agenda, canPlan }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -55,6 +61,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
   const [error, setError] = useState<string | null>(null);
   const reviewing = useReviewOpen();
   const privacy = usePrivacy();
+  const closedOn = useClosedDay();
 
   // Sample tasks keep their reference labels ("EOD"); live ones follow ⚙ Time.
   const use24 = use24Hour(settings); // a plain function, but named like a hook: call it unconditionally
@@ -103,9 +110,23 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
     const mode = reviewMode(nowHour, settings.windDown);
     return (
       <section className="card column--tasks">
-        <DayReview tasks={reviewTasks(tasks, mode)} mode={mode} todayIso={todayIso} tomorrow={tomorrow} use24={use24} onExit={() => setReviewOpen(false)} />
+        <DayReview
+          tasks={reviewTasks(tasks, mode)}
+          mode={mode}
+          todayIso={todayIso}
+          tomorrow={tomorrow}
+          use24={use24}
+          ai={ai}
+          closeAs={closedDayFor(todayIso, nowHour, settings.dayStart)}
+          onExit={() => setReviewOpen(false)}
+        />
       </section>
     );
+  }
+
+  // The night review closed the day: until morning the card is calm, with tomorrow and Reopen.
+  if (source === "live" && isDayClosed(closedOn, todayIso, nowHour, settings.dayStart)) {
+    return <DayClosed tomorrow={tomorrow} forecast={forecast} use24={use24} left={tasks.length} />;
   }
 
   return (
@@ -199,6 +220,11 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
                   <div className="task__meta">
                     {t.dueShown ? <span className="task__when">{t.dueShown}</span> : null}
                     {block ? <span className="task__block">{formatHour(block.start, use24)} on calendar</span> : null}
+                    {task && isStuck(task.deferrals) ? (
+                      <span className="task__moved" title="Moved to a later day this many times from the dashboard">
+                        {movedLabel(task.deferrals as number)}
+                      </span>
+                    ) : null}
                     {t.deadlineLabel ? (
                       <span className="task__deadline" title="Deadline">
                         <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">

@@ -89,6 +89,7 @@ export function redactTask(t: Task): Task {
     ...(t.todoistPriority ? { todoistPriority: t.todoistPriority } : {}),
     ...(t.projectColor ? { projectColor: t.projectColor } : {}),
     ...(t.dueDate ? { dueDate: t.dueDate } : {}),
+    ...(t.deferrals ? { deferrals: t.deferrals } : {}),
   };
 }
 

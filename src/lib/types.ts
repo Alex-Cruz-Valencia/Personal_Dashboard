@@ -132,6 +132,8 @@ export interface Task {
   sectionId?: string;
   /** The local day it's due, "YYYY-MM-DD" (absent with no due date). */
   dueDate?: string;
+  /** How often the dashboard pushed it to a later day (`lib/deferrals.ts`); absent when never. */
+  deferrals?: number;
 }
 
 /** A Todoist project, for the task editor's "move to" control. */

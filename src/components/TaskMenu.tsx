@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { isStuck, movedLabel, somedayChange, somedayTarget } from "@/lib/deferrals";
 import { formatHour } from "@/lib/format";
 import { loadTaskMeta, type TaskMeta } from "@/lib/task-meta";
+import { addSubtasks } from "@/lib/task-steps";
 import { changeText, revertPatch } from "@/lib/task-undo";
 import { offerUndo, write } from "@/lib/undo";
 import type { Theme } from "@/lib/settings";
@@ -19,7 +21,7 @@ import { Popover } from "./Popover";
 
 const TODOIST = "https://app.todoist.com/app";
 
-type View = "main" | "date" | "deadline" | "move" | "assist" | "delete";
+type View = "main" | "date" | "deadline" | "move" | "assist" | "step" | "delete";
 export type TodoistP = 1 | 2 | 3 | 4;
 
 interface Meta {
@@ -83,6 +85,9 @@ export function TaskMenu({
   const [copied, setCopied] = useState(false);
   const [priority, setPriority] = useState<TodoistP>(task.todoistPriority ?? 4);
   const [query, setQuery] = useState("");
+  /** "Break it down" from the stuck group opens Task Assist already asking. */
+  const [assistStart, setAssistStart] = useState<AssistMode | undefined>(undefined);
+  const stuck = isStuck(task.deferrals);
 
   // Keys go to the menu as soon as it opens, and to the new view when it changes.
   useEffect(() => {
@@ -122,6 +127,14 @@ export function TaskMenu({
   };
 
   const setDate = (date: string | null) => patch({ date });
+  /** Someday: a Someday project, else a someday label, else just no date. Undo puts it back. */
+  const parkSomeday = async () => {
+    const m = await loadTaskMeta().catch(() => ({ projects: [], labels: [] }) as TaskMeta);
+    const change = somedayChange(task, somedayTarget(m.projects, m.labels));
+    if (!(await send(`/api/tasks/${id}`, "PATCH", change.patch))) return;
+    offerUndo(change.text, () => write(`/api/tasks/${id}`, "PATCH", change.undo));
+    onClose();
+  };
   const setP = (p: TodoistP) => {
     setPriority(p);
     void patch({ todoistPriority: p });
@@ -183,6 +196,25 @@ export function TaskMenu({
       <div ref={ref} tabIndex={-1} className="taskmenu__inner" role="menu" onKeyDown={onKeyDown} aria-busy={busy}>
         {view === "main" ? (
           <>
+            {stuck ? (
+              <Group>
+                <p className="taskmenu__stuck">
+                  {movedLabel(task.deferrals as number)} · decide instead of moving it again?
+                </p>
+                {ai ? (
+                  <Item
+                    icon={<IconSparkle />}
+                    label="Break it down"
+                    onClick={() => {
+                      setAssistStart("breakdown");
+                      setView("assist");
+                    }}
+                  />
+                ) : null}
+                <Item icon={<IconEdit />} label="Write the first step" onClick={() => setView("step")} />
+                <Item icon={<IconCouch />} label="Someday" title="A Someday project or label if you have one, else no date" onClick={() => void parkSomeday()} />
+              </Group>
+            ) : null}
             <Group>
               <Item icon={<IconEdit />} label="Edit" keys="⌘E" onClick={onEdit} />
               {task.projectId ? (
@@ -258,7 +290,25 @@ export function TaskMenu({
         ) : view === "move" ? (
           <MovePanel current={task} meta={meta} query={query} setQuery={setQuery} onBack={() => setView("main")} onMove={(to) => patch(to)} />
         ) : view === "assist" ? (
-          <AssistPanel task={task} busy={busy} onBack={() => setView("main")} send={send} onDone={onClose} />
+          <AssistPanel task={task} busy={busy} start={assistStart} onBack={() => setView("main")} send={send} onDone={onClose} />
+        ) : view === "step" ? (
+          <StepPanel
+            onBack={() => setView("main")}
+            onAdd={async (text) => {
+              setBusy(true);
+              setError(null);
+              try {
+                await addSubtasks(id, [text]);
+                router.refresh();
+                onClose();
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            busy={busy}
+          />
         ) : (
           <div className="taskmenu__confirm">
             <p className="taskmenu__confirm-title">Delete task?</p>
@@ -623,12 +673,15 @@ const ASSIST_OPTIONS: { mode: AssistMode; label: string; hint: string }[] = [
 function AssistPanel({
   task,
   busy,
+  start,
   onBack,
   send,
   onDone,
 }: {
   task: Task;
   busy: boolean;
+  /** Ask this at once (the stuck group's "Break it down"). */
+  start?: AssistMode;
   onBack: () => void;
   send: (path: string, method: "PATCH" | "POST" | "DELETE", body?: unknown) => Promise<boolean>;
   onDone: () => void;
@@ -662,15 +715,32 @@ function AssistPanel({
     }
   };
 
-  const addSubtasks = async (items: string[]) => {
-    // One at a time, so they land in the order suggested.
-    for (const content of items) {
-      if (!(await send("/api/tasks", "POST", { content, parentId: id }))) return;
+  const [adding, setAdding] = useState(false);
+  const addSteps = async (items: string[]) => {
+    // One at a time, so they land in the order suggested; one undo takes them all back.
+    setAdding(true);
+    setProblem(null);
+    try {
+      await addSubtasks(id, items);
+      onDone();
+    } catch (e) {
+      setProblem((e as Error).message);
+    } finally {
+      setAdding(false);
     }
-    onDone();
   };
 
-  const back = () => (mode ? (setMode(null), setResult(null), setProblem(null)) : onBack());
+  const asked = useRef(false);
+  useEffect(() => {
+    if (start && !asked.current) {
+      asked.current = true;
+      void ask(start);
+    }
+    // Once, on open: later asks come from the buttons.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const back = () => (mode && !start ? (setMode(null), setResult(null), setProblem(null)) : onBack());
 
   return (
     <div className="taskmenu__panel taskmenu__assist">
@@ -739,8 +809,8 @@ function AssistPanel({
               type="button"
               data-mi
               className="taskmenu__btn taskmenu__btn--primary"
-              disabled={busy || !picked.some(Boolean)}
-              onClick={() => void addSubtasks(result.subtasks.filter((_, i) => picked[i] ?? true))}
+              disabled={busy || adding || !picked.some(Boolean)}
+              onClick={() => void addSteps(result.subtasks.filter((_, i) => picked[i] ?? true))}
             >
               Add {picked.filter(Boolean).length} subtask{picked.filter(Boolean).length === 1 ? "" : "s"}
             </button>
@@ -773,6 +843,43 @@ function AssistPanel({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** "Write the first step": one line, added as a subtask of this task. */
+function StepPanel({ busy, onBack, onAdd }: { busy: boolean; onBack: () => void; onAdd: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const ok = text.trim().length > 0 && text.trim().length <= 500;
+  return (
+    <div className="taskmenu__panel">
+      <PanelHead title="Write the first step" onBack={onBack} />
+      <form
+        className="taskmenu__result"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) onAdd(text.trim());
+        }}
+      >
+        <input
+          type="text"
+          className="taskmenu__input taskmenu__step"
+          aria-label="The first step"
+          placeholder="The very next thing to do"
+          value={text}
+          maxLength={500}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <p className="taskmenu__note">Added as a subtask, so the next move is obvious.</p>
+        <div className="taskmenu__confirm-actions">
+          <button type="button" data-mi className="taskmenu__btn" onClick={onBack}>
+            Cancel
+          </button>
+          <button type="submit" data-mi className="taskmenu__btn taskmenu__btn--primary" disabled={busy || !ok}>
+            Add step
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
