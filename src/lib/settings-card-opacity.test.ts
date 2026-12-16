@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CARD_OPACITIES, DEFAULT_SETTINGS, GLASS_OPACITIES, parseSettings, readStoredSettings } from "./settings";
 
 describe("card opacity setting", () => {
-  it("defaults to subtle (97%)", () => {
-    expect(DEFAULT_SETTINGS.cardOpacity).toBe("subtle");
-    expect(parseSettings({}).cardOpacity).toBe("subtle");
+  it("defaults to solid", () => {
+    expect(DEFAULT_SETTINGS.cardOpacity).toBe("solid");
+    expect(parseSettings({}).cardOpacity).toBe("solid");
   });
 
   it("offers four named steps, most opaque first", () => {
@@ -13,7 +13,7 @@ describe("card opacity setting", () => {
 
   it("reads ?opacity= and ignores unknown values", () => {
     for (const step of CARD_OPACITIES) expect(parseSettings({ opacity: step }).cardOpacity).toBe(step);
-    expect(parseSettings({ opacity: "50" }).cardOpacity).toBe("subtle");
+    expect(parseSettings({ opacity: "50" }).cardOpacity).toBe("solid");
     expect(parseSettings({ opacity: ["frosted", "solid"] }).cardOpacity).toBe("frosted");
   });
 
@@ -33,7 +33,7 @@ describe("glass opacity setting", () => {
   it("defaults to frosted, Glass as designed, apart from the Solid default", () => {
     expect(DEFAULT_SETTINGS.glassOpacity).toBe("frosted");
     expect(parseSettings({}).glassOpacity).toBe("frosted");
-    expect(parseSettings({}).cardOpacity).toBe("subtle");
+    expect(parseSettings({}).cardOpacity).toBe("solid");
   });
 
   it("offers four named steps, most see-through first", () => {

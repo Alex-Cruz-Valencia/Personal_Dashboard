@@ -433,7 +433,7 @@
   through cards is ⚙ Card opacity.
 - **Card opacity** (⚙ Card opacity; one control, a separate value per surface, both in the last block of `globals.css`).
   Every card follows it, the top card too (2026-12-09: on Solid nothing is glassy). Solid surfaces: `settings.cardOpacity`,
-  `?opacity=solid|subtle|sheer|frosted`, `data-cards` (100%, 97% default, 85% + blur, 60% + blur), over the page scene day and
+  `?opacity=solid|subtle|sheer|frosted`, `data-cards` (100% default since 2026-12-16, 97%, 85% + blur, 60% + blur), over the page scene day and
   night, shown only with the Scene background and Motion on; it replaced the older 60%/93%/62% scene rules. Glass:
   `settings.glassOpacity`, `?glass=clear|frosted|milky|solid`, `data-glass`, overriding `--glass-fill` on `.morning` (frosted =
   Glass as designed, the default; solid = `--surface`); popovers keep `--glass-fill-strong`. Both go solid under
@@ -441,7 +441,7 @@
 - **Ambient** (`Ambient.tsx`): a full-screen clock over the sky (`WeatherScene` page variant with
   `fenced={false}` so meteors aren't cut out), opened by clicking the clock (`AmbientClock`, Enter/Space
   too; no button on the page); any key/click exits.
-- **Top row (2026-10-30):** `settings.topRow` — "unified" (default, `TopUnified`: one
+- **Top row (2026-10-30):** `settings.topRow` — "simple" is the default since 2026-12-16; "unified" (`TopUnified`: one
   scenic card with greeting, clock, a one-line weather summary and the day's temperature
   curve as a full-width band, sun/moon included) or "classic" (`HelloCard` + `WeatherCard`),
   switchable under ⚙ **Top row**. The curve is `TempCurve` (sizes "full" and "wide",
@@ -550,6 +550,9 @@
   `DashboardData.issues` and `console.error` it (production too, no bodies or tokens). `SourceNotice` lists them
   with cause and fix; task and calendar cards show `card__error` instead of sample rows. Never add a bare
   `.catch(() => fallback)` to a page read; use `soft()`. Todoist task reads are `cache: "no-store"`.
+- **Defaults = the owner's setup** (2026-12-16): theme "timed" (Daylight), card opacity "solid", top row "simple",
+  density "comfortable"; the rest of `DEFAULT_SETTINGS` already matched. `/health` is a 404 and out of the ⌘K menu
+  unless `features.health` (Hevy, FatSecret, or the owner's `NEXT_PUBLIC_HEALTH_REST_DAYS`/`NUTRITION_GOALS` set), so the public demo and fresh copies have no Health page.
 - **Docs for newcomers** (2026-12-16): `README.md` is the short public pitch, `docs/SETUP.md` the walkthrough,
   `docs/REFERENCE.md` the full technical reference (the old README), `docs/PRIVACY.md` what a copy reads/stores/sends.
   Settings → Connections shows a "Get started" checklist (`lib/first-run.ts`) linking to SETUP.md anchors; renaming

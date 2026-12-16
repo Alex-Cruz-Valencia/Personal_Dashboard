@@ -28,11 +28,11 @@ export interface Command {
 /** The page a menu is opened on, for "from" links and which page entries to list. */
 export type MenuPage = PageId | "settings";
 
-export function buildCommands(settings: DashboardSettings, query: Query, from: PageId): Command[] {
+export function buildCommands(settings: DashboardSettings, query: Query, from: PageId, healthPage = true): Command[] {
   const carried = carriedQuery(query);
   const out: Command[] = [
     { id: "page:day", kind: "page", title: "My day", hint: "Page", keywords: "home today calendar tasks", href: `/${carried}` },
-    { id: "page:health", kind: "page", title: "Health", hint: "Page", keywords: "training workouts nutrition water", href: `/health${carried}` },
+    ...(healthPage ? [{ id: "page:health", kind: "page" as const, title: "Health", hint: "Page", keywords: "training workouts nutrition water", href: `/health${carried}` }] : []),
     { id: "page:settings", kind: "page", title: "All settings", hint: "Page", keywords: "preferences options", href: settingsHref(null, query, from) },
   ];
   for (const s of SECTIONS) {

@@ -207,6 +207,16 @@ export const features = {
   fatsecretDiary: !forceMock && Boolean(config.fatsecret.consumerKey && config.fatsecret.consumerSecret),
   fatsecret: !forceMock && Boolean(config.fatsecret.clientId && config.fatsecret.clientSecret),
   get hevy() { return !forceMock && Boolean(config.hevy.apiKey); },
+  /**
+   * The Health page exists only where it's set up: a health service (Hevy, FatSecret) or the owner's own
+   * health preferences (`NEXT_PUBLIC_HEALTH_REST_DAYS` / `NEXT_PUBLIC_NUTRITION_GOALS`). Never in the demo
+   * or a fresh copy.
+   */
+  get health() {
+    if (forceMock) return false;
+    const prefs = Boolean(process.env.NEXT_PUBLIC_HEALTH_REST_DAYS?.trim() || process.env.NEXT_PUBLIC_NUTRITION_GOALS?.trim());
+    return features.hevy || features.fatsecret || features.fatsecretDiary || prefs;
+  },
   get weather() {
     return !forceMock && config.weather.setting !== "false" && (config.weather.setting === "true" || todoist() || google || anthropic);
   },
