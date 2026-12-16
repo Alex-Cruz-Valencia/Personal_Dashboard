@@ -24,6 +24,8 @@ import { useTaskDetail } from "./TaskDetail";
 import { setClarifyOpen } from "@/lib/clarify-open";
 import { DayReview } from "./DayReview";
 import { WeeklyReview } from "./WeeklyReview";
+import { HighlightPin } from "./Highlight";
+import { freeSpans } from "@/lib/attention";
 import { SourceMark } from "./SourceMark";
 import { usePrivacy } from "./Privacy";
 
@@ -257,7 +259,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
     const mode = reviewMode(nowHour, settings.windDown);
     return (
       <section className="card column--tasks">
-        <DayReview tasks={reviewTasks(tasks, mode)} mode={mode} todayIso={todayIso} tomorrow={tomorrow} use24={use24} onExit={() => setReviewOpen(false)} />
+        <DayReview tasks={reviewTasks(tasks, mode)} allTasks={tasks} mode={mode} todayIso={todayIso} nowHour={nowHour} tomorrow={tomorrow} use24={use24} onExit={() => setReviewOpen(false)} />
       </section>
     );
   }
@@ -288,6 +290,19 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
                 ? <ConnectTodoist />
                 : "Nothing due today — enjoy the clear run."}
           </p>
+        ) : null}
+        {source === "live" && !privacy ? (
+          <HighlightPin
+            tasks={tasks}
+            nowHour={nowHour}
+            windDown={settings.windDown}
+            gap={canPlan ? freeSpans(agenda, Math.max(nowHour, settings.dayStart), Math.min(settings.dayEnd, settings.windDown), 15)[0] ?? null : null}
+            use24={use24}
+            onOpen={(task, el) => {
+              const r = el.getBoundingClientRect();
+              openMenu(task, r.left + 12, r.bottom, el);
+            }}
+          />
         ) : null}
         {lateRows.length ? (
           <div className="tasks__late">

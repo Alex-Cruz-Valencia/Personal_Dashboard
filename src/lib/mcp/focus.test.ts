@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MOCK_ARC, MOCK_TODAY, MOCK_USER, MOCK_WEATHER } from "../mock-data";
 import type { DashboardData, Task } from "../types";
-import { fitInto, focusView, rankTasks } from "./focus";
+import { fitInto, focusView, nextUpReason, pickNextUp, rankTasks } from "./focus";
 
 const task = (over: Partial<Task>): Task => ({ name: "Task", priority: 2, meta: "Work", due: "Today", dueHour: null, ...over });
 
@@ -118,5 +118,37 @@ describe("focusView", () => {
       21,
     );
     expect(v.answerSoon).toEqual([{ key: "personal:m1", channel: "Personal mail", from: "Sam", where: "Thursday?", summary: "Checks Thursday", suggests: "reply" }]);
+  });
+});
+
+describe("nextUpReason", () => {
+  const today = "2026-12-04";
+  it("leads with the strongest reason, in sentence case", () => {
+    expect(nextUpReason(task({ overdueDays: 2 }), today, 9)).toBe("Overdue 2 days");
+    expect(nextUpReason(task({ deadline: today }), today, 9)).toBe("Deadline today");
+    expect(nextUpReason(task({ todoistPriority: 1 }), today, 9)).toBe("Priority 1");
+    expect(nextUpReason(task({ todoistPriority: 4 }), today, 9)).toBe("Due today");
+  });
+  it("adds the gap it fits, with a time only when the gap is later", () => {
+    expect(nextUpReason(task({ deadline: today, durationMinutes: 30 }), today, 9, { start: 9, minutes: 45 })).toBe("Deadline today · fits the 45-min gap");
+    expect(nextUpReason(task({ deadline: today }), today, 9, { start: 14.25, minutes: 90 })).toBe("Deadline today · fits the 1h 30m gap at 2:15pm");
+  });
+  it("doesn't name a gap that's really a free afternoon", () => {
+    expect(nextUpReason(task({ deadline: today }), today, 9, { start: 9, minutes: 400 })).toBe("Deadline today");
+  });
+  it("leaves the gap out when the task is longer", () => {
+    expect(nextUpReason(task({ deadline: today, durationMinutes: 60 }), today, 9, { start: 9, minutes: 45 })).toBe("Deadline today");
+  });
+});
+
+describe("pickNextUp", () => {
+  it("takes the top-ranked task with an id", () => {
+    const tasks = [task({ name: "No id", overdueDays: 9 }), task({ id: "a", name: "P1", todoistPriority: 1 }), task({ id: "b", name: "Late", overdueDays: 1 })];
+    const next = pickNextUp(tasks, "2026-12-04", 9);
+    expect(next?.task.id).toBe("b");
+    expect(next?.reason).toBe("Overdue 1 day");
+  });
+  it("is null with nothing to pick", () => {
+    expect(pickNextUp([task({})], "2026-12-04", 9)).toBeNull();
   });
 });
