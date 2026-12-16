@@ -6,6 +6,7 @@ import type { PageId, PlaceId } from "@/lib/settings-registry";
 import { ConnectionsLink } from "./ConnectionsLink";
 import { SettingsPanel } from "./SettingsPanel";
 import { CommandMenu } from "./CommandMenu";
+import { ShortcutsOverlay } from "./ShortcutsOverlay";
 import { features } from "@/lib/config";
 import "./page-shell.css";
 
@@ -41,6 +42,7 @@ export function Footline({ left, page, here, settings, shownTheme, health, stamp
         <SettingsPanel settings={settings} shownTheme={shownTheme} page={page} here={here} />
       </div>
       <CommandMenu settings={settings} page={page} healthPage={features.health} />
+      <ShortcutsOverlay />
     </footer>
   );
 }

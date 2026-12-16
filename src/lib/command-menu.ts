@@ -1,4 +1,5 @@
 import type { DashboardSettings } from "./settings";
+import { shortcutEntries } from "./shortcuts";
 import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId, type Query } from "./settings-registry";
 
 /**
@@ -7,7 +8,7 @@ import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId
  * a new setting shows up here on its own. Pure; the menu (`CommandMenu.tsx`) renders and runs it.
  */
 
-export type CommandKind = "page" | "section" | "setting" | "option";
+export type CommandKind = "page" | "section" | "setting" | "option" | "shortcut";
 
 export interface Command {
   id: string;
@@ -23,7 +24,12 @@ export interface Command {
   patch?: Partial<DashboardSettings>;
   /** For an option: the value in use now. */
   current?: boolean;
+  /** …or a window event to fire (the shortcuts overlay listens for one). */
+  event?: string;
 }
+
+/** The `?` overlay's open event, fired by the menu's shortcut entries. */
+export const SHORTCUTS_EVENT = "dashboard:shortcuts";
 
 /** The page a menu is opened on, for "from" links and which page entries to list. */
 export type MenuPage = PageId | "settings";
@@ -35,6 +41,8 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
     ...(healthPage ? [{ id: "page:health", kind: "page" as const, title: "Health", hint: "Page", keywords: "training workouts nutrition water", href: `/health${carried}` }] : []),
     { id: "page:settings", kind: "page", title: "All settings", hint: "Page", keywords: "preferences options", href: settingsHref(null, query, from) },
   ];
+  out.push({ id: "shortcuts", kind: "shortcut", title: "Keyboard shortcuts", hint: "?", keywords: "keys hotkeys keyboard help", event: SHORTCUTS_EVENT });
+  for (const s of shortcutEntries()) out.push({ id: s.id, kind: "shortcut", title: s.title, hint: "Shortcut", keywords: s.keywords, event: SHORTCUTS_EVENT });
   for (const s of SECTIONS) {
     out.push({ id: `section:${s.id}`, kind: "section", title: s.title, hint: "Settings", keywords: s.blurb, href: settingsHref(s.id, query, from) });
   }
@@ -69,7 +77,7 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-const RANK: Record<CommandKind, number> = { page: 0, section: 1, setting: 2, option: 3 };
+const RANK: Record<CommandKind, number> = { page: 0, section: 1, setting: 2, option: 3, shortcut: 4 };
 
 function score(c: Command, tokens: string[]): number {
   const title = norm(c.title);

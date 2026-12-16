@@ -56,3 +56,10 @@ test("the Health page entry is left out where Health isn't set up", () => {
     expect(buildCommands(DEFAULT_SETTINGS, {}, "day", false).some((c) => c.id === "page:health")).toBe(false);
     expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true).some((c) => c.id === "page:health")).toBe(true);
 });
+
+test("keyboard shortcuts are found and open the overlay", () => {
+  const r = searchCommands(all, "keyboard");
+  expect(r[0]).toMatchObject({ id: "shortcuts", event: "dashboard:shortcuts" });
+  expect(titles("next week")).toContain("W — Next week");
+  expect(searchCommands(all, "").some((c) => c.kind === "shortcut")).toBe(false);
+});

@@ -400,6 +400,16 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Keyboard-first** (2026-12-16, C16, `lib/shortcuts.ts` pure): one table (`SHORTCUTS`) drives the day review
+  (`reviewKeyAction`), the open Messages card (`messageKeyAction`, `onKeyDown` on `.msgs__body`), the `?` overlay
+  (`ShortcutsOverlay.tsx`, mounted in `Footline`) and ⌘K entries (`shortcutEntries`, kind "shortcut", `SHORTCUTS_EVENT`).
+  Keys count only inside a `data-keyscope` panel with focus, never in fields or with ⌘/Ctrl/Alt (`plainKey`); a handled key
+  calls `preventDefault`, and Join's J skips `[data-keyscope]`. Clarify keeps its own keys (an item's key wins over Skip
+  via `defaultPrevented`). A new panel key goes in `SHORTCUTS` and its mapping function, with a test. No Q (Quick Add).
+- **Put on calendar…** (2026-12-16, C22, WCAG 2.5.7): `TaskMenu` view "calendar" (key C) lists `calendarSlots`
+  (`lib/calendar-slots.ts`: `freeSpans` from now, rounded to the quarter hour, until `slotWindowEnd` = wind down or
+  midnight) for `taskMinutes`. A pick is the drop's `POST /api/events` with `taskId`, with Undo. `TaskDetailProvider`'s
+  `planning` prop (null unless the calendar is live and privacy is off) gates it. User-initiated only, never suggested.
 - **Planning:** task rows are draggable onto `DayCalendar` while the calendar is live (`lib/task-drag.ts`
   holds the task, since drag data is hidden until drop). A drop is `POST /api/events` with `taskId`,
   which tags the event `[todoist:<id>]`; `blockedTasks()` reads that back for the row's "on calendar".

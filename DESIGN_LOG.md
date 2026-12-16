@@ -5191,3 +5191,35 @@ for different answers (one look is easier to learn).
 row in the card; the event still opens in Google Calendar. An unanswered invite that overlaps an accepted meeting
 shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
 hatched too but can't be answered here.
+
+## 2026-12-16 — Keyboard-first panels and a click alternative to dragging onto the calendar
+
+**Problem.** The daily rituals (the day review, Clarify, the Messages card) were mouse work on a laptop. Clarify had
+its own keys, but the review and Messages had none, and nothing listed them. Separately, putting a task on the
+calendar only worked by HTML5 drag: mouse only, so no keyboard, touch or switch access (WCAG 2.2 SC 2.5.7).
+
+**Decision.** One table of single-key shortcuts (`lib/shortcuts.ts`) drives behavior, hints and the list. The
+vocabulary is shared: J / K (or ↓ / ↑) move, D done, T tomorrow (a task in Clarify and Messages, where there's no
+date), L later, A archive (accept in Clarify), E open or edit, X delete with its confirm, Esc out. The day review adds
+N today (morning only), W next week, P pick a day, S someday. The Messages card adds R reply (opens Gmail or Slack;
+nothing is sent). Keys count only while focus is inside the panel (`data-keyscope`), never in a field and never with
+⌘/Ctrl/Alt, so ⌘K, ⌘Z, ⇧P and Join's page-wide J keep working (Join now ignores keys from inside a keyed panel). `?`
+anywhere opens a list of every shortcut, also found through ⌘K. Each panel shows a one-line hint (hidden on touch
+screens) and its buttons carry `aria-keyshortcuts` and a title. For the calendar: the task menu gets "Put on
+calendar…" (C): a list of today's free stretches the task fits in, from `freeSpans`, soonest first, until wind down.
+Choosing one makes exactly the event a drop makes (`POST /api/events` with `taskId`), with Undo.
+
+**Reasoning.** Function first: these are the actions done every morning and night. One vocabulary is easier to learn
+than three, and scoping keys to the panel with focus avoids stealing letters from the rest of the page. The calendar
+picker is deliberately a menu item the user opens, never a suggestion on the page, which respects the owner's dislike
+of time blocking while closing a real accessibility gap and making the action work on an iPad.
+
+**Alternatives.** Page-wide single keys (collide with Join, Quick Add and typing); a full ⌘K palette over tasks, events
+and messages (the research judges called it scope creep with accessibility pitfalls; the existing ⌘K now lists the
+shortcuts instead); a time field in the menu instead of a slot list (more typing, and it could land on a meeting);
+proposing the next free gap on the row itself (that's time blocking by suggestion).
+
+**Tradeoffs.** Clarify keeps T = task, so T means "tomorrow" in the review but "task" in Clarify and Messages; the
+overlay lists both. Messages keys need a row to have focus first (Tab or a click); J from the card's chips isn't
+caught. The slot list starts at gap starts (plus one an hour later in a long gap), so an exact 3:10 still needs a drag
+or Google Calendar. Delete in the review keeps its confirm, so X is two steps.

@@ -88,6 +88,12 @@ function Menu({ settings, page, healthPage, onClose }: { settings: DashboardSett
   const run = (c: Command | undefined) => {
     if (!c) return;
     onClose();
+    if (c.event) {
+      // After the menu has closed, so the overlay's focus return lands on the page, not the menu.
+      const name = c.event;
+      window.setTimeout(() => window.dispatchEvent(new Event(name)), 0);
+      return;
+    }
     if (c.href) {
       router.push(c.href);
       const hash = c.href.split("#")[1];
