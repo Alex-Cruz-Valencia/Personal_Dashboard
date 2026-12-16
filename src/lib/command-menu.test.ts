@@ -56,3 +56,13 @@ test("the Health page entry is left out where Health isn't set up", () => {
     expect(buildCommands(DEFAULT_SETTINGS, {}, "day", false).some((c) => c.id === "page:health")).toBe(false);
     expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true).some((c) => c.id === "page:health")).toBe(true);
 });
+
+test("Add a task is listed only where Quick Add works, and found by its words", () => {
+  expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true, false).some((c) => c.kind === "action")).toBe(false);
+  const withQuick = buildCommands(DEFAULT_SETTINGS, {}, "day", true, true);
+  const add = withQuick.find((c) => c.id === "action:quick-add");
+  expect(add).toMatchObject({ kind: "action", action: "quick-add", hint: "Q" });
+  expect(searchCommands(withQuick, "")[0].id).toBe("action:quick-add");
+  expect(searchCommands(withQuick, "quick add")[0].id).toBe("action:quick-add");
+  expect(searchCommands(withQuick, "todo")[0].id).toBe("action:quick-add");
+});
