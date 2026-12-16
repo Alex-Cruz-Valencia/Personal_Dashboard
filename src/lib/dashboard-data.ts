@@ -40,7 +40,8 @@ import {
   MOCK_USER,
   MOCK_WEATHER,
 } from "./mock-data";
-import { getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
+import { getDoneToday, getInboxTasks, getTasks, getWeekTasks } from "./tasks/todoist";
+import { SAMPLE_DONE_TODAY } from "./done-today";
 import { addDays, buildWeek, fetchWeekAgendas } from "./week";
 import { decimalHourInZone, isoDateInZone } from "./time";
 import type {
@@ -179,6 +180,7 @@ export async function getDashboardData(
       canAddTasks: false,
       // Clarify has sample items in demo mode, so the faint word shows and the flow can be tried.
       clarifyCount: sampleClarifyItems().length,
+      doneToday: SAMPLE_DONE_TODAY,
       connections: connectionsView([], [], null),
       allDay: [],
       triage: {},
@@ -260,6 +262,9 @@ export async function getDashboardData(
   const okConflicts = use.calendar
     ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
     : Promise.resolve([] as string[]);
+
+  // "N done today" and the night review's opening; a failed read just leaves them out.
+  const doneToday = use.todoist ? soft("todoist", "Tasks done today", getDoneToday(today.iso, location.timezone), null) : Promise.resolve(null);
 
   // The day's one thing, picked on any device; a store that can't be read shows none (and says so).
   const highlights = use.todoist
@@ -430,6 +435,7 @@ export async function getDashboardData(
     ai: use.ai && features.google,
     canAddTasks: use.todoist,
     clarifyCount: counted.length ? counted.reduce((a, b) => a + b, 0) : null,
+    doneToday: await doneToday,
     allDay,
     triage,
     nudges,

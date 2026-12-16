@@ -25,6 +25,20 @@ Newest first. Each entry:
 **Alternatives.** OIDC sign-in (more code and secrets for a solo maintainer; proxies already provide it). Probing only once at deploy time (domains get added later). Blocking the whole dashboard when unprotected (would break the keyless public demo, which has nothing to protect; it has no Google keys, so it never runs the check).
 
 **Tradeoffs.** The probe costs one request per address per 10 minutes on the Connections page. A host that can't reach its own address reads "couldn't verify" until the override or a login is set. The rate limit is per server instance. The proxy header trusts that the proxy is the only way in, which the docs spell out. The owner's private deployment needs nothing new: Vercel Authentication answers the probe with a sign-in.
+## 2026-12-16 — A ready-to-resume note, and "N done today" opening the night review
+
+**Problem.** Stopping a Focus session or walking away from a task mid-way loses the thought of what came next; coming back means rebuilding it (Leroy & Glomb 2018: a one-line ready-to-resume plan cuts attention residue). Separately, the night review opened with what was left over, so a good day still began with a list of failures, and nothing on the page said what had been finished.
+
+**Decision.**
+- *Resume note (C2).* Stopping or dismissing a Focus session started from a task, or the task menu's "Where I left off…", puts one optional line at the top of the task card: "Where did you leave X?". Save writes it as the first line of the task's Todoist description, behind a `↪ Next: ` marker (`lib/resume-note.ts`), through the normal `PATCH /api/tasks/[id]`, with Undo (the old description back). Skip or Esc writes nothing. The row shows the line under the name until the task is done.
+- *Done today (C9).* One read of Todoist's completed tasks for the viewer's day (`getDoneToday`, fail-soft). The task card's footer shows a faint "N done today" that expands to a read-only list with times; nothing when it's zero. The night review opens with "Today in review" (count and the first five), which steps aside after the first decision; its end adds "N done today in all".
+
+**Why the description, not a comment.** A comment would need a new comments read on every load to show the line on the row; the description already arrives with each task, already has a validated write route and undo, and shows in Todoist itself. The marker keeps it distinct from the person's own notes, and saving replaces the old line instead of stacking.
+
+**Alternatives.** Local storage only (the research's first idea): no sync between devices, so the phone wouldn't know what the laptop left. A prompt at every exit point (opening a message, moving a task in review): judged nagging; Focus stop plus the menu is the smallest useful start. Reopen in the done list: left out to keep it read-only.
+
+**Tradeoffs.** The note is visible to anyone who sees the Todoist task, and editing the description in Todoist can remove it (that's fine: it's the person's text). Privacy mode hides both (descriptions and done names are redacted; the count stays). No "resume cue" after a meeting or absence yet.
+
 ## 2026-12-16 — Today's one thing: a picked Highlight, and an explained "Next up" without one
 
 **Problem / trigger** — The task card listed everything due today with nothing saying where to start, and the day
