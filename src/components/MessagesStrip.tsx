@@ -342,40 +342,29 @@ export function MessagesStrip({
 }
 
 /**
- * Nothing waiting: the same bar as when there is, each read channel's chip at rest with a check where
- * its count was, and "All clear" where "Show all" sits, so the page keeps its height and its shape.
- * Not buttons: there is nothing to open. A taller widget also says it in its empty body.
+ * Nothing waiting: one quiet line beside the heading — a small check, "All clear", and the channels
+ * that were read, as plain text. No chips or logos: with nothing to act on, the bar should recede.
+ * It keeps the bar's height so the page doesn't jump. A taller widget also says it in its body.
  */
 function MessagesClear({ channels, widget, settle }: { channels: Channel[]; widget: boolean; settle: boolean }) {
   const summary = clearSummary(channels);
-  // Narrow widgets have no room for the chips: the short names stand in as one quiet line.
-  const who = channels.length ? (
+  const names = channels.map((c) => CHANNELS.find((x) => x.id === c)?.short).filter(Boolean);
+  const who = names.length ? (
     <span className="msgs__who" aria-hidden="true">
-      {channels.map((c) => CHANNELS.find((x) => x.id === c)?.short).join(" · ")}
+      {names.join(" · ")}
     </span>
   ) : null;
   return (
     <section className={`attn msgs msgs--clear${settle ? " msgs--settle" : ""}`} aria-label="Messages">
       <div className="msgs__bar">
         <h2 className="attn__title">Messages</h2>
-        {/* The chips restate the status line below, so screen readers hear it once, there. */}
-        {channels.length ? (
-          <ul className="attn__list msgs__zero" title={summary} aria-hidden="true">
-            {channels.map((c, i) => (
-              <li key={c} className={`msgs__zchip msgs__chip--${c}`} style={{ "--i": i } as CSSProperties}>
-                <ChannelLogo channel={c} />
-                <span className="msgs__chip-label">{CHANNELS.find((x) => x.id === c)?.short}</span>
-                <span className="msgs__zcheck">
-                  <CheckMark />
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
         <p className="msgs__allclear" role="status">
-          <span aria-hidden={channels.length ? true : undefined}>All clear</span>
-          {widget ? who : null}
-          {channels.length ? <span className="msgs__sr">{summary}</span> : null}
+          <span className="msgs__allmark" aria-hidden="true">
+            <CheckMark />
+          </span>
+          <span aria-hidden="true">All clear</span>
+          {who}
+          <span className="msgs__sr">{summary}</span>
         </p>
       </div>
       {widget ? (

@@ -198,11 +198,11 @@
     (`linkify`), never provider HTML. Background triage covers Composio
     rows too (`messageTriageInputs`: preview text only, keyed by `Message.key`) and returns a `summary`;
     `attachTriage` puts it on rows as the "AI" line. `llm/client.ts` reports redirects/HTML as unavailable.
-    **All clear** (2026-12-15, `MessagesClear`): nothing waiting keeps the bar's shape — a chip per channel in
-    `DashboardData.channels` (read this render; a failed Composio read is left out) with a check for its count,
-    "All clear" on the right, a one-time settle when the last row clears in the tab. Taller widgets add a
-    centered check; narrow ones swap chips for "Work · School · Personal". `?comms=clear` previews it without
-    touching real messages.
+    **All clear** (2026-12-15, `MessagesClear`): nothing waiting is one quiet line beside the heading — a small
+    check, "All clear", and the channels in `DashboardData.channels` (read this render; a failed Composio read is
+    left out) as muted text "Work · School · Personal". No chips or logos (owner found them distracting). Same
+    bar height; a one-time settle when the last row clears in the tab. Taller widgets add a centered check.
+    `?comms=clear` previews it without touching real messages.
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.
@@ -463,10 +463,11 @@
   `/api/plan/suggest` still exists), and `EmailList` (replies are reachable only via
   the attention strip's `ReplyQueue` popover). The server still fetches mail and the
   week-ahead data. To bring one back, render it in `Dashboard.tsx`.
-- **Tablets** (2026-12-15, "TABLET" block at the end of `globals.css`): portrait 700–1100px stacks calendar
-  over tasks (calendar `clamp(380px, 44svh, 620px)`, tasks below at their own height, no split handle) so both
-  are on the first screen; the top card stays one row there and in touch landscape ≤900px tall. `pointer: coarse`
-  ≥700px gets larger row type, 44px buttons/tabs/links, no sticky task hover and a softer dark ink. Phones
+- **Tablets** (2026-12-15, "TABLET" block at the end of `globals.css`): portrait 700–1100px (an iPad held
+  upright) keeps calendar and tasks **side by side** — the owner's choice over stacking — both as tall as the
+  screen allows (`--twocol-cap: clamp(520px, calc(100svh - 350px), 1100px)`), each scrolling inside, split
+  handle kept; it undoes the ≤900px phone stack. The top card stays one row there and in touch landscape ≤900px tall. `pointer: coarse`
+  ≥700px gets larger row type, a 64px hour gutter, 44px buttons/tabs/links, no sticky task hover and a softer dark ink. Phones
   (<700) and pointer desktops are untouched.
 - **Changed from the reference:** the accent is teal in dark (`--accent`
   #4DC3C4) and **sage in light** (#4F725C, since 2026-10-29), instead of the
