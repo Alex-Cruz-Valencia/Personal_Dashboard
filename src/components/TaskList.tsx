@@ -116,7 +116,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, set
           Today&rsquo;s tasks
         </h2>
         {headExtra}
-        {source === "mock" ? null : <div className="card__count">{taskCountLabel(rows)}</div>}
+        {source === "mock" ? null : <div className="card__count">{taskCountLabel(rows, tasks.length)}</div>}
         <StaleTag source={source} />
       </div>
       <div className="card__body">
@@ -266,6 +266,7 @@ function AddTask({ theme, todayIso, onAdded }: { theme: Theme; todayIso: string;
           </div>
           <NewTaskForm
             todayIso={todayIso}
+            initial={{ due: todayIso }}
             onCancel={close}
             onDirty={setTyped}
             onAdded={() => {

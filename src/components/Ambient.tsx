@@ -78,9 +78,19 @@ function AmbientScreen({
   useEffect(() => {
     // Full screen and an awake display where the browser allows; it works without either.
     void ref.current?.requestFullscreen?.().catch(() => {});
+    // Browsers drop the wake lock whenever the tab is hidden, so ask again each time it comes back.
     let lock: { release: () => Promise<void> } | null = null;
+    let open = true;
     const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-    void nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    const keepAwake = () => {
+      if (document.visibilityState !== "visible") return;
+      void nav.wakeLock?.request("screen").then((l) => {
+        if (open) lock = l;
+        else void l.release().catch(() => {});
+      }).catch(() => {});
+    };
+    keepAwake();
+    document.addEventListener("visibilitychange", keepAwake);
 
     // Leaving full screen (Esc) leaves ambient too. The first change is entering it.
     const onFs = () => {
@@ -103,6 +113,8 @@ function AmbientScreen({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointermove", onMove);
       clearTimeout(t);
+      open = false;
+      document.removeEventListener("visibilitychange", keepAwake);
       void lock?.release().catch(() => {});
     };
   }, [exit, onExit]);
