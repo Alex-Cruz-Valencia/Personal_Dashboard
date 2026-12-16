@@ -21,6 +21,8 @@ export interface SummaryInput {
   agenda: AgendaEvent[];
   /** Voice to match (⚙ → Day note); defaults to timely. */
   style?: NoteStyle;
+  /** The one thing the user picked for today (still open): the note points at it, not its own choice. */
+  highlight?: string;
 }
 
 const SYSTEM = [
@@ -47,6 +49,7 @@ function buildContext(input: SummaryInput): string {
       ? `First meeting: "${firstMeeting.name}" at ${formatHour(firstMeeting.start, use24)} (${Math.floor(freeMins / 60)}h ${freeMins % 60}m from now)`
       : "No more meetings scheduled today",
     `Weather: ${input.weather.tempNow}°, ${input.weather.condition}`,
+    ...(input.highlight ? [`Today's one thing (the user picked it; make it the task you name): ${input.highlight}`] : []),
     "",
     "Today's tasks (priority 1 = urgent):",
     ...input.tasks.map(
