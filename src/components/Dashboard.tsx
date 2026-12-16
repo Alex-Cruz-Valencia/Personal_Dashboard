@@ -29,7 +29,6 @@ import { UndoToast } from "./UndoToast";
 import { WeatherCard } from "./WeatherCard";
 import { WeatherScene } from "./WeatherScene";
 import { WeekStrip } from "./WeekStrip";
-import { DashboardNav } from "./DashboardNav";
 import { WidgetGrid } from "./WidgetGrid";
 import { CalendarWidget } from "./CalendarWidget";
 import { FocusGlance, InboxGlance, NextUpGlance, WeatherGlance } from "./GlanceWidgets";
@@ -126,7 +125,6 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
             <SkyTint today={data.today} sunrise={data.weather.sunrise} sunset={data.weather.sunset} frozen={frozen} />
           ) : null}
           <div className="dashboard-shell">
-          <DashboardNav active="day" />
           <div className="dashboard-content">
           {settings.topRow !== "classic" ? (
             <TopUnified data={data} settings={settings} theme={settings.theme} frozen={frozen} />

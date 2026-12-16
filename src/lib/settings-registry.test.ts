@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, parseSettings, type DashboardSettings } from "./settings";
 import {
   backHref,
+  placeLinks,
   carriedQuery,
   findSection,
   pinnedByUrl,
@@ -134,5 +135,23 @@ describe("links", () => {
 
   it("drops one parameter and keeps the rest", () => {
     expect(withoutParam("/settings/appearance", { theme: "dark", from: "health" }, "theme")).toBe("/settings/appearance?from=health");
+  });
+});
+
+describe("placeLinks", () => {
+  it("lists the other pages, keeping presentation and location overrides only", () => {
+    const q = { palette: "clay", lat: "40", now: "14.5", code: "secret" };
+    expect(placeLinks("day", q, "day")).toEqual([
+      { id: "health", label: "Health", href: "/health?palette=clay&lat=40" },
+      { id: "settings", label: "Settings", href: "/settings?palette=clay&lat=40" },
+    ]);
+  });
+  it("from Health, Settings remembers where it was opened", () => {
+    expect(placeLinks("health", {}, "day").map((l) => l.href)).toEqual(["/", "/settings?from=health"]);
+  });
+  it("on Settings, offers both dashboards and keeps its own origin", () => {
+    const links = placeLinks("settings", { from: "health", theme: "dark" }, "health");
+    expect(links.map((l) => l.id)).toEqual(["day", "health"]);
+    expect(links[0].href).toBe("/?theme=dark");
   });
 });
