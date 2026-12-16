@@ -124,6 +124,12 @@
   calendar agenda/row/day/ahead (`CalendarWidget.tsx`, `lib/calendar-agenda.ts`), tasks short/narrow/wide/list,
   messages strip/compact/full/narrow; CSS in "WIDGET FORMS" at the end of `globals.css`. A new size rule
   needs a form, not a squeeze.
+- **Join + unanswered invites** (2026-12-16): the Now/Next readout shows a Join pill (`vcal__join`) from 10 min before a
+  meeting with a call link until it ends; `j` does the same (not in fields/dialogs). `joinTarget` (`lib/meeting-link.ts`)
+  picks the readout's event or the call starting next ("Join Standup"); links come only from `meetingLinkOf` /
+  `safeMeetingLink` (https, known meeting hosts). `AgendaEvent.response` is your own answer; `needsAction` is like `free`:
+  every busy-time read uses `takesTime` (`lib/event-status.ts`), drawn hatched (`vcal__event--invite`), still in the
+  readout. The card's Yes/No/Maybe has undo (PATCH `rsvp: "needsAction"` restores an unanswered one).
 - **Hiding banners:** × on an all-day banner hides it from `DayCalendar` only (`lib/banner-state.ts`,
   localStorage `dashboard_hidden_banners`, 90 days, with undo). Never writes to Google.
 - **All-day events**: `getAllDayEvents()` → `DashboardData.allDay` (banners in `DayCalendar`), and
@@ -558,7 +564,7 @@
   `DashboardData.issues` and `console.error` it (production too, no bodies or tokens). `SourceNotice` lists them
   with cause and fix; task and calendar cards show `card__error` instead of sample rows. Never add a bare
   `.catch(() => fallback)` to a page read; use `soft()`. Todoist task reads are `cache: "no-store"`.
-- **Defaults = the owner's setup** (2026-12-16): theme "timed" (Daylight), card opacity "solid", top row "simple",
+- **Defaults = the owner's setup** (2026-12-16): theme "system" (follows the device; Daylight is opt-in), card opacity "solid", top row "simple",
   density "comfortable"; the rest of `DEFAULT_SETTINGS` already matched. `/health` is a 404 and out of the ⌘K menu
   unless `features.health` (Hevy, FatSecret, or the owner's `NEXT_PUBLIC_HEALTH_REST_DAYS`/`NUTRITION_GOALS` set), so the public demo and fresh copies have no Health page.
 - **Docs for newcomers** (2026-12-16): `README.md` is the short public pitch, `docs/SETUP.md` the walkthrough,

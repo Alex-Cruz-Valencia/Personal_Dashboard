@@ -9,6 +9,7 @@ import type { DashboardSettings } from "@/lib/settings";
 import { use24Hour } from "@/lib/settings";
 import type { AgendaEvent, ArcWindow, SliceSource, Task, TodayInfo } from "@/lib/types";
 import { useEventDetail } from "./EventDetail";
+import { joinLink } from "@/lib/meeting-link";
 import { StaleTag } from "./StaleTag";
 import { useTaskDetail } from "./TaskDetail";
 
@@ -369,7 +370,7 @@ function Countdown({
 }) {
   const R = 20;
   const C = 2 * Math.PI * R;
-  const showJoin = event.meetingLink && (mode === "now" || minutes <= 15);
+  const join = joinLink({ mode, minutes, event });
   const sub =
     mode === "now"
       ? `left in this event${thenMinutes != null ? ` · next in ${minutesLabel(thenMinutes)}` : ""}`
@@ -404,10 +405,10 @@ function Countdown({
         <div className="plan__clock-big">{minutesLabel(minutes)}</div>
         <div className="plan__clock-sub">{sub}</div>
       </div>
-      {showJoin ? (
+      {join ? (
         <a
           className="plan__join"
-          href={event.meetingLink}
+          href={join}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(ev) => ev.stopPropagation()}

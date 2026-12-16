@@ -169,6 +169,11 @@ export interface AgendaEvent {
   allDay?: boolean;
   /** Marked "free" in Google: drawn, but it can't conflict and doesn't take up time. */
   free?: boolean;
+  /**
+   * Your own answer when you're a guest. "needsAction" (not answered yet) is drawn hatched and,
+   * like `free`, takes no time: out of conflicts, free gaps and booked hours (`lib/event-status.ts`).
+   */
+  response?: RsvpStatus;
 
   /* ---- detail (shown in the click-to-expand card; optional) ---- */
   /** Physical location or room. */

@@ -131,7 +131,7 @@ export interface DashboardSettings {
  * rarely apply in practice (see the `weatherStart` note there too).
  */
 export const DEFAULT_SETTINGS: DashboardSettings = {
-  theme: "timed",
+  theme: "system",
   lightPalette: "daylight",
   look: "clean",
   calLook: "dashboard",
