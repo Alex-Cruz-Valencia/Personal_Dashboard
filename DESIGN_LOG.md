@@ -42,6 +42,23 @@ instead of the task card (loses the calendar beside it).
 (`lib/deferrals.ts`) and join the Slipped step once it lands. "Week ahead" is the next six days from the strip,
 so on Friday it covers the weekend plus Monday–Thursday, not a calendar week. The prompt state is per browser.
 
+
+## 2026-12-16 — AI lines are screened for injected content; drafts with [placeholders] can't be saved
+
+**Problem.** The AI's one-line summaries and reasons are written by a model that just read an untrusted email. Hidden text in a message can make a summary say "Security alert: call 1-800-…" in the dashboard's own voice (0DIN's Gemini summary phishing disclosure, research C73). Separately, the drafter is told to write "[new date]" rather than invent facts, so a reply or follow-up draft could reach Gmail drafts with holes in it, one click from Send (C74).
+
+**Decision.**
+- `lib/llm/summary-guard.ts` (pure) drops a summary or reason that names a phone number, link or email address the message doesn't contain, or that uses urgent security or payment language (verify your account, wire, gift card, one-time code, account locked, act now…). Summaries are also dropped when they only repeat the preview. It runs in `parseTriage`, `parseNudge` (against my own sent message), `parseClarify`'s reason, and again in `attachTriage` against the text the row actually shows, so entries stored before the screen, or saved by Claude through the MCP, are checked too.
+- A held summary is stored as `summaryHeld`, so the background pass doesn't ask the model again on every render.
+- The "AI" kicker on a message row says "AI summary · may be wrong" on hover and to screen readers.
+- `lib/draft-placeholders.ts` finds `[...]`, `{name}`, `<your name>`, `(insert …)`, TODO/FIXME/XXX, `___` and lorem ipsum. Both draft editors list them as highlighted chips under the text (a click selects the spot), Save stays off until they're gone, and `/api/replies/[id]/draft/save` refuses with 422 too.
+
+**Reasoning.** Drop, don't edit: a line with a hole ("Call  to confirm") reads worse than no line, and the sender's own text is right above it. Alarm words are refused even when the email contains them, because injected text lives in the email; a real security email is still readable in its preview. Contacts are allowed when the message has them, since "Dana wants a call back on 555-…" is useful.
+
+**Alternatives.** Rewriting suspicious lines; a second model call as a classifier (cost, and it reads the same injection); hiding all AI lines behind a click. For drafts: highlighting inside the textarea with a mirrored backdrop (fragile across fonts and scroll), or warning but allowing the save.
+
+**Tradeoffs.** Some genuine summaries are lost (a real "verify your email" sign-up, a phone number only in the body). "TBD" and lowercase "todo" aren't placeholders: they're normal writing. Markdown links and `[1]` footnotes aren't flagged.
+
 ## 2026-12-16 — Export and import this browser's settings and saved state (C82)
 
 **Problem.** Settings live in a cookie and the rest (health check-ins, hidden banners, snoozes, alerts, Clarify's "later") in localStorage, so every device and every fresh browser starts over, and clearing site data loses check-ins for good.
@@ -2973,6 +2990,7 @@ of history for focus on what's ahead. The tint is deliberately faint,
 especially in dark mode. Only checked at night (everything past): the
 now/soon states and day/dusk colours were verified by forcing classes, not
 by waiting for them.
+
 ## 2026-10-28 — Email to task, and an expanded week
 
 **Problem** — "What did I miss?" ends in a dead end: an email that needs doing
@@ -4767,6 +4785,7 @@ Decision: add a shared weekly timeline with aligned training, protein, sleep and
 Keep the FatSecret adapter honest: until user delegation is available it returns an authorization-pending state and no nutrition records, without token requests during every render. Missing diary days remain null, not zero or assumed fasting. Manual sleep is aligned to its check-in date (the preceding night), with this convention visible. Standalone water overrides historical check-in water for the same date. Training availability and sample provenance remain explicit. Coverage describes logged data, not adherence or causation.
 
 Alternatives: fabricate a nutrition demo, block all UI work on missing diary credentials, or infer targets from workouts. Instead, complete the unified UX and typed data boundary now, while keeping the external authorization requirement visible. Tradeoff: nutrition plots and meal rows remain empty in the real dashboard until a genuinely authorized diary adapter is implemented. This phase is the integrated presentation and data contract, not a completed personal FatSecret sync.
+
 ## 2026-11-07 — No "Focus 25" button on the calendar
 
 **Problem.** The calendar header carried a "Focus 25" button next to Now/Next. It was never
@@ -5159,6 +5178,7 @@ page's hover language.
 **Tradeoffs.** Hovered fills look a little heavier in light and a little paler in dark than
 before. Dark's faint text is slightly brighter everywhere, which slightly narrows the gap between
 faint and soft text.
+
 ## 2026-12-11 — Follow-up: personal mail shows the last 14 days
 
 **Problem.** With Promotions and Social left out and no age limit, the personal list still read as

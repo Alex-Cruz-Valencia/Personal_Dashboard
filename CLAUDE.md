@@ -281,6 +281,13 @@
   **Claude first, the `LLM_*` model as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
   gaps at once but saves only through `writeFallback` (`triage-store.ts`), which never overwrites a Claude entry;
   `get_ai_work` treats an unmarked entry as still pending, so Claude replaces it on its next run.
+- **AI line screen + draft placeholders** (2026-12-16, C73/C74): `lib/llm/summary-guard.ts` (pure) drops a model summary
+  or reason with a phone/link/address the message lacks, urgent security/payment words, or (summaries) a repeat of the
+  preview; used by `parseTriage`, `parseNudge(text, source)`, `parseClarify`'s reason and `attachTriage` (against the row's
+  own text). A held summary is stored as `summaryHeld` so it isn't re-asked. The row's "AI" kicker reads "AI summary · may
+  be wrong" (`AI_LINE_NOTE`). `lib/draft-placeholders.ts` (`findPlaceholders`) blocks saving a draft with `[…]`, `{name}`,
+  TODO and the like: `DraftGaps` lists them under both draft editors and `/draft/save` answers 422. Any new AI text line
+  or draft save goes through these.
 - **MCP access log + read token** (2026-12-16, C66): `route.ts` wraps each tool (`watched`) and appends a content-free
   entry (`lib/mcp/access-log.ts` pure: time, tool, `via` token/read/chat, ok, `write`, a Todoist write's `taskId`) to
   `access-log-store.ts` (Redis list `dashboard:mcp:log`, 200, 14 days, or `.data/mcp-log.json`). Settings → Connections

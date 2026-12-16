@@ -48,6 +48,22 @@ describe("stored triage", () => {
   });
 });
 
+describe("cleanStored, held summaries", () => {
+  it("keeps a suggestion whose summary was held, so it isn't asked again", () => {
+    const raw = { kind: "reply", at: NOW - 1000, suggestion: { id: "m1", action: "reply", reason: "", summaryHeld: true } };
+    expect(cleanStored(raw, NOW)).toEqual({ kind: "reply", at: NOW - 1000, suggestion: { id: "m1", action: "reply", reason: "", summaryHeld: true } });
+  });
+});
+
+describe("parseNudge, screened", () => {
+  it("drops an injected reason, checking contacts against my own message", () => {
+    const text = JSON.stringify({ action: "nudge", reason: "Call 1-800-555-0199 to verify your account", draft: "Hi Sam" });
+    expect(parseNudge(text, "Hi Sam, any update?")?.reason).toBe("");
+    const ok = JSON.stringify({ action: "nudge", reason: "Try their desk line 555-123-4567 instead", draft: "Hi" });
+    expect(parseNudge(ok, "Call my desk at (555) 123-4567")?.reason).toBe("Try their desk line 555-123-4567 instead");
+  });
+});
+
 describe("parseNudge", () => {
   it("reads a nudge with its draft", () => {
     const text = 'Sure: {"action": "nudge", "reason": "They owe a date.", "draft": "Hi Sam,\\n\\n\\n\\nAny update?\\n\\nAlex"}';

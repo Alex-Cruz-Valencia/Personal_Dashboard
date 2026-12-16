@@ -41,6 +41,7 @@ import { offerUndo, write } from "@/lib/undo";
 import type { AgendaEvent, Nudge, Task, Waiting } from "@/lib/types";
 import { ChipItems, ConflictCard, WaitingList } from "./AttentionStrip";
 import { usePrivacy } from "./Privacy";
+import { AI_LINE_NOTE } from "@/lib/llm/summary-guard";
 
 const DONE_WORD: Record<MessageAction, string> = {
   reply: "Replied",
@@ -505,7 +506,10 @@ function MessageList({
               {isOpen ? null : <p className="msgs__text">{m.text}</p>}
               {ai && m.suggestion ? (
                 <p className="msgs__sug">
-                  <span className="msgs__sug-kicker">AI</span>{" "}
+                  <span className="msgs__sug-kicker" title={AI_LINE_NOTE}>
+                    <span aria-hidden="true">AI</span>
+                    <span className="msgs__sr">{AI_LINE_NOTE}:</span>
+                  </span>{" "}
                   {m.suggestion.summary ? <span className="msgs__sum">{m.suggestion.summary}</span> : null}
                   {m.suggestion.action !== "leave" ? (
                     <>
