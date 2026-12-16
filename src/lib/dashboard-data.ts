@@ -141,6 +141,7 @@ export async function getDashboardData(
   // Pure reference-reproduction mode: nothing configured, or explicitly forced.
   if (forceMock || isDemoMode()) {
     return {
+      demo: process.env.VERCEL ? "hosted" : "local",
       user: MOCK_USER,
       today: MOCK_TODAY,
       weather: MOCK_WEATHER,
@@ -194,7 +195,7 @@ export async function getDashboardData(
 
   const location = await resolveLocation(locationOverride);
   const today = realToday(location.timezone);
-  const user = { name: config.userName ?? MOCK_USER.name };
+  const user = { name: config.userName ?? "" };
   const log = issueLog();
   const { soft } = log;
   // When Claude last used the dashboard's MCP; only worth a read when it's set up.
@@ -261,17 +262,19 @@ export async function getDashboardData(
       : Promise.resolve({ value: MOCK_WEATHER, live: false }),
     use.todoist
       ? settle(log, "todoist", "Today's tasks", () => getTasks(today.iso, location.timezone), MOCK_TASKS)
-      : Promise.resolve({ value: MOCK_TASKS, live: false }),
+      : Promise.resolve({ value: [] as Task[], live: false }),
     use.calendar
       ? settle(log, "google", "Today's calendar", () => getAgenda(today.iso, location.timezone), MOCK_AGENDA)
-      : Promise.resolve({ value: MOCK_AGENDA, live: false }),
+      : Promise.resolve({ value: [] as AgendaEvent[], live: false }),
     use.gmail
       ? settle(log, "google", "Emails", getReplies, MOCK_REPLIES)
-      : Promise.resolve({ value: MOCK_REPLIES, live: false }),
+      : Promise.resolve({ value: [] as Reply[], live: false }),
     location.label
       ? Promise.resolve(location.label)
       : reverseGeocode(location.latitude, location.longitude),
   ]);
+
+  // A service that isn't set up reads as nothing, never as sample rows (only the demo has those).
 
   // Work and school events join the dashboard's own calendar, each meeting once. Only onto a
   // live agenda: never mixed into sample events.

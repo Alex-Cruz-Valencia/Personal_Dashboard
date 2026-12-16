@@ -550,6 +550,10 @@
   `DashboardData.issues` and `console.error` it (production too, no bodies or tokens). `SourceNotice` lists them
   with cause and fix; task and calendar cards show `card__error` instead of sample rows. Never add a bare
   `.catch(() => fallback)` to a page read; use `soft()`. Todoist task reads are `cache: "no-store"`.
+- **Setup stages** (2026-12-16, `lib/setup-stage.ts`): a slice that's `off` (not set up) is empty, never sample
+  rows; My day hides its card (the other goes full width) and `SetupHint` names it with a link to Connections.
+  Only the demo (`DashboardData.demo`, "local" | "hosted") shows sample data, under `DemoBanner`. No
+  `DASHBOARD_USER_NAME` → the greeting has no name.
 - `dashboard-data.ts` marks each slice `live` / `mock` (configured but the
   fetch failed — `SourceNotice` under the top row and `StaleTag` show, and
   `Dashboard` keeps those rows out of `AttentionStrip`) / `off` (nothing

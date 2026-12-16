@@ -9,6 +9,33 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Going public, step 2: every setup stage reads honestly
+
+**Problem / trigger** — Someone setting up their own copy connects one service at a time. Between "nothing" (the
+demo) and "everything" (the owner's), the page lied: a service that wasn't set up filled its card with the
+demo's sample tasks and meetings, the attention strip counted those sample rows, the greeting borrowed the
+sample name "Ellis", and the footer said "No more meetings today" with no calendar at all.
+
+**Decision** —
+- A service that isn't set up reads as nothing on the server (never sample rows); only the demo has those.
+- Its card is hidden (`lib/setup-stage.ts`). One card left takes the full width. A quiet line names what's
+  missing ("Todoist isn't connected yet") and links to Settings → Connections, which already lists every
+  service with the variables it needs.
+- The demo (nothing set up) keeps every card and gains a banner: "Sample data. Nothing here is anyone's real
+  day." It links to Connections when run locally and to the repo's README on a hosted (Vercel) demo, whose
+  Settings can't take keys.
+- No name set → "Good evening." The attention strip and the footer's meeting line hide when nothing they read
+  is set up.
+
+**Reasoning** — Hiding keeps My day about the user's real day; setup has one obvious home (Connections) instead
+of a placeholder in every card. The demo is the best pitch for what it does, so it stays, clearly labelled.
+
+**Alternatives considered** — "Connect Todoist →" placeholder cards (shows what's possible, but clutters the
+page you use daily); a sparse real page instead of the demo (a first look would show almost nothing).
+
+**Tradeoffs / open questions** — With only Todoist set up, the all-clear line still mentions replies. The Health
+page wasn't part of this pass.
+
 ## 2026-12-16 — Going public, step 1: MIT license and no personal defaults in the code
 
 **Problem / trigger** — The repo is public, but with no license nobody could legally reuse it, and the owner's own

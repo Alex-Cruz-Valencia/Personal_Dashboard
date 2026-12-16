@@ -331,6 +331,8 @@ export interface WeekDay {
 
 /** Everything one render of the dashboard needs. */
 export interface DashboardData {
+  /** Nothing is set up: every card shows sample data. "hosted" on Vercel, "local" otherwise. */
+  demo?: "local" | "hosted" | null;
   user: UserInfo;
   today: TodayInfo;
   weather: Weather;

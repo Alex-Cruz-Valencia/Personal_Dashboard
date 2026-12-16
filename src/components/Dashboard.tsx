@@ -1,4 +1,6 @@
 import { Fragment } from "react";
+import { DemoBanner, SetupHint } from "./SetupHint";
+import { setupStage } from "@/lib/setup-stage";
 import { shownTheme, use24Hour, type DashboardSettings, type ShownSettings } from "@/lib/settings";
 import { footLeft, footRight } from "@/lib/format";
 import { sceneSky, skyHour } from "@/lib/day-part";
@@ -76,7 +78,8 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
   const waitingList = commsClear ? [] : data.waiting;
   // The all-clear names the channels that were read; a preview without Composio stands in all four.
   const channels = (commsPreview || commsClear) && !data.comms ? CHANNELS.map((c) => c.id) : data.channels;
-  // A failed source shows why, never sample rows that look like yours.
+  // A failed source shows why, never sample rows that look like yours; one that isn't set up has no card.
+  const stage = setupStage(data.sources, data.demo ?? null);
   const calendarCard = (
     <DayCalendar
       headExtra={comms && data.sources.calendar === "live" ? <CalendarAlerts agenda={data.agenda} okShared={data.okConflicts} nowHour={data.today.nowHour} todayIso={data.today.iso} theme={settings.theme} use24={use24} /> : null}
@@ -169,6 +172,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
             </div>
           )}
 
+          {data.demo ? <DemoBanner kind={data.demo} /> : null}
           <SourceNotice issues={data.issues} connectFailed={connectFailed} />
 
           {data.sources.tasks === "live" && !privacy ? (
@@ -176,7 +180,7 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           ) : null}
 
           {/* Sample rows never count as things that need you; the notice above says what's missing. */}
-          {settings.layout === "widgets" && comms ? null : comms ? (
+          {settings.layout === "widgets" && comms ? null : !comms && !data.demo && stage.missing.length === 2 && data.sources.email === "off" ? null : comms ? (
             <MessagesStrip
               messages={messageList}
               channels={channels}
@@ -207,12 +211,13 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
           )}
 
           {settings.layout === "widgets" ? (
+          <>
           <ClarifySwap ai={data.ai}>
             <WidgetGrid
               saved={settings.widgets}
               have={{
-                calendar: data.sources.calendar !== "off",
-                tasks: data.sources.tasks !== "off",
+                calendar: stage.calendar,
+                tasks: stage.tasks,
                 week: data.week !== null,
                 messages: comms || data.sources.email === "live",
                 comms,
@@ -258,21 +263,28 @@ export function Dashboard({ data, settings: chosen, connectFailed = false, comms
               }}
             />
           </ClarifySwap>
+          <SetupHint missing={stage.missing} />
+          </>
           ) : (
           <>
           <ClarifySwap ai={data.ai}>
-          <SplitColumns split={settings.split}>
-            {calendarCard}
-            {taskCard}
-          </SplitColumns>
+          {stage.calendar && stage.tasks ? (
+            <SplitColumns split={settings.split}>
+              {calendarCard}
+              {taskCard}
+            </SplitColumns>
+          ) : stage.calendar || stage.tasks ? (
+            <div className="twocol twocol--solo">{stage.calendar ? calendarCard : taskCard}</div>
+          ) : null}
           </ClarifySwap>
+          <SetupHint missing={stage.missing} />
 
           {data.week ? <WeekStrip days={data.week} use24={use24} gcal={settings.calLook === "google"} /> : null}
           </>
           )}
 
           <Footline
-            left={footLeft(data.agenda, data.today.nowHour)}
+            left={stage.calendar ? footLeft(data.agenda, data.today.nowHour) : ""}
             page="day"
             settings={chosen}
             shownTheme={settings.theme}

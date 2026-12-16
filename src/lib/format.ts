@@ -55,11 +55,13 @@ export function arcPct(h: number, arc: ArcWindow): number {
   return Math.max(0, Math.min(100, ((h - arc.from) / (arc.to - arc.from)) * 100));
 }
 
+/** With no name set (DASHBOARD_USER_NAME), the greeting just leaves it out. */
 export function greetingFor(h: number, name: string): string {
-  if (h < 5) return `Still up, ${name}?`;
-  if (h < 12) return `Good morning, ${name}.`;
-  if (h < 18) return `Good afternoon, ${name}.`;
-  return `Good evening, ${name}.`;
+  const to = name.trim() ? `, ${name.trim()}` : "";
+  if (h < 5) return `Still up${to}?`;
+  if (h < 12) return `Good morning${to}.`;
+  if (h < 18) return `Good afternoon${to}.`;
+  return `Good evening${to}.`;
 }
 
 export function dateLineFor(iso: string): string {
