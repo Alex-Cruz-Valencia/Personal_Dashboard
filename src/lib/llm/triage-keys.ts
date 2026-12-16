@@ -1,4 +1,5 @@
 import type { Nudge, TriageAction, TriageSuggestion } from "@/lib/types";
+import { screenAiLine } from "./summary-guard";
 
 export const TRIAGE_ACTIONS: readonly TriageAction[] = ["archive", "task", "reply", "file", "leave"];
 /** An action by name; "trash" (the old name, in stored profiles and model answers) is now archive. */
@@ -60,9 +61,15 @@ function cleanBody(raw: unknown, now: number): StoredTriage | null {
     if (!action || !id) return null;
     const label = str(s.label, 120);
     const summary = str(s.summary, 140);
-    // Stored before summaries existed: look at it again so the row gets one.
-    if (!summary) return null;
-    return { kind: "reply", at, suggestion: { id, action, reason: str(s.reason, 140), summary, ...(label ? { label } : {}) } };
+    // Stored before summaries existed: look at it again so the row gets one. A summary held back
+    // by the screen stays held, or every render would ask the model again.
+    const held = !summary && s.summaryHeld === true;
+    if (!summary && !held) return null;
+    return {
+      kind: "reply",
+      at,
+      suggestion: { id, action, reason: str(s.reason, 140), ...(summary ? { summary } : { summaryHeld: true }), ...(label ? { label } : {}) },
+    };
   }
   if (r.kind === "clarify") {
     const raw = r.raw;
@@ -88,7 +95,7 @@ function cleanBody(raw: unknown, now: number): StoredTriage | null {
  * untrusted, so only a known action, a short plain reason and a plain-text draft are kept; a nudge
  * with no usable draft is still a nudge, just without the text.
  */
-export function parseNudge(text: string): Nudge | null {
+export function parseNudge(text: string, source = ""): Nudge | null {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
@@ -100,7 +107,8 @@ export function parseNudge(text: string): Nudge | null {
   }
   const action = raw.action === "nudge" || raw.action === "let_go" ? raw.action : null;
   if (!action) return null;
-  const reason = typeof raw.reason === "string" ? raw.reason.replace(/\s+/g, " ").trim().slice(0, 140) : "";
+  // `source` is my own sent message; the reason is screened against it like triage's (summary-guard).
+  const reason = screenAiLine(typeof raw.reason === "string" ? raw.reason.replace(/\s+/g, " ").trim().slice(0, 140) : "", source);
   const draft =
     action === "nudge" && typeof raw.draft === "string"
       ? raw.draft.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 1500)

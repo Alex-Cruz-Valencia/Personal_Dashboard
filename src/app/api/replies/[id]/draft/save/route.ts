@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { saveReplyDraft } from "@/lib/google/gmail";
 import { guardAi, validMessageId } from "@/lib/llm/guard";
+import { findPlaceholders, placeholderMessage } from "@/lib/draft-placeholders";
 
 const MAX_TEXT = 8_000;
 
@@ -14,6 +15,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/replies/[id
   const payload = (await request.json().catch(() => ({}))) as { text?: unknown };
   const text = typeof payload.text === "string" ? payload.text.trim() : "";
   if (!text || text.length > MAX_TEXT) return NextResponse.json({ error: "Nothing to save." }, { status: 400 });
+  // A draft with [placeholders] left in it is one click from sending half-written (C74).
+  const spots = findPlaceholders(text);
+  if (spots.length) {
+    return NextResponse.json({ error: placeholderMessage(spots), placeholders: spots.map((p) => p.text) }, { status: 422 });
+  }
 
   try {
     return NextResponse.json(await saveReplyDraft(id, text));
