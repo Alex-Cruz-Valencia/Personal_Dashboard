@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { DraftGaps } from "./DraftGaps";
+import { findPlaceholders } from "@/lib/draft-placeholders";
 import { attentionChips, buildAttention, compactSpan, type AttentionChip, type AttentionItem } from "@/lib/attention";
 import type { DeadlineRisk } from "@/lib/deadline-risk";
 import { dismissConflict, useDismissedConflicts } from "@/lib/conflict-state";
@@ -271,6 +273,8 @@ function NudgeDraft({
   const [phase, setPhase] = useState<"ready" | "saving" | "saved">("ready");
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const spots = findPlaceholders(text);
   const save = async () => {
     setPhase("saving");
     setError(null);
@@ -299,12 +303,15 @@ function NudgeDraft({
         maxLength={8000}
         aria-label="Follow-up draft"
         placeholder="Write a short follow-up"
+        ref={area}
+        aria-invalid={spots.length ? true : undefined}
         disabled={phase !== "ready"}
         onChange={(e) => {
           setText(e.target.value);
           onEdit();
         }}
       />
+      {phase === "saved" ? null : <DraftGaps spots={spots} textarea={area} />}
       <p className="rq__hint">AI draft. Read it before you send; nothing is sent from here.</p>
       <div className="rq__actions">
         {phase === "saved" && url ? (
@@ -312,7 +319,7 @@ function NudgeDraft({
             Saved. Open in Gmail drafts
           </a>
         ) : (
-          <button type="button" className="rq__btn rq__btn--primary" disabled={phase === "saving" || !text.trim()} onClick={save}>
+          <button type="button" className="rq__btn rq__btn--primary" disabled={phase === "saving" || !text.trim() || spots.length > 0} onClick={save}>
             {phase === "saving" ? "Saving…" : "Save to Gmail drafts"}
           </button>
         )}

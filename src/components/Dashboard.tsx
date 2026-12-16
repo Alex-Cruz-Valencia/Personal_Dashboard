@@ -23,6 +23,8 @@ import { EventAlerts } from "./EventAlerts";
 import { EventDetailProvider } from "./EventDetail";
 import { Footline } from "./Footline";
 import { AmbientClock } from "./Ambient";
+import { glanceSource } from "@/lib/ambient-glance";
+import { SinceLastLook } from "./SinceLastLook";
 import { HelloCard } from "./HelloCard";
 import { TaskDetailProvider } from "./TaskDetail";
 import { ReviewPrompt } from "./ReviewPrompt";
@@ -182,7 +184,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
                   ) : null
                 }
               >
-                <AmbientClock today={data.today} weather={data.weather} use24={use24} theme={settings.theme} frozen={frozen} settings={settings}>
+                <AmbientClock today={data.today} weather={data.weather} use24={use24} theme={settings.theme} frozen={frozen} settings={settings} glance={glanceSource(data, settings.ambientGlance)}>
                   <ClockCard
                     today={data.today}
                     use24={use24}
@@ -202,6 +204,28 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
 
           {data.demo ? <DemoBanner kind={data.demo} /> : null}
           <SourceNotice issues={data.issues} connectError={connectError} googleEnding={data.googleEnding ?? null} />
+          {/* Ids and times only, from live slices; previews and the demo aren't real rows to compare. */}
+          <SinceLastLook
+            todayIso={data.today.iso}
+            timeZone={data.today.timezone}
+            use24={use24}
+            off={privacy || Boolean(data.demo)}
+            messages={
+              commsPreview || commsClear
+                ? null
+                : comms
+                  ? messageList.map((m) => m.key)
+                  : data.sources.email === "live"
+                    ? data.replies.map((r) => r.id ?? r.subject)
+                    : null
+            }
+            events={
+              data.sources.calendar === "live"
+                ? data.agenda.filter((e) => e.end - e.start < 12).map((e) => ({ key: e.id ?? `n:${e.name}`, start: e.start, end: e.end }))
+                : null
+            }
+            tasks={data.sources.tasks === "live" ? data.tasks.map((t) => t.id ?? `n:${t.name}`) : null}
+          />
 
           {data.sources.tasks === "live" && !privacy ? (
             <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} />
