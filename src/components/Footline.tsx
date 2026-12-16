@@ -6,6 +6,7 @@ import type { PageId, PlaceId } from "@/lib/settings-registry";
 import { ConnectionsLink } from "./ConnectionsLink";
 import { SettingsPanel } from "./SettingsPanel";
 import { CommandMenu } from "./CommandMenu";
+import { features } from "@/lib/config";
 import "./page-shell.css";
 
 interface FootlineProps {
@@ -39,7 +40,7 @@ export function Footline({ left, page, here, settings, shownTheme, health, stamp
         {stamp ? <span key={stamp} className="footline__stamp"><i aria-hidden />{stamp}</span> : null}
         <SettingsPanel settings={settings} shownTheme={shownTheme} page={page} here={here} />
       </div>
-      <CommandMenu settings={settings} page={page} />
+      <CommandMenu settings={settings} page={page} healthPage={features.health} />
     </footer>
   );
 }

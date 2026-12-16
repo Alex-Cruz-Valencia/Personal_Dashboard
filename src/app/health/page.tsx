@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { HealthDashboard } from "@/components/health/HealthDashboard";
 import { HealthPrivate } from "@/components/health/HealthPrivate";
@@ -25,6 +26,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HealthPage({ searchParams }: PageProps<"/health">) {
   const [sp, cookieStore] = await Promise.all([searchParams, cookies(), syncKeys()]);
+  if (!features.health) notFound();
   const settings = parseSettings(sp, {
     dayStart: config.arcFrom, dayEnd: config.arcTo, weatherStart: config.arcFrom,
     ...readStoredSettings(cookieStore.get(PREFS_COOKIE)?.value),

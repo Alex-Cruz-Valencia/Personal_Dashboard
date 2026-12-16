@@ -51,3 +51,8 @@ test("every registry setting is reachable, and shared labels appear once", () =>
     if (!twin) expect(ids.has(id)).toBe(true);
   }
 });
+
+test("the Health page entry is left out where Health isn't set up", () => {
+    expect(buildCommands(DEFAULT_SETTINGS, {}, "day", false).some((c) => c.id === "page:health")).toBe(false);
+    expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true).some((c) => c.id === "page:health")).toBe(true);
+});

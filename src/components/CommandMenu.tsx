@@ -17,7 +17,7 @@ export const openCommandMenu = () => window.dispatchEvent(new Event(OPEN_EVENT))
  * setting, or set a choice in place ("dark" → Theme: Dark, with Undo). A native modal dialog with a
  * combobox: ↑↓ move, Enter runs, Escape closes, focus returns where it was.
  */
-export function CommandMenu({ settings, page }: { settings: DashboardSettings; page: PageId }) {
+export function CommandMenu({ settings, page, healthPage }: { settings: DashboardSettings; page: PageId; healthPage: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function CommandMenu({ settings, page }: { settings: DashboardSettings; p
     };
   }, []);
 
-  return open ? <Menu settings={settings} page={page} onClose={() => setOpen(false)} /> : null;
+  return open ? <Menu settings={settings} page={page} healthPage={healthPage} onClose={() => setOpen(false)} /> : null;
 }
 
 /**
@@ -59,7 +59,7 @@ function flashRow(id: string) {
   window.setTimeout(tick, 0);
 }
 
-function Menu({ settings, page, onClose }: { settings: DashboardSettings; page: PageId; onClose: () => void }) {
+function Menu({ settings, page, healthPage, onClose }: { settings: DashboardSettings; page: PageId; healthPage: boolean; onClose: () => void }) {
   const router = useRouter();
   const query = Object.fromEntries(useSearchParams());
   const ref = useRef<HTMLDialogElement>(null);
@@ -68,7 +68,7 @@ function Menu({ settings, page, onClose }: { settings: DashboardSettings; page: 
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   // Built once per opening: the page re-renders after a change, and a reopened menu reads it fresh.
-  const all = useMemo(() => buildCommands(settings, query, page), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => buildCommands(settings, query, page, healthPage), []); // eslint-disable-line react-hooks/exhaustive-deps
   const results = searchCommands(all, text);
   const at = Math.min(active, Math.max(0, results.length - 1));
 

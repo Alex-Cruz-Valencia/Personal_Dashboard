@@ -4,15 +4,13 @@ The full technical reference: every integration, endpoint and deployment detail.
 
 ## Overview
 
-A personal morning dashboard — weather, a day timeline, tasks, a plan for the
-day's open time and unanswered mail at a glance, plus a one-line "shape of
-the day" note. Next.js (App Router) +
-TypeScript + Tailwind v4.
+A personal morning dashboard: weather, today's calendar beside today's tasks, the messages that need a
+reply, and a one-line note on the shape of the day. Next.js (App Router), TypeScript and Tailwind v4.
 
-The UI is a pixel-for-pixel reproduction of the Claude Design source
-*"Morning Dashboard v2.dc.html"*. The design's stylesheet is ported verbatim
-into [`src/app/globals.css`](../src/app/globals.css) — treat it as the visual
-spec.
+The UI began as a reproduction of a Claude Design file, and its class names and stylesheet structure are
+still the base of [`src/app/globals.css`](../src/app/globals.css). Since late October 2026 it deliberately
+departs from that reference (new palettes, layouts and settings); [DESIGN_LOG.md](../DESIGN_LOG.md)
+records each change and why.
 
 ## Quick start
 
@@ -25,6 +23,9 @@ Open <http://localhost:3000>. With no configuration it renders the reference
 design with frozen mock data (**demo mode**).
 
 ## Health page
+
+The page exists only on a deployment with Health set up: `HEVY_API_KEY`, FatSecret credentials, or
+your health preferences (`NEXT_PUBLIC_HEALTH_REST_DAYS` / `NEXT_PUBLIC_NUTRITION_GOALS`). Without one, `/health` is a 404 and the command menu leaves it out.
 
 Use the calendar (**My day**) and heart (**Health**) icons in the narrow
 left navigation to switch between the morning dashboard and `/health`.

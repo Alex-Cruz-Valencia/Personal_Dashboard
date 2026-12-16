@@ -9,6 +9,33 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Going public: the owner's settings become everyone's defaults; Health only where it's set up
+
+**Problem / trigger** — A newcomer's first screen used defaults nobody had chosen in a while: the system theme,
+97% card opacity, and the full temperature-curve top card. The owner's day-to-day setup (Daylight theme, solid
+cards, the Simple top row, comfortable density) is the one that has actually been lived with. Separately, the
+Health page was reachable on the public demo, where it showed "Diary not available" and sample training: a
+personal feature that only made sense with the owner's Hevy and FatSecret accounts.
+
+**Decision** —
+- `DEFAULT_SETTINGS` now matches the owner's choices: theme Daylight ("timed"), card opacity Solid, top row
+  Simple. Density was already Comfortable and every other Appearance and Scenery default already matched.
+- The Health page exists only where it's set up (`features.health`: Hevy, FatSecret, or the owner's health
+  preferences, which the private deployment has even though its Hevy key lives only locally).
+  Elsewhere `/health` is a 404 and the command menu leaves it out. The owner's deployment is unchanged.
+
+**Reasoning** — Defaults are a product decision: the tested, used configuration is a better first impression
+than a neutral one. Hiding Health instead of filling it with sample data keeps the public pitch about the
+morning page and avoids showing a half-working page.
+
+**Alternatives considered** — Sample nutrition and training for the demo's Health page (more mock data to keep
+honest for a feature most people won't set up); hiding Health only on the hosted demo (a fresh copy would still
+show an empty page).
+
+**Tradeoffs** — Anyone who never changed these three settings sees the new defaults on their next load; a saved
+choice in the settings cookie still wins. Daylight depends on the weather's sunrise and sunset, which the demo
+and any copy with weather have.
+
 ## 2026-12-16 — Going public, steps 3–5 and 7: a guide, a checklist, a README for strangers
 
 **Problem / trigger** — The README was written for its owner: integration "phases" in build order, file

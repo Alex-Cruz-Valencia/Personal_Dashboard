@@ -128,7 +128,7 @@ export interface DashboardSettings {
  * rarely apply in practice (see the `weatherStart` note there too).
  */
 export const DEFAULT_SETTINGS: DashboardSettings = {
-  theme: "system",
+  theme: "timed",
   lightPalette: "daylight",
   look: "clean",
   calLook: "dashboard",
@@ -137,7 +137,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   surface: "solid",
   motion: "on",
   background: "scene",
-  cardOpacity: "subtle",
+  cardOpacity: "solid",
   glassOpacity: "frosted",
   skyTheme: "time",
   lightSky: "blue",
@@ -145,7 +145,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   skyPart: "auto",
   skyWeather: "auto",
   pastEvents: "hide",
-  topRow: "unified",
+  topRow: "simple",
   noteStyle: "timely",
   dayStart: 6,
   dayEnd: 22,
