@@ -1,4 +1,5 @@
 import type { Project, Section } from "@/lib/types";
+import { screenAiLine } from "./summary-guard";
 
 /**
  * Clarify's prompt and the checks on what comes back. Pure (no server imports), so it is tested
@@ -279,7 +280,7 @@ export function parseClarify(
       end: endTime,
       priority: p === 1 || p === 2 || p === 3 || p === 4 ? p : 4,
       label,
-      reason: oneLine(r.reason, 140),
+      reason: screenAiLine(oneLine(r.reason, 140), [item.from ?? "", item.title, item.body].join("\n")),
       ask: finalRound(item) ? null : parseAsk(r.ask),
       sectionId: isTask && projectId ? findSection(r.section, projectId, choices.sections ?? []) : null,
       taskLabels: isTask ? pickLabels(r.labels, taskLabelByName) : [],

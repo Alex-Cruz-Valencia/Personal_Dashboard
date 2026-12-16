@@ -46,6 +46,8 @@ interface Props {
   onSubmit: () => void;
   onCancel?: () => void;
   submitLabel: string;
+  /** A second, quieter way to add (e.g. "Add task only" beside "Add task and archive"). */
+  alt?: { label: string; onClick: () => void };
   /** Inbox isn't an answer here (Clarify): it's left off the list and the chip asks for a project. */
   needsProject?: boolean;
   /** Labels the task already has, which stay (shown checked, not removable here). */
@@ -69,6 +71,7 @@ export function TaskComposer({
   onSubmit,
   onCancel,
   submitLabel,
+  alt,
   needsProject,
   fixedLabels = [],
   recurring,
@@ -297,6 +300,11 @@ export function TaskComposer({
           {onCancel ? (
             <button type="button" className="tcomp__cancel" disabled={busy} onClick={onCancel}>
               Cancel
+            </button>
+          ) : null}
+          {alt ? (
+            <button type="button" className="tcomp__cancel" disabled={off || !ready || busy} onClick={alt.onClick}>
+              {alt.label}
             </button>
           ) : null}
           <button type="button" className="tcomp__add" disabled={off || !ready} onClick={onSubmit} title={needsProject && !v.projectId ? "Choose a project first" : "Enter"}>

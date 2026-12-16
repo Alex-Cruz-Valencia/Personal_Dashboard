@@ -18,15 +18,20 @@ import { ClockCard } from "./ClockCard";
 import { DayCalendar } from "./DayCalendar";
 import { FocusProvider } from "./Focus";
 import { EventAlerts } from "./EventAlerts";
+import { TabTitle } from "./TabTitle";
 import { EventDetailProvider } from "./EventDetail";
 import { Footline } from "./Footline";
 import { AmbientClock } from "./Ambient";
+import { glanceSource } from "@/lib/ambient-glance";
+import { SinceLastLook } from "./SinceLastLook";
 import { HelloCard } from "./HelloCard";
 import { TaskDetailProvider } from "./TaskDetail";
 import { ReviewPrompt } from "./ReviewPrompt";
 import { cardError, SourceNotice } from "./SourceNotice";
 import type { GoogleErrorHelp } from "@/lib/google/sign-in-help";
 import { TaskList } from "./TaskList";
+import { HighlightProvider } from "./Highlight";
+import { NO_HIGHLIGHTS } from "@/lib/highlight";
 import { TopUnified } from "./TopUnified";
 import { UndoToast } from "./UndoToast";
 import { WeatherCard } from "./WeatherCard";
@@ -111,6 +116,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
   );
   return (
     <PrivacyProvider on={privacy}>
+    <HighlightProvider value={{ todayIso: data.today.iso, highlights: data.highlights ?? NO_HIGHLIGHTS, enabled: data.sources.tasks === "live" && !privacy }}>
     <FocusProvider nowHour={data.today.nowHour} hideName={privacy}>
     <EventDetailProvider
       use24={use24}
@@ -162,7 +168,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
                   ) : null
                 }
               >
-                <AmbientClock today={data.today} weather={data.weather} use24={use24} theme={settings.theme} frozen={frozen} settings={settings}>
+                <AmbientClock today={data.today} weather={data.weather} use24={use24} theme={settings.theme} frozen={frozen} settings={settings} glance={glanceSource(data, settings.ambientGlance)}>
                   <ClockCard
                     today={data.today}
                     use24={use24}
@@ -182,6 +188,28 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
 
           {data.demo ? <DemoBanner kind={data.demo} /> : null}
           <SourceNotice issues={data.issues} connectError={connectError} googleEnding={data.googleEnding ?? null} />
+          {/* Ids and times only, from live slices; previews and the demo aren't real rows to compare. */}
+          <SinceLastLook
+            todayIso={data.today.iso}
+            timeZone={data.today.timezone}
+            use24={use24}
+            off={privacy || Boolean(data.demo)}
+            messages={
+              commsPreview || commsClear
+                ? null
+                : comms
+                  ? messageList.map((m) => m.key)
+                  : data.sources.email === "live"
+                    ? data.replies.map((r) => r.id ?? r.subject)
+                    : null
+            }
+            events={
+              data.sources.calendar === "live"
+                ? data.agenda.filter((e) => e.end - e.start < 12).map((e) => ({ key: e.id ?? `n:${e.name}`, start: e.start, end: e.end }))
+                : null
+            }
+            tasks={data.sources.tasks === "live" ? data.tasks.map((t) => t.id ?? `n:${t.name}`) : null}
+          />
 
           {data.sources.tasks === "live" && !privacy ? (
             <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} />
@@ -194,6 +222,9 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
               channels={channels}
               canTask={data.canAddTasks && !privacy}
               todayIso={data.today.iso}
+              timeZone={data.today.timezone}
+              dayStart={settings.dayStart}
+              use24={use24}
               waiting={waitingList}
               nudges={data.nudges}
               aiDraft={data.ai && !privacy}
@@ -240,6 +271,9 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
                     channels={channels}
                     canTask={data.canAddTasks && !privacy}
                     todayIso={data.today.iso}
+                    timeZone={data.today.timezone}
+                    dayStart={settings.dayStart}
+                    use24={use24}
                     waiting={waitingList}
                     nudges={data.nudges}
                     aiDraft={data.ai && !privacy}
@@ -303,12 +337,24 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
           <UndoToast />
           <PrivacyControl on={privacy} />
           {data.sources.calendar === "live" ? <EventAlerts agenda={data.agenda} today={data.today} use24={use24} /> : null}
+          {/* The demo has nothing live to glance at, so its tab keeps the page's own title. */}
+          {data.demo ? null : (
+            <TabTitle
+              mode={settings.tabTitle}
+              privacy={privacy}
+              agenda={data.sources.calendar === "live" ? data.agenda : null}
+              tasks={data.sources.tasks === "live" ? data.tasks : null}
+              today={data.today}
+              frozen={data.today.preview === true}
+            />
+          )}
           </div>
           </div>
         </div>
       </TaskDetailProvider>
     </EventDetailProvider>
     </FocusProvider>
+    </HighlightProvider>
     </PrivacyProvider>
   );
 }

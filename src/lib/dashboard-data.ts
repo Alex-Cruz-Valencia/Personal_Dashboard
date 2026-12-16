@@ -17,6 +17,8 @@ import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
+import { NO_HIGHLIGHTS } from "./highlight";
+import { readHighlights } from "./highlight-store";
 import { mergeAgendas } from "./calendar-merge";
 import { getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, getWorkMail, type ExtraCalendar } from "./composio/data";
 import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents } from "./google/calendar";
@@ -215,7 +217,7 @@ export async function getDashboardData(
   const { soft } = log;
   // When Claude last used the dashboard's MCP; only worth a read when it's set up.
   const chatOn = Boolean(oauthConfig());
-  const mcpLast: Promise<McpCall | null> = config.mcp.token || chatOn ? soft("store", "MCP last used", readMcpLastCall(), null) : Promise.resolve(null);
+  const mcpLast: Promise<McpCall | null> = config.mcp.token || config.mcp.readToken || chatOn ? soft("store", "MCP last used", readMcpLastCall(), null) : Promise.resolve(null);
   const chatGrant = chatOn ? soft("store", "Claude chat sign-in", readGrant(), null) : Promise.resolve(null);
 
   // The week strip reads the next six days on its own, in parallel. A failure there
@@ -259,6 +261,10 @@ export async function getDashboardData(
     ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
     : Promise.resolve([] as string[]);
 
+  // The day's one thing, picked on any device; a store that can't be read shows none (and says so).
+  const highlights = use.todoist
+    ? soft("store", "Today's one thing", readHighlights(today.iso), NO_HIGHLIGHTS)
+    : Promise.resolve(NO_HIGHLIGHTS);
   // The count on the Clarify button; a source that fails isn't counted, and says so.
   const clarifyCounts = Promise.all([
     use.todoist ? soft("todoist", "Clarify (Inbox tasks)", getInboxTasks(location.timezone).then((t) => t.length), null) : null,
@@ -332,6 +338,10 @@ export async function getDashboardData(
         })
       : null;
 
+  // The note points at the pick when there is one (read alongside everything above).
+  const picked = (await highlights).today;
+  const notePick = { ...noteOpts, highlight: picked };
+
   // After wind-down the note is a fixed line — no AI call (it would point
   // at work).
   const summary = features.anthropic && today.nowHour < windDown
@@ -347,11 +357,12 @@ export async function getDashboardData(
             tasks: tasks.value,
             agenda: agenda.value,
             style: prefs.noteStyle,
+            highlight: picked && tasks.value.some((t) => t.id === picked.taskId) ? picked.name : undefined,
           }),
-        deterministicDayNote(today.nowHour, tasks.value, agenda.value, noteOpts),
+        deterministicDayNote(today.nowHour, tasks.value, agenda.value, notePick),
       )
     : {
-        value: deterministicDayNote(today.nowHour, tasks.value, agenda.value, noteOpts),
+        value: deterministicDayNote(today.nowHour, tasks.value, agenda.value, notePick),
         live: false,
       };
 
@@ -409,6 +420,7 @@ export async function getDashboardData(
     comms,
     channels,
     okConflicts: await okConflicts,
+    highlights: await highlights,
     arc,
     weatherArc,
     sources,
@@ -453,6 +465,7 @@ function connectionsView(issues: SourceIssue[], off: readonly ConnectionKey[], l
     health: connectionsHealth(list, issues),
     mcp: mcpStatus({
       token: Boolean(config.mcp.token),
+      readToken: Boolean(config.mcp.readToken),
       remote: config.mcp.remote,
       onVercel: Boolean(process.env.VERCEL),
       writes: config.mcp.writes,

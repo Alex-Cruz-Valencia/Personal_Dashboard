@@ -37,13 +37,21 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
-### B-17. Add the Docker release workflow
+### B-18. Add the Docker release workflow
 - **Problem:** the image release workflow (C57) couldn't be pushed: the GitHub sign-in used for it lacks
   the `workflow` scope. Until it lands, no image is published to GHCR, and Compose builds the checkout.
 - **To do:** run `gh auth refresh -h github.com -s workflow`, then add the YAML from
   [SETUP.md → Run with Docker → Releases](docs/SETUP.md#run-with-docker) as
   `.github/workflows/release-image.yml`, cut `v0.1.0`, and make the GHCR package public.
 - **Effort:** S.
+
+### B-17. Later: the rest of the presets, and a Snoozed view
+- **Problem:** Later (2026-12-16) covers fixed times. The research sweep (C28) also proposed "After my
+  next meeting", "Before my next meeting with this sender", a "Snoozed (n)" list of everything put off,
+  and an "Also archive the email?" offer when a task made from one is completed.
+- **Why later:** the meeting presets need calendar matching against senders; the list and the
+  completion offer are nice to have once the basic snooze has been lived with.
+- **Effort:** M.
 
 ### B-16. Settings → Connections: what phase 1 left
 - **Problem:** Hevy, FatSecret and Notion have no per-browser switch (they aren't read through

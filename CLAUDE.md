@@ -209,6 +209,15 @@
     left out) as muted text "Work · School · Personal". No chips or logos (owner found them distracting). Same
     bar height; a one-time settle when the last row clears in the tab. Taller widgets add a centered check.
     `?comms=clear` previews it without touching real messages.
+  - **Later, task+archive, safer AI** (2026-12-16): Later is a split button (`lib/later.ts`, pure, tested): one
+    click = tomorrow at `settings.dayStart`, ▾ for This afternoon / Tonight / Next week, toast states the real
+    return time (`laterToast`). Snoozes are hide id → epoch ms on the server (`later-store.ts`: Redis
+    `dashboard:later` or `.data/later.json`; `GET|POST /api/messages/later`, `rejectCrossSite`, `validLaterKey`,
+    `validUntil`), mirrored in localStorage `dashboard_later` (`laterReply`/`cancelLater`/`syncLater` in
+    `reply-state.ts`); sample rows stay local. An ended snooze shows "Back from Later" at the top for 2 days
+    (`useReturnedIds`). Email "Make task" offers "Add task and archive" (archives the thread, undoable) and
+    "Add task only"; the description links back. AI never gets a one-click archive for a real person's mail
+    (`oneClickAllowed` in `lib/triage-safety.ts`, used by `ReplyQueue`); fail toward "person".
   - **Waiting on others** (`lib/waiting.ts` `pickWaiting`, `getWaiting()` in `gmail.ts`, `DashboardData.waiting`):
     sent threads with my message last, 2–21 days old, that asked something. The chip opens `WaitingList`;
     Later/Done reuse the reply snooze (thread ids), with undo. Gmail reads only.
@@ -281,6 +290,22 @@
   **Claude first, the `LLM_*` model as backup:** entries Claude saves carry `by: "claude"`. The dashboard's own model fills
   gaps at once but saves only through `writeFallback` (`triage-store.ts`), which never overwrites a Claude entry;
   `get_ai_work` treats an unmarked entry as still pending, so Claude replaces it on its next run.
+- **AI line screen + draft placeholders** (2026-12-16, C73/C74): `lib/llm/summary-guard.ts` (pure) drops a model summary
+  or reason with a phone/link/address the message lacks, urgent security/payment words, or (summaries) a repeat of the
+  preview; used by `parseTriage`, `parseNudge(text, source)`, `parseClarify`'s reason and `attachTriage` (against the row's
+  own text). A held summary is stored as `summaryHeld` so it isn't re-asked. The row's "AI" kicker reads "AI summary · may
+  be wrong" (`AI_LINE_NOTE`). `lib/draft-placeholders.ts` (`findPlaceholders`) blocks saving a draft with `[…]`, `{name}`,
+  TODO and the like: `DraftGaps` lists them under both draft editors and `/draft/save` answers 422. Any new AI text line
+  or draft save goes through these.
+- **MCP access log + read token** (2026-12-16, C66): `route.ts` wraps each tool (`watched`) and appends a content-free
+  entry (`lib/mcp/access-log.ts` pure: time, tool, `via` token/read/chat, ok, `write`, a Todoist write's `taskId`) to
+  `access-log-store.ts` (Redis list `dashboard:mcp:log`, 200, 14 days, or `.data/mcp-log.json`). Settings → Connections
+  shows the last 20 (`McpCallLog`, `loadMcpLog`). `DASHBOARD_MCP_READ_TOKEN` → `via: "read"`, checked before the main token,
+  and `toolsFor("read")` is reads only. Never log arguments, results or text.
+- **Export / import** (2026-12-16, C82, About & advanced → `BackupRow.tsx`, pure `lib/backup.ts`): one JSON of the
+  `dashboard_prefs` settings plus the `LOCAL_PARTS` localStorage keys. Import checks each part with its own parser,
+  previews changes in words (never stored keys), merges (never removes), reloads, and offers Undo from sessionStorage
+  `dashboard_import_undo`. A new `dashboard_*` key the page reads gets a `LOCAL_PARTS` entry with a check.
 - **Learning loop** (2026-12-11, `lib/llm/ai-feedback.ts` pure, `ai-feedback-store.ts`, `/api/ai/feedback`, client
   `lib/ai-feedback-client.ts`, UI `AiLearned.tsx`):
   - **What's recorded.** Acting on a Clarify or Messages suggestion records kept, or a correction (`{source, item, suggested, chosen}`).
@@ -400,6 +425,23 @@
   takes over the task card like Clarify. Before `settings.windDown` it's "morning" (overdue tasks, Today
   first); from then it's "night" (all open tasks, Tomorrow first). Opened by the banner or the Overdue
   chip; Later hides the banner until the next `<date>:<mode>`, in localStorage `dashboard_review_later`.
+- **Today's one thing** (2026-12-16, `lib/highlight.ts` pure, `highlight-store.ts`, `POST /api/highlight`, `Highlight.tsx`):
+  the Day review's end asks for today's (morning) or tomorrow's (night) one thing (`highlightChoices`, `HighlightPick`).
+  Stored per date for every device (Redis `dashboard:highlight:<date>`, 3 days, or `.data/highlights.json`): task id +
+  name only, never written to Todoist; Undo on every change. `DashboardData.highlights` {today, tomorrow} (privacy keeps
+  ids, not names). `HighlightPin` sits above the task list; the task menu has Make it / Clear today's one thing; the day
+  note names it (`DayNoteOptions.highlight`, the AI note's `highlight`); MCP `get_today` returns `highlight` / `nextUp`.
+  No pick → "Next up": `pickNextUp`/`nextUpReason` beside `rankTasks` in `lib/mcp/focus.ts` ("Overdue 2 days",
+  "Deadline today · fits the 45-min gap"; gaps over `MAX_NAMED_GAP` aren't named), hidden after wind-down. It names a
+  gap, never books one. `THIRD_PARTY_NOTE` lives in `mcp/note.ts` (re-exported by `views.ts`) so focus and views don't import each other.
+- **Overdue group + tab title** (2026-12-16): `TaskList` splits late rows into a foldable "Overdue N" group above today's
+  (`splitOverdue` in `lib/overdue-group.ts`, oldest first; open state in localStorage `dashboard_overdue_open`, open by default).
+  Its header has "Reschedule all to today" (PATCH `date` per task, one `offerUndo` via `revertPatch`) and "One by one"
+  (opens the morning Day review); both hidden in privacy mode or when tasks aren't live. `TabTitle.tsx` writes
+  `tabGlance()` (`lib/tab-title.ts`: "Event in 12m · 2 due · 1 late") to `document.title` on the minute tick
+  (`useNowSeconds(…, 60)`), re-applying it when Next rewrites `<title>`. ⚙ Privacy → Tab title (`settings.tabTitle`,
+  `?tabtitle=counts|names|off`, default counts); privacy mode forces counts; a non-live source adds no part; the demo keeps
+  its title; it stands aside while a Focus session exists (Focus owns the title).
 - **Planning:** task rows are draggable onto `DayCalendar` while the calendar is live (`lib/task-drag.ts`
   holds the task, since drag data is hidden until drop). A drop is `POST /api/events` with `taskId`,
   which tags the event `[todoist:<id>]`; `blockedTasks()` reads that back for the row's "on calendar".
@@ -454,6 +496,16 @@
 - **Ambient** (`Ambient.tsx`): a full-screen clock over the sky (`WeatherScene` page variant with
   `fenced={false}` so meteors aren't cut out), opened by clicking the clock (`AmbientClock`, Enter/Space
   too; no button on the page); any key/click exits.
+  **Glance line** (2026-12-16, pure `lib/ambient-glance.ts`, `glanceSource(data, choice)` → `AmbientClock glance`): next
+  event as relative time + the `attentionChips()` total ("3 need you", minus "It's fine"/snoozed, as the strip counts).
+  Each half only from live data, never the demo. ≤`NEAR_MINUTES` (10) to a start it steps up statically (bold, larger,
+  accent bar; no motion or sound). Tapping the event opens `EventDetail` at the clock; the count focuses `section.attn`;
+  elsewhere exits. ⚙ Privacy → Ambient glance (`settings.ambientGlance`, `?glance=names|times|off`). `?now=` freezes Ambient.
+- **Since you last looked** (2026-12-16, pure `lib/since-last-look.ts`, `SinceLastLook.tsx` under `SourceNotice`):
+  localStorage `dashboard_last_look` holds the last-visible time and FNV hashes of message keys, event keys with
+  start/end, and open task ids — never content. Back after ≥30 min (≤3 days): one dismissible line, "Since 2:10pm:
+  2 new messages, 1 event moved, 3 tasks done or moved." (or "nothing new"). Live slices only; events/tasks same day
+  only; on tab return it waits for the refresh (8s max). Off in privacy mode and the demo.
 - **Top row (2026-10-30):** `settings.topRow` — "simple" is the default since 2026-12-16; "unified" (`TopUnified`: one
   scenic card with greeting, clock, a one-line weather summary and the day's temperature
   curve as a full-width band, sun/moon included) or "classic" (`HelloCard` + `WeatherCard`),
@@ -583,7 +635,7 @@
   `/app/.data`) sets `DASHBOARD_STANDALONE=true`, the only switch for `output: "standalone"` in `next.config.ts`, so Vercel
   builds are unchanged. `docker-compose.yml`: `.env.local` at runtime, port on 127.0.0.1, optional `redis` profile
   (Redis + serverless-redis-http, since the app speaks Upstash REST). The GHCR release workflow (amd64+arm64 on `v*.*.*`
-  tags only) is pending, its YAML in SETUP.md (BACKLOG B-17); cutting a release is in SETUP.md "Run with Docker". Never bake secrets or
+  tags only) is pending, its YAML in SETUP.md (BACKLOG B-18); cutting a release is in SETUP.md "Run with Docker". Never bake secrets or
   `.env*` into the image (`.dockerignore`). README's Deploy button prompts only `DASHBOARD_TIMEZONE` (never keys: the
   deployment isn't locked yet) and provisions Upstash via `stores` (`upstash` / `upstash-kv`). A file read at runtime
   outside `.data` must be traced into standalone; check `docker build` when adding one. Route files export only

@@ -9,6 +9,7 @@
  */
 
 import type { Reply, TriageSuggestion, Urgency } from "./types";
+import { screenAiLine, screenSummary } from "./llm/summary-guard";
 
 export type Channel = "slack" | "work" | "school" | "personal";
 
@@ -104,7 +105,8 @@ export function fromReplies(replies: Reply[]): Message[] {
 /**
  * Background triage onto rows: the personal inbox by Gmail message id, the other channels by
  * `Message.key`. Triage's actions map onto what each row offers: file and archive become Archive
- * on email and Mark read on Slack, since those are the row's ways to clear it.
+ * on email and Mark read on Slack, since those are the row's ways to clear it. The AI's lines
+ * pass `summary-guard` against the row's own text.
  */
 export function attachTriage(messages: Message[], triage: Record<string, TriageSuggestion | null>): Message[] {
   return messages.map((m) => {
@@ -114,7 +116,12 @@ export function attachTriage(messages: Message[], triage: Record<string, TriageS
     const clear: MessageAction = m.channel === "slack" ? "read" : "archive";
     const action: MessageAction | "leave" =
       t.action === "reply" || t.action === "task" ? t.action : t.action === "leave" ? "leave" : clear;
-    return { ...m, suggestion: { action, reason: t.reason, ...(t.summary ? { summary: t.summary } : {}) } };
+    // Checked again against what the row actually shows (C73): stored lines may predate the
+    // screen, and a summary that repeats the preview adds nothing.
+    const shown = [m.from, m.where, m.text].join("\n");
+    const reason = screenAiLine(t.reason, shown);
+    const summary = t.summary ? screenSummary(t.summary, shown, `${m.where} ${m.text}`) : "";
+    return { ...m, suggestion: { action, reason, ...(summary ? { summary } : {}) } };
   });
 }
 
