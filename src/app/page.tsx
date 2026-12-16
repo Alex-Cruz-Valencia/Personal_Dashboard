@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { helpFromParam } from "@/lib/google/sign-in-help";
 import { after } from "next/server";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Dashboard } from "@/components/Dashboard";
@@ -60,7 +61,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       <Dashboard
         data={sky ? { ...shown, weather: { ...shown.weather, sky } } : shown}
         settings={settings}
-        connectFailed={typeof sp.google === "string" && sp.google.startsWith("error:")}
+        connectError={helpFromParam(typeof sp.google === "string" ? sp.google : null)}
         commsPreview={sp.comms === "preview"}
         commsClear={sp.comms === "clear"}
       />

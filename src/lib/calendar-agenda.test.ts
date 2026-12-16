@@ -6,6 +6,11 @@ const ev = (name: string, start: number, end: number, extra: Partial<AgendaEvent
 const day = (iso: string, isToday: boolean, events: AgendaEvent[] | null): WeekDay => ({ iso, name: "Mon", date: "14", isToday, bookedHours: 0, eventCount: events?.length ?? null, tasksDue: null, heavy: false, events, tasks: null });
 
 describe("agendaRows", () => {
+  it("lists an unanswered invitation without letting it fill the free time", () => {
+    const rows = agendaRows([ev("Invite", 11, 12, { response: "needsAction" })], 10, 13);
+    expect(rows.map((r) => (r.kind === "free" ? `free ${r.start}-${r.end}` : r.event.name))).toEqual(["Invite", "free 10-13"]);
+  });
+
   it("lists what's left with the free time between, to wind-down", () => {
     const rows = agendaRows([ev("Past", 8, 9), ev("Lunch", 12, 13), ev("Standup", 10, 10.25)], 10.1, 21);
     expect(rows.map((r) => (r.kind === "free" ? `free ${r.start}-${r.end}` : `${r.event.name}${r.now ? " (now)" : ""}`))).toEqual([
