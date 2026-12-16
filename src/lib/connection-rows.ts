@@ -63,6 +63,20 @@ export interface ReadRecord {
   fix?: SourceIssue["fix"];
   /** For Hevy: when its data was last synced, epoch ms (may be older than `at` when cached). */
   syncedAt?: number | null;
+  /** The last read that worked, epoch ms, kept through later failures. */
+  lastOkAt?: number;
+}
+
+/** A new record over the old one: a failure keeps when it last worked. */
+export function mergeRecord(prev: ReadRecord | undefined, next: ReadRecord): ReadRecord {
+  if (next.ok) return { ...next, lastOkAt: next.at };
+  const lastOkAt = prev ? (prev.ok ? prev.at : prev.lastOkAt) : undefined;
+  return lastOkAt === undefined ? next : { ...next, lastOkAt };
+}
+
+/** Sources the Test button can check with one small read-only call. */
+export function testable(row: Pick<SourceRow, "state">): boolean {
+  return row.state === "working" || row.state === "ready" || row.state === "problem";
 }
 
 /**
@@ -126,7 +140,10 @@ export function buildRows(input: RowsInput): SourceRow[] {
         : { ...base, state: "ready", detail: `Set up; not read on this server yet. Open ${meta.group === "health" ? "Health" : "My day"} to check it.` };
     }
     const when = rec.syncedAt ? `Synced ${ago(rec.syncedAt, input.now)}` : `Read ${ago(rec.at, input.now)}`;
-    if (!rec.ok) return { ...base, state: "problem", detail: rec.detail ?? "The last read failed", fix: rec.fix, lastRead: `Checked ${ago(rec.at, input.now)}` };
+    if (!rec.ok) {
+      const worked = rec.lastOkAt ? ` · last worked ${ago(rec.lastOkAt, input.now)}` : "";
+      return { ...base, state: "problem", detail: rec.detail ?? "The last read failed", fix: rec.fix, lastRead: `Checked ${ago(rec.at, input.now)}${worked}` };
+    }
     return { ...base, state: "working", detail: "Working", lastRead: when };
   });
 }
@@ -158,4 +175,10 @@ export function recordsFromLoad(list: readonly { key: ConnectionKey; state: stri
     else if (c.state === "problem") out[c.key] = { at, ok: false, detail: c.detail, fix: c.fix };
   }
   return out;
+}
+
+/** The Test button's request: one known source id, nothing else. */
+export function parseTestRequest(body: unknown): SourceId | null {
+  const id = (body as { id?: unknown } | null)?.id;
+  return typeof id === "string" && (SOURCE_IDS as readonly string[]).includes(id) ? (id as SourceId) : null;
 }
