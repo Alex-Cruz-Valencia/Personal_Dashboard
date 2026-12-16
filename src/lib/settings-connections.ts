@@ -10,6 +10,7 @@ import { readDiaryTokens } from "./fatsecret/token-store";
 import { readGoogleTokens } from "./google/tokens";
 import { readMcpLastCall, storeKind } from "./mcp/last-call";
 import { oauthConfig, readGrant } from "./mcp/oauth-store";
+import { firstRunSteps, type FirstRunStep } from "./first-run";
 
 export interface ConnectionsSettings {
   rows: SourceRow[];
@@ -17,6 +18,8 @@ export interface ConnectionsSettings {
   demo: boolean;
   /** Keys entered here: whether the forms are on, and per variable where its value comes from (never the value). */
   keys: KeysView;
+  /** "Get started": the core steps and whether each works yet. */
+  firstRun: FirstRunStep[];
 }
 
 export interface KeysView extends KeysAvailability {
@@ -70,7 +73,9 @@ export async function loadConnectionsSettings(off: readonly ConnectionKey[]): Pr
   const vars = Object.fromEntries(
     Object.entries(sources).map(([k, v]) => [k, v.from === "saved" ? { from: "saved", when: ago(v.savedAt, now) } : { from: v.from }]),
   ) as KeysView["vars"];
-  return { rows, google: demo ? "unavailable" : googleAccount(rows, configured.calendar, google), demo, keys: { ...keysStatus(), vars } };
+  const account = demo ? "unavailable" : googleAccount(rows, configured.calendar, google);
+  const firstRun = firstRunSteps({ rows, google: account, storage: storeKind(), hosted: Boolean(process.env.VERCEL) });
+  return { rows, google: account, demo, keys: { ...keysStatus(), vars }, firstRun };
 }
 
 /** Settings → About & advanced: the version, storage and the MCP server. */

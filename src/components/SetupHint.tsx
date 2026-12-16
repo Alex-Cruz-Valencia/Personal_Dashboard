@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { settingsHref } from "@/lib/settings-registry";
 import { missingLine, type DemoKind } from "@/lib/setup-stage";
+import { SETUP_GUIDE } from "@/lib/first-run";
 
 /** The repo's setup guide, for the hosted demo (whose own Settings can't take keys). */
-const SETUP_GUIDE = "https://github.com/Alex-Cruz-Valencia/Personal_Dashboard#readme";
 
 /** A quiet line in place of the cards whose service isn't set up. */
 export function SetupHint({ missing }: { missing: string[] }) {
