@@ -550,7 +550,7 @@
   `DashboardData.issues` and `console.error` it (production too, no bodies or tokens). `SourceNotice` lists them
   with cause and fix; task and calendar cards show `card__error` instead of sample rows. Never add a bare
   `.catch(() => fallback)` to a page read; use `soft()`. Todoist task reads are `cache: "no-store"`.
-- **Defaults = the owner's setup** (2026-12-16): theme "timed" (Daylight), card opacity "solid", top row "simple",
+- **Defaults = the owner's setup** (2026-12-16): theme "system" (follows the device; Daylight is opt-in), card opacity "solid", top row "simple",
   density "comfortable"; the rest of `DEFAULT_SETTINGS` already matched. `/health` is a 404 and out of the ⌘K menu
   unless `features.health` (Hevy, FatSecret, or the owner's `NEXT_PUBLIC_HEALTH_REST_DAYS`/`NUTRITION_GOALS` set), so the public demo and fresh copies have no Health page.
 - **Google sign-in help** (2026-12-16, `lib/google/sign-in-help.ts`, pure): tokens keep `connectedAt` (refresh carries it,

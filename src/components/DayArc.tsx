@@ -81,7 +81,7 @@ export function DayArc({ agenda, arc, today, settings, focusTask }: DayArcProps)
           <span className="dayarc__sub">{arcRangeLabel(arc, use24)}</span>
         </h2>
         {focus.session ? (
-          <div className="dayarc__next dayarc__focus" aria-live="polite">
+          <div className="dayarc__next dayarc__focus" role="timer" aria-live="off">
             <span className="dayarc__next-tag">Focus</span>
             <span className="dayarc__next-name">{focus.session.name}</span>
             <span className="dayarc__next-when dayarc__focus-clock">
@@ -102,7 +102,7 @@ export function DayArc({ agenda, arc, today, settings, focusTask }: DayArcProps)
             </button>
           </div>
         ) : next ? (
-          <div className="dayarc__next" aria-live="polite">
+          <div className="dayarc__next" role="timer" aria-live="off">
             <span className="dayarc__next-tag">{next.mode === "now" ? "Now" : "Next"}</span>
             <span className="dayarc__next-name">{next.name}</span>
             <span className="dayarc__next-when">
