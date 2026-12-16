@@ -4,9 +4,8 @@ import { NextResponse } from "next/server";
 import { features } from "@/lib/config";
 import { getAuthUrl } from "@/lib/google/oauth";
 
-export const STATE_COOKIE = "gdash_oauth_state";
-/** Where the callback lands: only ever one of these fixed pages, never a URL from the request. */
-export const RETURN_COOKIE = "gdash_oauth_return";
+// RETURN_COOKIE says where the callback lands: only ever one of a few fixed pages, never a URL from the request.
+import { GOOGLE_RETURN_COOKIE as RETURN_COOKIE, GOOGLE_STATE_COOKIE as STATE_COOKIE } from "@/lib/oauth-cookies";
 
 /** Kick off the Google OAuth consent flow. `?return=settings` comes back to Settings → Connections. */
 export async function GET(request: Request) {

@@ -3,9 +3,9 @@ import { NextResponse } from 'next/server';
 import { rejectCrossSite } from '@/lib/request-guard';
 import { requestDiaryToken, diaryAuthorizeUrl, DiaryAuthError } from '@/lib/fatsecret/oauth1';
 import { savePendingDiary } from '@/lib/fatsecret/token-store';
+import { FATSECRET_STATE_COOKIE as STATE_COOKIE } from '@/lib/oauth-cookies';
 
 export const dynamic='force-dynamic';
-export const STATE_COOKIE='fatsecret_diary_state';
 export async function POST(request:Request) {
   const blocked=rejectCrossSite(request);if(blocked) return blocked;
   try {
