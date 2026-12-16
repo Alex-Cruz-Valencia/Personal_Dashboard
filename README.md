@@ -17,8 +17,11 @@ Built to be glanced at over coffee and acted on without opening five apps.
 
 ## What it does
 
-- **Calendar and tasks side by side.** Google Calendar (every calendar you can see) next to Todoist.
-  Drag a task onto the day, edit events and tasks in place, and see the week ahead below.
+- **Calendar and tasks side by side.** Google Calendar (every calendar you can see), or any calendar's
+  read-only iCal link, next to Todoist. Drag a task onto the day, edit events and tasks in place, press
+  **Q** to add a task in one line, and see the week ahead below.
+- **Reviews that close the loop.** A morning pass over what's overdue, a night review that closes the
+  day, a Friday weekly review, and Clarify for sorting what isn't a task yet.
 - **What did I miss?** Conflicts, tight turnarounds, overdue tasks and replies waiting, rolled up in
   one line. Gmail threads open in place; archive, label or snooze them from the page.
 - **Weather that matters to the day.** An hourly curve, rain timed against your meetings, sunset.
@@ -47,7 +50,7 @@ The [privacy page](docs/PRIVACY.md) lists exactly what your copy reads, stores a
 ## Get started
 
 The [setup guide](docs/SETUP.md) walks through it in about 30–45 minutes: deploy, lock it down, then
-weather, Google and Todoist. Once it's running, **Settings → Connections** ticks off each step as it
+weather, Todoist, a calendar link, and optionally Google. Once it's running, **Settings → Connections** ticks off each step as it
 starts working.
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAlex-Cruz-Valencia%2FPersonal_Dashboard&project-name=morning-dashboard&repository-name=morning-dashboard&env=DASHBOARD_TIMEZONE&envDefaults=%7B%22DASHBOARD_TIMEZONE%22%3A%22America%2FLos_Angeles%22%7D&envDescription=Your%20time%20zone%2C%20like%20America%2FNew_York%20%28not%20a%20secret%29.%20Add%20keys%20only%20after%20the%20setup%20guide%20has%20you%20lock%20the%20deployment.&envLink=https%3A%2F%2Fgithub.com%2FAlex-Cruz-Valencia%2FPersonal_Dashboard%2Fblob%2Fmain%2Fdocs%2FSETUP.md%231-get-the-code-running&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22upstash%22%2C%22productSlug%22%3A%22upstash-kv%22%2C%22protocol%22%3A%22storage%22%7D%5D)
@@ -69,7 +72,8 @@ Open <http://localhost:3000>. With nothing configured you'll see the demo.
 ## Built with
 
 Next.js 16 (App Router), React 19, TypeScript and Tailwind 4. Tests run with `npm test` (Vitest).
-Design decisions and their tradeoffs are logged in [DESIGN_LOG.md](DESIGN_LOG.md).
+Design decisions and their tradeoffs are logged in [DESIGN_LOG.md](DESIGN_LOG.md); open ideas are in
+[BACKLOG.md](BACKLOG.md). Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

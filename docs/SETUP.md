@@ -48,7 +48,8 @@ checklist in the same order, with the same times, that ticks off each step as it
 3. Note your address, for example `https://your-dashboard.vercel.app`. You'll need it for Google.
 
 Every setting below is added in **Vercel → your project → Settings → Environment Variables**. After
-adding or changing one, redeploy (**Deployments → ⋯ → Redeploy**) so it takes effect.
+adding or changing one, redeploy (**Deployments → ⋯ → Redeploy**) so it takes effect. Service keys can
+also be pasted into the app itself; see [Enter keys in the app](#enter-keys-in-the-app).
 
 **Option B: on your own computer.**
 
@@ -349,6 +350,30 @@ Each is independent. Details for all of them are in the [reference](REFERENCE.md
 
 Keys for AI services are billed by those services, to you.
 
+### Enter keys in the app
+
+Instead of environment variables, the Todoist token, the Hevy key, the Notion token and in-tray id, the AI
+model's settings and the Composio key and accounts can be pasted into **Settings → Connections**, with no
+redeploy. Turn it on once:
+
+1. Make an encryption key and add it as an environment variable (redeploy or restart after):
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+   ```
+   DASHBOARD_SECRETS_KEY="…the 64 characters it printed…"
+   ```
+
+2. Hosted on Vercel: also add `DASHBOARD_KEYS_IN_UI=true`, and make sure Redis is set up (step 3). Only
+   on your private project, never on a public one.
+
+Each key is checked with one read-only call before it's saved, then encrypted and stored in Redis (or
+`.data/keys.json` on your computer). It is never shown again; the row says only when it was saved. A
+variable set in the environment always wins over a saved key. Losing `DASHBOARD_SECRETS_KEY` means
+entering the keys again.
+
 ## 9. Troubleshooting
 
 - **A card is missing.** It hides until its service is connected. **Settings → Connections** says
@@ -374,3 +399,28 @@ Keys for AI services are billed by those services, to you.
   saved.
 - **"Not allowed." on your computer.** You opened it by a network address; use `localhost`, or add
   the address to `ALLOWED_HOSTS`.
+
+## 10. Keep your copy up to date
+
+Your deployment builds from your own copy of the code, so new versions don't arrive on their own.
+
+**Forked or deployed with the button (GitHub):** open your repository on GitHub and click **Sync fork →
+Update branch**. If GitHub says your copy isn't a fork (the Deploy button makes a plain copy), pull from
+this repository once by hand:
+
+```bash
+git remote add upstream https://github.com/Alex-Cruz-Valencia/Personal_Dashboard.git
+git fetch upstream
+git merge upstream/main
+git push
+```
+
+Later updates are just `git fetch upstream`, `git merge upstream/main`, `git push`. Vercel redeploys on
+the push. If you changed files yourself, Git may ask you to resolve conflicts first.
+
+**On your computer:** `git pull` (or the three commands above), then `npm install` and restart
+`npm run dev`. **With Docker:** see [Run with Docker](#run-with-docker) for pulling a new image or
+rebuilding.
+
+Before updating, skim the newest entries in [DESIGN_LOG.md](../DESIGN_LOG.md): it notes changes in
+behavior and any new setting. New environment variables are in [`.env.example`](../.env.example).

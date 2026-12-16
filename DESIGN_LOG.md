@@ -9,6 +9,66 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## YYYY-MM-DD — Short title
+
+**Problem / trigger** — what prompted this
+**Decision** — what we did
+**Reasoning** — why this over the alternatives
+**Alternatives considered** — what else was on the table, and why not (if any)
+**Tradeoffs / open questions** — what this costs, or what's still unresolved
+```
+
+## 2026-12-16 — Docs pass: CLAUDE.md keeps rules, the history moves here
+
+**Problem.** About twenty pull requests landed in one afternoon from parallel sessions, each adding its own
+`CLAUDE.md` notes and log entries. `CLAUDE.md` had grown past 800 lines of mixed rules and history, with
+duplicates (attention strip vs. Messages, task menu vs. client components, card opacity twice) and stale
+claims (a `trashMessage` helper and trash route that no longer exist, positional calendar ids, the
+`SettingsPanel` writing the cookie). `docs/REFERENCE.md` still described the icon rail, the Plan card, a
+curated "Needs a reply" and a Glass default. This log's template code fence had swallowed the day's entries,
+and several entries sat out of date order.
+
+**Decision.**
+- `CLAUDE.md` holds only current rules and invariants, grouped by area (guardrails, data flow, settings,
+  connections, hosting, pages, visual system, calendar, messages, tasks, Clarify, AI, MCP, privacy, health).
+  Every rule survived; dates and "why" stories live here.
+- `docs/REFERENCE.md` gets a full endpoints table (method, purpose, guards), an environment-variable table,
+  every MCP tool, and a **settings table generated from `lib/settings-registry.ts`** (`npm run docs:settings`;
+  `settings-table.test.ts` fails while it's stale, so it can't drift again).
+- New `CONTRIBUTING.md`; `docs/SETUP.md` gains "Enter keys in the app" and "Keep your copy up to date";
+  `docs/PRIVACY.md` and the in-app privacy page now cover Notion writes, task-style profiles, the MCP and its
+  call log, synced Later snoozes, calendar links, deferral counts, Today's one thing and the login cookie.
+- This log is back in strict date order, newest first, with owner-identifying names replaced by "the owner"
+  and generic phrases.
+
+**History moved out of CLAUDE.md (for the record).**
+- *Archived components.* The horizontal **day arc** (`DayArc`, `.dayarc*`: overlap cascade
+  `.arc__event--stacked`, narrow labels `.arc__event--tight` via `placeSideLabel()`, the "Expand" zoom
+  `.dayarc--expanded` with `expandedHourPx()` and `useDragPan`, free-gap labels, red conflict marks; its
+  task-due ticks were removed earlier) gave way to `DayCalendar` on 2026-10-28. The **Plan card** (`PlanCard`:
+  countdown ring, open gaps filled by `buildPlan()` in `lib/plan.ts`, Block/Unblock, hidden after wind-down)
+  had replaced the reference's agenda card and is no longer rendered. **`EmailList`** ("Needs a reply", with
+  Trash and Move) gave way to the reply queue; its trash route and `trashMessage` went when email became
+  archive-only (2026-12-11). The **icon rail** `DashboardNav` was archived on 2026-12-15.
+- *Experiments that settled.* Theme "timed" (Daylight) began as a 2026-10-29 experiment; it stays a choice and
+  the default is System (2026-12-16). The calendar's "Focus 25" button went on 2026-11-07; the calendar legend
+  on 2026-11-01.
+- *Incidents behind rules.* Google invalidated a token early on 2026-09-30 (why `googleFetch` refreshes on any
+  401); Gmail's "slow down" 403 once read as rejected credentials (2026-12-11, why reads queue behind a
+  limiter); event ids were once positional (`calendarIndex`) and broke when calendars came back in another
+  order (why ids carry the real calendar id).
+
+**Reasoning.** Agents read `CLAUDE.md` on every session, so stale or duplicated lines cost every session and
+mislead. A rule file that reads as the current system is shorter and safer; the log already exists for the
+story. Generating the settings table removes the most drift-prone doc by construction.
+
+**Alternatives.** Splitting `CLAUDE.md` into per-area files loaded on demand (more places to forget to
+update); generating the endpoints and env tables too (their purposes and guards need words a script can't
+write, so they stay hand-kept, with a rule in `CLAUDE.md` and `CONTRIBUTING.md`).
+
+**Tradeoffs.** The rewrite is large; a missed rule would be silent. Every name it cites was checked against
+the code with grep, and nothing in the code changed.
+
 ## 2026-12-16 — Connect Google only behind a sign-in; an optional built-in login (C55, C56)
 
 **Problem.** Going public means strangers deploy this, usually on Vercel, and the only thing between the internet and their calendar and inbox was a setup step they could skip. Vercel's Standard Protection leaves the production and custom domains open, so even people who "turned protection on" could be exposed. And self-hosters off Vercel had no login at all.
@@ -25,6 +85,7 @@ Newest first. Each entry:
 **Alternatives.** OIDC sign-in (more code and secrets for a solo maintainer; proxies already provide it). Probing only once at deploy time (domains get added later). Blocking the whole dashboard when unprotected (would break the keyless public demo, which has nothing to protect; it has no Google keys, so it never runs the check).
 
 **Tradeoffs.** The probe costs one request per address per 10 minutes on the Connections page. A host that can't reach its own address reads "couldn't verify" until the override or a login is set. The rate limit is per server instance. The proxy header trusts that the proxy is the only way in, which the docs spell out. The owner's private deployment needs nothing new: Vercel Authentication answers the probe with a sign-in.
+
 ## 2026-12-16 — Get started runs fastest first; a calendar link gives a read-only calendar in 2 minutes
 
 **Problem.** A newcomer's first half hour went into the Google step: a Cloud project, a consent screen, test users,
@@ -61,6 +122,7 @@ and someone may add a calendar Google can't see (an Outlook one), so both stay o
 says so. Feeds can lag (Google updates its iCal export every few hours) and the server keeps each for 5 minutes.
 Rare RRULE parts (HOURLY, RDATE, BYWEEKNO) fall back to the first occurrence. The address in the environment is a
 secret the owner must protect; the guide tells them how to reset it.
+
 ## 2026-12-16 — Moved 3×, tomorrow's load, and a day that actually closes
 
 **Problem / trigger** — The Day review made rescheduling too easy: "Tomorrow" was always the big button and
@@ -104,6 +166,7 @@ urgent; the task card is where the evening's guilt lives).
 task broken down in the review still counts its old moves, so it stays "moved 4×" until it's done or parked:
 the count is history, not a judgment. The closed state is per browser, so the iPad doesn't know the laptop
 closed the day.
+
 ## 2026-12-16 — Docker and versioned images; a Deploy button that sets up storage
 
 **Problem.** Self-hosters expect a Compose file (Homepage, Glance and Homarr all lead with one), and the repo had no Dockerfile, so "your own server" meant installing Node and running `next build` by hand. On Vercel, the Deploy button gave the demo but left Redis (step 3) as a separate trip through the dashboard, and a deployment without it can't keep a Google sign-in.
@@ -259,7 +322,6 @@ isn't triaged), so the reply queue's one-click archive now shows mostly for auto
 **Alternatives.** A Reschedule menu with Tomorrow / Next week / pick a day, as the research suggested: the Day review already offers those one task at a time, and "today" is the one-click batch most mornings need. Keeping P1 and deadline rows visible while the group is folded: folding is a deliberate choice, so it hides everything and the count stays in the header. A favicon dot and the app badge (also in C41): left for later, since the title alone covers the glance. Putting the event name in by default: rejected for screen sharing.
 
 **Tradeoffs.** On mornings with late tasks, "overdue" now shows in three places (banner, chip, group header), but each does a different job. Batch reschedule moves tasks one request at a time, which is slower than a bulk call but goes through the same checked route as every other task write. Next writes its metadata title back after hydration and refreshes, so the glance watches `<head>` and puts itself back.
-
 
 ## 2026-12-16 — AI lines are screened for injected content; drafts with [placeholders] can't be saved
 
@@ -590,6 +652,107 @@ context); rewriting history (no gain without a leaked secret).
 **Tradeoffs / open questions** — The owner's deployment must now set the two variables to keep its rest days
 and preset goals. Goals already saved in a browser are unaffected.
 
+## 2026-12-16 — Join from the calendar's readout; unanswered invites hold no time
+
+**Problem.** Joining a call meant opening the event card and finding its link, several times a day; the Join pill
+lived only on the archived `PlanCard`. Separately, an invitation not yet answered counted exactly like an accepted
+meeting: it raised conflicts against meetings already accepted, turned turnarounds "tight", ate the free gaps and
+pushed days to "heavy". Google itself treats invitations needing a response separately.
+
+**Decision.** Join: the Now/Next readout gets a filled Join pill from ten minutes before a meeting with a call link
+until it ends, and `j` opens it (ignored in fields, dialogs and with modifiers). If the readout shows a different
+event (back to back: "Now Deep work", the Standup starting in 9 minutes) the pill names the call: "Join Standup".
+Only https links on known meeting hosts are used (`lib/meeting-link.ts`: Google's Meet link, its conference entry,
+then a Zoom/Teams/Meet/… URL in the location or description), since the key opens it in one press. Invites:
+`AgendaEvent.response` carries your own answer; `needsAction` is handled like `free` (`takesTime` in
+`lib/event-status.ts`): out of conflicts, tight turnarounds, free gaps, booked hours and the Clarify clash checks.
+It's drawn with a dashed edge and a faint ink hatch (tokens only, every palette, no blue), still gets the readout
+and Join, and the event card says "Not answered yet. Going?" above Yes / No / Maybe (`sendUpdates=none`), now with
+Undo that restores the previous answer.
+
+**Reasoning.** Function first: Join is the most frequent calendar action and costs nothing to show near the time.
+An unanswered invite is a question, not a commitment, so it shouldn't produce false conflicts; answering it is one
+click from the block. Maybe stays busy: it's a soft yes, and hiding it would hide real clashes.
+
+**Alternatives.** Join on every block (noise all day); a separate "Invites N" chip (deferred; the hatch already
+marks them in place); a setting to count tentative as free (deferred until it's asked for); outlined vs hatched
+for different answers (one look is easier to learn).
+
+**Tradeoffs.** A link on an unknown host (a company's own video tool) gets no Join pill or key, and no "Join call"
+row in the card; the event still opens in Google Calendar. An unanswered invite that overlaps an accepted meeting
+shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
+hatched too but can't be answered here.
+
+## 2026-12-16 — Keyboard-first panels and a click alternative to dragging onto the calendar
+
+**Problem.** The daily rituals (the day review, Clarify, the Messages card) were mouse work on a laptop. Clarify had
+its own keys, but the review and Messages had none, and nothing listed them. Separately, putting a task on the
+calendar only worked by HTML5 drag: mouse only, so no keyboard, touch or switch access (WCAG 2.2 SC 2.5.7).
+
+**Decision.** One table of single-key shortcuts (`lib/shortcuts.ts`) drives behavior, hints and the list. The
+vocabulary is shared: J / K (or ↓ / ↑) move, D done, T tomorrow (a task in Clarify and Messages, where there's no
+date), L later, A archive (accept in Clarify), E open or edit, X delete with its confirm, Esc out. The day review adds
+N today (morning only), W next week, P pick a day, S someday. The Messages card adds R reply (opens Gmail or Slack;
+nothing is sent). Keys count only while focus is inside the panel (`data-keyscope`), never in a field and never with
+⌘/Ctrl/Alt, so ⌘K, ⌘Z, ⇧P and Join's page-wide J keep working (Join now ignores keys from inside a keyed panel). `?`
+anywhere opens a list of every shortcut, also found through ⌘K. Each panel shows a one-line hint (hidden on touch
+screens) and its buttons carry `aria-keyshortcuts` and a title. For the calendar: the task menu gets "Put on
+calendar…" (C): a list of today's free stretches the task fits in, from `freeSpans`, soonest first, until wind down.
+Choosing one makes exactly the event a drop makes (`POST /api/events` with `taskId`), with Undo.
+
+**Reasoning.** Function first: these are the actions done every morning and night. One vocabulary is easier to learn
+than three, and scoping keys to the panel with focus avoids stealing letters from the rest of the page. The calendar
+picker is deliberately a menu item the user opens, never a suggestion on the page, which respects the owner's dislike
+of time blocking while closing a real accessibility gap and making the action work on an iPad.
+
+**Alternatives.** Page-wide single keys (collide with Join, Quick Add and typing); a full ⌘K palette over tasks, events
+and messages (the research judges called it scope creep with accessibility pitfalls; the existing ⌘K now lists the
+shortcuts instead); a time field in the menu instead of a slot list (more typing, and it could land on a meeting);
+proposing the next free gap on the row itself (that's time blocking by suggestion).
+
+**Tradeoffs.** Clarify keeps T = task, so T means "tomorrow" in the review but "task" in Clarify and Messages; the
+overlay lists both. Messages keys need a row to have focus first (Tab or a click); J from the card's chips isn't
+caught. The slot list starts at gap starts (plus one an hour later in a long gap), so an exact 3:10 still needs a drag
+or Google Calendar. Delete in the review keeps its confirm, so X is two steps.
+
+## 2026-12-16 — "Since you last looked" line, and a glance line under Ambient's clock
+
+**Problem.** Coming back to the dashboard after an hour, nothing said what had changed: every count looked the same
+whether it was new or had sat there all morning (research C42). Ambient, the full-screen clock, was decorative: left
+up on a spare screen it couldn't tell you a meeting was about to start or that something needed you (C36, C44).
+
+**Decision.**
+- *Since you last looked.* The browser keeps one small snapshot in localStorage (`dashboard_last_look`): when the
+  page was last visible and short FNV hashes of the ids it showed (messages, today's events with their start/end,
+  open tasks). After 30 minutes or more away (and under three days), one dismissible line appears under the source
+  notice: "Since 2:10pm: 2 new messages, 1 event moved, 3 tasks done or moved." When nothing changed it says
+  "nothing new". Only live slices are compared, events and tasks only within one day, and on a tab return the line
+  waits for the refresh (or 8s) so it never compares stale data with itself. Off in privacy mode and the demo.
+- *Ambient glance.* One low-contrast line under the clock's date: the next event as relative time ("Standup in
+  12 min", or "Review · 30 min left" while it's on) and the attention strip's rolled-up count ("3 need you", the
+  same `attentionChips()` total, minus "It's fine" conflicts and snoozed replies). At 10 minutes or less to a start
+  the line steps up — full strength, larger, bold, with an accent bar — statically: no animation, no sound. Each half
+  shows only when its data is live (never in the demo or after a failed read). Tapping the event leaves Ambient and
+  opens its detail card; tapping the count leaves and focuses the Messages/attention strip; tapping anywhere else
+  still just exits. ⚙ Privacy → **Ambient glance**: Names and times (default), Times only ("Next event in 12 min"),
+  or Off. A `?now=` preview now holds Ambient at that hour, so the glance can be previewed.
+
+**Reasoning.** Peripheral displays work when change is visible and the rest stays quiet (Matthews; Weiser & Brown):
+one line of deltas and one line of "what's next" beat re-scanning every card. Hashing ids keeps the snapshot useless
+to anyone reading storage, and storing times only for events is what lets "moved" be told apart from "new". "Done
+or moved" is honest: a task leaving today's list may have been rescheduled, and the snapshot can't tell which.
+The accent goes on a bar, not the text, so the step-up reads on every sky. Times only is for an Ambient screen
+others can see, without switching the whole page into privacy mode.
+
+**Alternatives.** Marking each changed row with an accent (more precise, but touches every card and gets noisy;
+deferred); a server-side "last seen" (would follow you across devices, but means storing activity on the server);
+the full C44 salience ladder and a needs-you line on the main page (duplicates the Messages strip and chips, which
+already sit on the first screen); a gentle pulse or chime near a meeting (rejected: calm, and reduced motion).
+
+**Tradeoffs.** The comparison is per browser: looking on the phone doesn't reset the laptop's line. Message rows
+from a Composio inbox that failed to read and then came back count as new. In Messages mode the count is the
+attention chips' (conflicts, tight turnarounds, overdue, personal replies, waiting on), not every Slack or work row.
+
 ## 2026-12-15 — iPad upright: side by side, not stacked; "All clear" without logos
 
 **Problem / trigger** — On an upright iPad the owner wants calendar and tasks next to each other, like reading
@@ -616,15 +779,6 @@ place of the hour grid (loses drag-to-plan); for all clear, "0" chips or logos-o
 
 **Tradeoffs / open questions** — At the iPad mini width the task column is ~330px, so long task names wrap to
 two or three lines. The channel names are text only, so Work/School/Personal are distinguished by word.
-
-## YYYY-MM-DD — Short title
-
-**Problem / trigger** — what prompted this
-**Decision** — what we did
-**Reasoning** — why this over the alternatives
-**Alternatives considered** — what else was on the table, and why not (if any)
-**Tradeoffs / open questions** — what this costs, or what's still unresolved
-```
 
 ## 2026-12-15 — Messages, all clear: the channel chips at rest
 
@@ -706,6 +860,32 @@ calendar below the first screen in portrait; capping the open list with its own 
 scroll area on a touch screen, so it's left as the user's choice for now. Short timed events (15 min) stay
 20px tall: their height is their duration. The touch rules key on `pointer: coarse`; an iPad driven by a
 trackpad still reports coarse, so it gets them too, which is the intent.
+
+## 2026-12-15 — The icon rail is archived; the footer's ⚙ leads to the other pages
+
+**Problem.** The left icon rail (`DashboardNav`: My day, Health, Settings) sat beside every page and took ~66px of
+width on desktop and ~54px on a phone, every visit, for three links used a few times a week. The owner found it in
+the way. Settings was already reachable twice (the rail's gear and the footer's ⚙).
+
+**Decision.** Stop rendering the rail on My day, Health and Settings; keep `DashboardNav.tsx` in the repo as
+archived, like `DayArc` and `PlanCard`. The content takes the full width at every size. The footer's ⚙ (now
+"Pages and settings") opens with the other pages at the top: My day, Health and Settings minus the one you're on
+(`placeLinks` in `settings-registry.ts`, tested), as 44px rows, then the quick settings as before. Links keep the
+presentation and location overrides the rail kept (`CARRIED_PARAMS`), and Settings still remembers it came from
+Health. Opening the menu moves focus to its first link; Esc closes it and returns focus to the ⚙, whose hit area is
+44px while it still looks like a small circle. Health gets a quiet "← My day" above its title, the same link Settings
+already had, so the way back is at the top of the page, not only in the footer.
+
+**Reasoning.** Function first: the day's content is what the screen is for, and moving between pages is rare.
+The ⚙ was already where people go for "the rest"; putting the pages there makes one place for navigation instead
+of two. A back link at the top covers the common trip (Health → My day) without scrolling.
+
+**Alternatives.** A collapsible rail (still a gutter, plus a toggle to learn); a top bar or tabs (costs vertical
+space on the first screen, which matters more than width); keyboard shortcuts only (not discoverable, nothing on
+touch); moving Health into the ⌘K menu only (already there, but not a visible path).
+
+**Tradeoffs.** Health and Settings are one click deeper from My day (⚙ → Health) and no longer visible at a glance;
+My day has no on-screen sign that a Health page exists until the ⚙ menu is opened.
 
 ## 2026-12-11 — Widgets, round four: a design for every size
 
@@ -904,37 +1084,6 @@ per browser (a cookie), as before. Entering keys in the app (phase 2), the share
 nav rail and the same footer on every page (phase 3), shared Button/Dialog components (phase 4) and a ⌘K menu
 (phase 5) are next.
 
-## 2026-12-10 — Privacy mode: the page stays up, the details don't
-
-**Problem** — Sharing my screen, or leaving the dashboard up in public, shows every meeting title, task, sender
-and email preview. Closing the tab loses the one thing the page is for: what's next and how much is left.
-
-**Decision** — A privacy mode (⚙ Privacy, ⇧P, `?privacy=on`). The server redacts the data before rendering
-(`lib/privacy.ts`): events become "Busy" blocks with their times and colors, tasks become "Task" rows that keep
-their P1–P4 rings, due times, deadlines and overdue marks, and messages keep only their channel and count.
-The AI day note becomes a count ("2 events still ahead and 5 tasks today"), Health shows three counts, and a
-Focus session's tab title says "Focus". Everything that would load or write details stays shut: event and task
-popovers, the task menu, drag-to-calendar, Add task, Ramble, Clarify, the day review, the reply queue, Waiting
-on and full messages. Their API routes also answer 423 while the cookie (or the page's `?privacy=on`) says
-privacy is on. A quiet "Private · Show details" badge sits top right; ⇧P or that button turns it off.
-
-**Reasoning** — Redacting the data, not the pixels: a blur still ships the text to the browser, where view-source,
-a screenshot tool, a slow repaint or a screen reader finds it. With the names never sent, nothing can leak by
-accident. Keeping times, colors and counts keeps the page useful: I can still see I'm busy until 7 and have five
-tasks, one urgent. View-only beats half-working: an editor opened on a redacted task would save "Task" back to
-Todoist, and a dragged task would create a calendar event called "Task".
-
-**Alternatives considered** — CSS blur or hover-to-reveal: fast to build, but the text is in the DOM and one
-hover on a shared screen shows it. Hiding cards entirely: loses the shape of the day, which was the point.
-Showing event kinds ("Meeting", "Personal") instead of "Busy": `kind` is a guess from the title, so it can be
-wrong and still says something; "Busy" is what Google shows people without access. ⇧P because Todoist's own
-keys and Clarify's plain letters don't use it, and it never fires inside a text field.
-
-**Tradeoffs / open questions** — Events at the exact same times get "Busy" and "Busy 2" so a real double booking
-still reads as a conflict. Turning it on reloads from the server, so the page is blurred for a moment in between.
-The city in the weather line and my first name in the greeting stay. Completing a task with its checkbox still
-works, since it needs only the id. The Dashboard MCP isn't affected: it's for Claude, not a screen.
-
 ## 2026-12-11 — Suggested tasks look and edit like Todoist's quick add
 
 **Problem** — A suggested task showed up as a sentence ("Make it a task", the title in quotes, a few fact pills). To change one part, like the date or the project, I had to press Change and use a different-looking form. Tasks I make by hand used a third layout. None of them looked like the Todoist I use all day.
@@ -1018,6 +1167,206 @@ works, since it needs only the id. The Dashboard MCP isn't affected: it's for Cl
 - The reply queue (shown only without Composio) doesn't report verdicts yet.
 - Showing the suggested task in Todoist's own task layout is next, once I've shared Todoist's flow.
 
+## 2026-12-11 — Follow-up: personal mail shows the last 14 days
+
+**Problem.** With Promotions and Social left out and no age limit, the personal list still read as
+"an absurd amount" of mail. Very little new mail reaches this inbox (about a dozen conversations
+in the last month), and the owner doesn't archive, so the 100-conversation cap filled with
+un-archived mail up to five months old, mostly LinkedIn job alerts.
+
+**Decision.** The personal search adds `newer_than:14d`:
+`in:inbox -category:promotions -category:social newer_than:14d`. Read or unread, newest first,
+nothing else filtered. Work and school keep the whole inbox (they're small). The owner chose 14
+days over 7 (about 15–20 conversations today versus about 8).
+
+**Reasoning.** A dashboard is for what's current; month-old mail that's still in the inbox is
+Gmail's backlog, not today's. A time window keeps "everything that lands in my inbox" honest for
+recent mail without asking the owner to archive first. Two weeks covers a missed week plus slack,
+which the old 10-day window sometimes cut short.
+
+**Alternatives.** No window, archive the old mail in Gmail (fixes today, fills up again); 7 days
+(tighter, but a busy week away would hide mail); unread only (would hide mail the owner read and
+still means to answer, which the original design deliberately kept).
+
+**Tradeoffs.** Mail older than two weeks drops off the dashboard even if it still needs an answer;
+it's still in Gmail, and Waiting on others covers threads where the owner wrote last.
+
+## 2026-12-11 — Tighter gaps between cards (14px)
+
+**Problem.** The space between the top card, Messages, and the calendar and task cards felt too loose:
+20px on Solid and 22px on Glass, which reads as separate floating panels rather than one page.
+
+**Decision.** One gap, 14px, on desktop for both surfaces (the phone spacing it already had). It's
+the `--gap` token, so the calendar/tasks gutter and the Settings page tighten with it.
+
+**Reasoning.** Function over polish: the cards hold more of the first screen, and a single value
+means switching Solid/Glass no longer changes the layout's rhythm.
+
+**Alternatives.** 18px (the original reference value; barely different from 20); a separate,
+smaller gap for the vertical stack only (two tokens to keep in step for little gain).
+
+**Tradeoffs.** Slightly denser; the split handle between the calendar and tasks has a narrower gap
+to sit in (its hit area keeps a 24px minimum).
+
+## 2026-12-11 — Settings joins the page rail; one footer on every page (Settings phase 3)
+
+**Problem.** Settings was reachable only from the footer's ⚙ menu, and it had no place in the rail, so it
+felt like a side room. Health and Settings each wrote their own copy of the footer, which had already drifted
+(no Connections link outside My day).
+
+**Decision.** A gear joins My day and Health in the icon rail, active on Settings. Coming from Health, it
+carries `?from=health` so Settings' back link returns there. The footer is one component on all three pages:
+the page's own line on the left, then Privacy, Terms, Connections and ⚙. Only My day shows the Connections
+health dot and "Refreshed …"; Health and Settings link to Connections without a dot. Google's "Reconnect"
+fix now returns to Settings → Connections, where the result shows.
+
+**Reasoning.** A settings page you can't navigate to directly isn't a page. Showing the dot only where the
+page actually loaded every source keeps it honest: an "ok" dot on Health would claim reads that didn't happen.
+
+**Alternatives.** Keep Settings off the rail (the ⚙ menu is enough; hides a whole page); a dot on every page
+from the last recorded load (could be stale by hours); return to My day after reconnecting (no confirmation
+that Google came back).
+
+**Tradeoffs.** The rail has three targets now; the footer's ⚙ quick menu and the rail's gear both reach Settings.
+
+## 2026-12-11 — Service keys entered in Settings → Connections (Settings phase 2)
+
+**Status.** Built 2026-12-11 as proposed, with one change: Composio keys aren't checked before saving (its
+MCP endpoint is too heavy for a quick probe), and the form says so; the next page load shows whether they work.
+
+**Problem.** Today every key-based source (Todoist, Hevy, Notion, the AI model, Composio) is set up by
+editing `.env.local` and, separately, Vercel's environment settings, then redeploying. Connections can
+only list the variable names. A rotated Todoist token means a terminal, a dashboard and a deploy.
+
+**Decision.**
+1. **What can be entered:** Todoist token; Hevy key; Notion token + in-tray data source id; the AI model's
+   base URL, key and model; Composio key + account ids. Not Google's or FatSecret's app credentials, Redis,
+   MCP tokens, or the encryption key itself: infrastructure and sign-in plumbing stay in the environment.
+2. **The environment wins.** A variable set in the environment shows "Set by the environment" and no form,
+   so the deployment's config is never silently overridden.
+3. **Write-only.** A saved key never comes back to the browser, not even masked: the row says "Saved in
+   Settings · Dec 11" with Replace and Remove. Remove asks to confirm (an undo would mean holding the key).
+4. **Checked before it's kept.** Saving makes one read-only call with the new key (Todoist projects, Hevy
+   workout count, Notion data source, model list). A key that fails isn't stored;
+   the reason shows in the row.
+5. **Stored encrypted.** AES-256-GCM, like the FatSecret diary tokens, under a new `DASHBOARD_SECRETS_KEY`
+   (32 random bytes) that lives only in the environment. Redis on Vercel (`dashboard:keys`), the gitignored
+   `.data/keys.json` locally. No secrets key → the forms don't appear.
+6. **Fails closed off localhost.** On Vercel the route also needs `DASHBOARD_KEYS_IN_UI=true`, so the public
+   demo can never accept a key. The route uses `rejectCrossSite`, requires an Origin, and is refused in
+   privacy mode. Keys never reach logs, the MCP, `SourceIssue` text or the page's data.
+7. **How the app reads them.** `config`'s key fields become getters: environment first, then the decrypted
+   store, loaded once per server instance at startup (`instrumentation.ts`) and reloaded on save; other
+   warm instances check a version stamp at most once a minute.
+
+**Reasoning.** Function first: rotating or adding a key should take one paste, where the problem shows.
+Keeping the environment authoritative and the store write-only limits what a stolen browser session gets.
+A key can be replaced through the page, never read back out of it.
+
+**Alternatives.** Push to Vercel's env API (needs a Vercel token with project write: far more power than
+the keys themselves, and a redeploy); keep env-only and improve the copy instructions (phase 1 already did);
+store unencrypted in Redis (a Redis leak becomes every key).
+
+**Tradeoffs.** A second place a key can live, so Connections must say which one is in use. Anyone who can
+open the private deployment can replace a key (Vercel Auth is the gate, as for every write). One more env
+var to set once (`DASHBOARD_SECRETS_KEY`).
+
+## 2026-12-11 — One confirm dialog for actions that can't be undone (Settings phase 4)
+
+**Problem.** Settings asked "are you sure?" in three different ways: an inline box for Disconnect Google, another
+inline box for removing a saved key, and nothing at all for Disconnect Claude chat, which revokes its access at once.
+Inline boxes also pushed the rows around and didn't keep focus inside.
+
+**Decision.** `ConfirmDialog`: a native modal `<dialog>` with a title, one or two sentences on what happens, Cancel and a
+red action. Focus starts on Cancel (Enter never destroys anything), Escape or a click outside cancels, focus returns to
+the button that opened it. It stays open while the action runs and shows a failure inside itself; it closes only
+once the server says done. Used for Disconnect Google, Disconnect Claude chat and removing a saved key.
+
+**Reasoning.** Only actions that undo can't reverse get a dialog; everything else keeps the dashboard's rule of acting
+at once with Undo. A native dialog brings focus containment and the top layer for free, and inherits the page's theme
+tokens because it renders inside `.morning`.
+
+**Alternatives.** Keep the inline confirms (no focus trap, layout shift); `window.confirm` (unstyled, can't show an
+error or a busy state); a confirm built on `Popover` (anchored, not modal: easy to click past).
+
+**Tradeoffs.** One more click-path to keep consistent; future irreversible actions should reuse it rather than grow
+their own.
+
+## 2026-12-11 — ⌘K: jump to any page or setting, or set a choice in place (Settings phase 5)
+
+**Problem.** Settings now has seven sections and ~30 settings. Finding "where is wind down?" means guessing a section;
+flipping the theme for a minute means opening ⚙ or Settings and clicking through.
+
+**Decision.** ⌘K / Ctrl+K on My day, Health and Settings (and "Search settings… ⌘K" in the ⚙ menu) opens one search
+box. With nothing typed it lists the pages and sections; typing matches pages, sections, settings (by name, section
+and description) and each choice's values. Enter on a setting opens its section, scrolls to the row, focuses it and
+highlights it for two seconds. Enter on a value ("dark" → Theme: Dark) sets it at once with Undo. The list is built
+from `settings-registry.ts`, so a new setting appears without touching the menu (`lib/command-menu.ts`, tested).
+
+**Reasoning.** Function first: the fastest path to any setting is typing its name. Setting values in place covers
+the common "just switch it" case, and Undo keeps it safe. Building from the registry means one source of truth.
+
+**Alternatives.** A search box on the Settings page only (doesn't help from My day); settings only, no values (one
+more click for the most common use); actions on tasks and events too (a bigger product question; this stays a settings
+and navigation menu).
+
+**Tradeoffs.** ⌘K takes over the browser's own shortcut on these pages (Ctrl+K focuses the address bar's search in
+some browsers). Hour settings and the custom ones (alerts, split) only navigate; they need their own controls.
+
+## 2026-12-10 — Clarify: readable email text, and AI failures say so
+
+**Problem.** Testing Clarify on real mail showed three things. Some senders put HTML inside the "plain text"
+part, so Clarify showed raw markup. When the AI service failed (that day it redirected to an outage page),
+Clarify set a flag and showed an empty form with no reason, which broke "nothing fails quietly". And to-do
+previews kept HTML entities and long runs of invisible padding, wasting the model's input budget. A
+misnamed to-do label also looked exactly like an empty inbox.
+
+**Decision.** `mail-text.ts` detects HTML posing as plain text and converts it (`looksLikeHtml`,
+`partsToText`), strips invisible padding and decodes common entities (`cleanSnippet`, `htmlToText`); the
+full-message view benefits too. A failed suggestion keeps its reason and shows it on the open item ("No
+suggestion: … You can still sort it by hand.") with **Try again**, which re-asks only the rows that never got
+one. A to-do label that doesn't exist throws `MissingLabelError` (`lib/todo-label.ts`), shown as an issue
+naming the setting to change and the closest existing label.
+
+**Reasoning.** Clarify is a weekly sorting session; an empty form with no explanation makes the user doubt
+the whole list. Saying why, and offering a retry that doesn't redo good work, keeps the session moving.
+
+**Alternatives.** Hiding failed rows until the AI is back (hides work that can be done by hand); retrying
+automatically (hammers a service that's down).
+
+**Tradeoffs.** The HTML check is a heuristic; a plain-text email that discusses markup could be converted.
+
+## 2026-12-10 — Privacy mode: the page stays up, the details don't
+
+**Problem** — Sharing my screen, or leaving the dashboard up in public, shows every meeting title, task, sender
+and email preview. Closing the tab loses the one thing the page is for: what's next and how much is left.
+
+**Decision** — A privacy mode (⚙ Privacy, ⇧P, `?privacy=on`). The server redacts the data before rendering
+(`lib/privacy.ts`): events become "Busy" blocks with their times and colors, tasks become "Task" rows that keep
+their P1–P4 rings, due times, deadlines and overdue marks, and messages keep only their channel and count.
+The AI day note becomes a count ("2 events still ahead and 5 tasks today"), Health shows three counts, and a
+Focus session's tab title says "Focus". Everything that would load or write details stays shut: event and task
+popovers, the task menu, drag-to-calendar, Add task, Ramble, Clarify, the day review, the reply queue, Waiting
+on and full messages. Their API routes also answer 423 while the cookie (or the page's `?privacy=on`) says
+privacy is on. A quiet "Private · Show details" badge sits top right; ⇧P or that button turns it off.
+
+**Reasoning** — Redacting the data, not the pixels: a blur still ships the text to the browser, where view-source,
+a screenshot tool, a slow repaint or a screen reader finds it. With the names never sent, nothing can leak by
+accident. Keeping times, colors and counts keeps the page useful: I can still see I'm busy until 7 and have five
+tasks, one urgent. View-only beats half-working: an editor opened on a redacted task would save "Task" back to
+Todoist, and a dragged task would create a calendar event called "Task".
+
+**Alternatives considered** — CSS blur or hover-to-reveal: fast to build, but the text is in the DOM and one
+hover on a shared screen shows it. Hiding cards entirely: loses the shape of the day, which was the point.
+Showing event kinds ("Meeting", "Personal") instead of "Busy": `kind` is a guess from the title, so it can be
+wrong and still says something; "Busy" is what Google shows people without access. ⇧P because Todoist's own
+keys and Clarify's plain letters don't use it, and it never fires inside a text field.
+
+**Tradeoffs / open questions** — Events at the exact same times get "Busy" and "Busy 2" so a real double booking
+still reads as a conflict. Turning it on reloads from the server, so the page is blurred for a moment in between.
+The city in the weather line and my first name in the greeting stay. Completing a task with its checkbox still
+works, since it needs only the id. The Dashboard MCP isn't affected: it's for Claude, not a screen.
+
 ## 2026-12-10 — Claude is the main AI, the `LLM_*` model the backup
 
 **Problem** — Claude fills suggestions through the MCP a few times a day, but the page filled any gap with
@@ -1038,10 +1387,151 @@ page through the API: a separate key and bill, still open as a later option.
 differently on a later visit. The scheduled run is local, so production gets Claude's answers only while this
 computer runs the dev server.
 
+## 2026-12-10 — The calendar / tasks split is adjustable, from a hidden handle
+
+**Problem.** The calendar and task cards were fixed at 1.5fr / 1fr. The task list often felt
+cramped (long titles and "Project / Section" truncating), while the calendar rarely needed its
+extra width. The owner asked for a control that's "a little more on the hidden side, so it
+doesn't get in the way, only there if you want it."
+
+**Decision.** A drag handle in the gap between the two cards (`SplitColumns`). It draws nothing
+until you hover it (after a short delay, so passing the mouse across doesn't flash it) or focus it
+by keyboard; then it's a thin accent line and a col-resize cursor. Drag to resize, arrow keys move
+2% (Shift or Page keys 10%, Home/End to the limits), and double-click or Enter resets. It's a
+`role="separator"` with `aria-valuenow`, labeled for screen readers. The calendar keeps 35–70% of
+the row, so neither card gets too narrow. The choice is a setting (`split`, the calendar's share
+in percent) in the `dashboard_prefs` cookie, so the server renders the saved width with no jump
+after load; `?split=` overrides it like the other settings. When the cards stack on narrow
+screens, there's no handle. The default moves from 1.5 / 1 (60%) to 1.3 / 1 (56%), a little more
+room for tasks.
+
+**Reasoning.** Direct manipulation in the place it affects beats a ⚙ setting nobody finds, and
+hiding it until hover keeps the page as quiet as before. The hit strip is the gap plus 4px into
+each card, at least 24px wide, and the full height of the row. The 44px strip first planned would
+have covered the calendar's own scrollbar and come within 1px of the task card's first button.
+A full-height strip of 24–30px meets the 24px minimum target size (WCAG 2.2 AA) without taking
+clicks or scrolls from the cards. Percent, not pixels, so the split holds when the window resizes.
+Saving to the cookie rather than localStorage is what lets the server draw the right width first.
+
+**Alternatives.** A ⚙ setting with presets (findable only by people who already know it's there,
+and indirect); a visible grabber icon in the gap (permanent chrome for a rare action); pixel widths
+(break when the window changes size); localStorage (the page would draw the default, then jump).
+
+**Tradeoffs.** A hidden control can't be discovered by looking. The tooltip and cursor help once
+you're near it, and the default now leans toward tasks, so most people won't need it. The split is
+per browser, like the other cookie settings. Leaving it at 56% changes the layout slightly for
+anyone who never touches it.
+
+## 2026-12-10 — Messages shows the whole inbox; the "needs a reply" curation is reversed
+
+**Problem.** Since Phase 4 the personal inbox was curated to "needs a reply": the Gmail search
+skipped Promotions and Social and anything older than 10 days, then `gmail.ts` dropped every
+message with an unsubscribe header that Gmail hadn't marked Important, plus bots and bounces, and
+kept 20. Work and school mail through Composio did the same, more strictly (all of Updates and
+Forums, and any no-reply or notifications sender). On 2026-12-09 the owner saw plenty of mail in
+Gmail and almost none on the dashboard. Checked against the live inbox: about 100 threads had
+arrived in three days, 13 got past the search, and only one or two survived the filter. The
+dashboard was working as designed; the design hid what the owner wanted to see. In their words:
+"Whatever is in the inbox should land in what I see for messages."
+
+**Decision.** Messages shows every conversation in each inbox (personal, work and school), read or
+unread, promotional or not, newest first, one row per conversation (its newest message). The search
+is plain `in:inbox` (`GMAIL_QUERY` can still narrow it). The bulk checks stay, but only as a `bulk`
+flag on the row: it still shows, and background AI triage skips it. Limits are about volume, not
+choice: the newest 100 personal conversations, the newest 50 messages from each Composio inbox
+(larger answers come back from Composio as a `data_preview`, which is an error), and Gmail metadata
+reads ten at a time (40 in parallel had already tripped Gmail's per-user limit once). The MCP's
+`get_focus` keeps an urgency-first order; it's picking what to act on, not listing the inbox.
+Waiting on others, Clarify, Later / Mark read and "never send" are unchanged.
+
+**Reasoning.** A curated list is only useful if the owner trusts what it leaves out. Here it left
+out nearly everything, so the dashboard couldn't replace a look at Gmail. Newest first is how
+every inbox reads, and it's what makes "is that email here?" easy to answer. Keeping the classifier
+as a flag means the AI budget stays where it was: promotions and newsletters were never going to
+get a useful suggestion, and triaging 100+ of them would have used the 60-calls-an-hour cap on
+noise.
+
+**Alternatives.** Keep the filter and show "N filtered" with a way to open them (keeps the curation
+but still hides mail by default, which is what the owner rejected). Loosen the filter (let Updates
+or Important through), which keeps the same trust problem at a different threshold. Triage
+everything (around 13 model calls for the first personal fill alone, and most of it on mail that
+needs nothing). Read the whole inbox with no cap (an inbox that's never archived holds thousands,
+and every read is a Gmail call on page render).
+
+**Tradeoffs.** The list is long and mostly promotions on a typical day; the urgent row no longer
+floats to the top, so the AI line and the channel chips do more of the work. Past the 100 / 50 caps
+the rest is in Gmail. Bulk rows have no AI line. Each render now reads up to 100 message headers
+instead of 40 (cached 90 seconds, read ten at a time), so a cold load is a little slower.
+
+## 2026-12-10 — Follow-up: personal mail leaves out Gmail's Promotions and Social tabs
+
+**Problem.** With the whole inbox showing, the personal list filled with what Gmail had already
+sorted into the Promotions and Social tabs: retailers, LinkedIn, sales. The owner never sees those
+in their own inbox and didn't want them here either. In their words, they want "anything that makes
+it past those and actually lands in my inbox."
+
+**Decision.** The personal search is `in:inbox -category:promotions -category:social`. That's Gmail's
+own sorting, nothing of the dashboard's: everything else in the inbox still shows, read or unread,
+any age, newest first, with no unsubscribe-header or sender checks hiding rows (those stay a `bulk`
+flag for AI triage only). Work and school mail through Composio keep the whole inbox, since the
+owner rarely gets junk there.
+
+**Reasoning.** The rule is now "what Gmail shows me in my inbox", which the owner can predict
+without knowing the dashboard's logic. Gmail's tab sorting is already trained on their mail;
+re-deriving it from headers (the old curation) hid far more. Checked against the live inbox: no
+mail had the Primary label in 60 days, and the rest is all labeled Updates. So the owner's Gmail
+evidently shows Updates in Primary (only the Promotions and Social tabs are on), which is why
+Updates stays in. `category:primary` would have shown nothing.
+
+**Alternatives.** `category:primary` (empty for this account, for the reason above); also leaving out
+Updates and Forums (would hide GitHub, bank and appointment mail the owner sees in Primary); the
+same filter for work and school (unneeded, and those inboxes are small).
+
+**Tradeoffs.** If the owner later turns on Gmail's Updates tab, that mail will still show here;
+adding `-category:updates` to `GMAIL_QUERY` follows it. Mail Gmail sorts into Promotions by mistake
+won't show, just as in Gmail's own Primary view.
+
+## 2026-12-10 — Filled buttons darken toward the ink on hover; labels on fills use `--surface`
+
+**Problem.** Hovering "Reply in Gmail" or "Reply in Slack" in Messages wiped out the label: 1.02:1
+in clay, 1.11:1 in dark. Each filled button took its color from its own class, but the generic
+`.rq__btn:hover` is more specific and swapped the background to `--surface-2`, the same color the
+label is drawn in. The other filled buttons got their hover from `filter: brightness(1.06–1.08)`,
+which lightens the fill under a white label in light. A related default-state error: Done (task
+editor), Join (event editor), Delete (event editor) and the task menu's danger button drew `#fff`
+on `--accent`, `--negative` or `--todo-p1`. Dark lightens those colors, so the labels sat between
+2.1:1 and 3.1:1.
+
+**Decision.** One rule for filled buttons. The fill and its label are custom properties
+(`--btn-fill`, `--btn-ink`, `--btn-line`), and hover sets `--btn-fill-hover`, which is
+`color-mix(--btn-fill 86%, --ink)`. The fill moves toward the ink: darker in light, lighter in dark.
+The label is always `--surface`, so contrast only rises on hover: daylight 5.35 → 6.21, clay
+5.67 → 6.48, dark 8.21 → 8.80. Every label on a filled color is `--surface`, never `#fff`. Health's
+buttons follow the same idea with a plain `--surface-2` background. Their `brightness(.94)` also
+overrode the primary and quiet variants' `filter: none`, because it came later in the file. Dark
+`--ink-faint` moves from #857F73 to #908A7E: it was 4.37:1 on surface and 3.98:1 on surface-2. It's
+now 5.07 and 4.62, the same as light's 5.15 and 4.52, and it still reads below `--ink-soft`. The
+conflict list's hover darkens the row's edge instead of deepening the event tint under the accent
+"Edit" label (4.4:1 in daylight).
+
+**Reasoning.** Hover should never move the background toward the label's color, and a fixed
+`#fff` can't work in a theme whose accent is light. Mixing toward `--ink` is right in every
+palette without per-palette values, so clay and dark need no counterparts. Glass needs none
+either: it only swaps `--surface-2` and `--line`.
+
+**Alternatives.** A per-button `:hover` override for Gmail and Slack, which fixes two buttons and
+leaves the pattern in place. Keep `brightness()` but flip its direction per theme, which needs a
+value for each palette and still moves the label. An outline-only hover, which changes the
+page's hover language.
+
+**Tradeoffs.** Hovered fills look a little heavier in light and a little paler in dark than
+before. Dark's faint text is slightly brighter everywhere, which slightly narrows the gap between
+faint and soft text.
+
 ## 2026-12-09 — Clarify leads with the suggestion: Accept or Change
 
-**Problem / trigger** — Alex found Clarify "pretty unfriendly": hard to make sense of and hard to move
-through. An audit found four problems, and Alex confirmed all four bothered them. (1) Too many
+**Problem / trigger** — The owner found Clarify "pretty unfriendly": hard to make sense of and hard to move
+through. An audit found four problems, and the owner confirmed all four bothered them. (1) Too many
 choices at once: actions sat in three places (the AI's small "Do that", Task/Event/File tabs, and a
 row of six buttons at the bottom), so nothing said which to press. (2) The AI's proposal was a small
 grey line ("Looks like: An event"), and it wasn't clear what a click would actually change. (3) List
@@ -1162,6 +1652,135 @@ directly through the task tools: rejected, because suggestions should wait for a
 **Tradeoffs / open questions** — Suggestions are only as fresh as the last Claude run, so a
 scheduled run is part of this. A question asked in Clarify still needs a live model.
 
+## 2026-12-09 — Glass gets its own opacity; Solid means every card is solid
+
+**Problem.** ⚙ Card opacity only appeared with Solid surfaces, so on Glass there was no way to
+change how see-through the cards were. And on Solid the top card stayed see-through (62% + blur
+over the sky), so a page set to "Solid" still had a glassy header.
+
+**Decision.** One ⚙ Card opacity control, shown for both surfaces, with a separate value and
+default for each. Glass offers Clear · Frosted (default, Glass as designed) · Milky · Solid; Solid
+keeps Solid · Subtle (default, 97%) · Sheer · Frosted. On both, every card follows it, the top card
+too. The top card still draws its own sun, clouds and stars; only the page behind stops showing
+through. Glass works by overriding `--glass-fill` on `.morning`, so the blur, edges and the
+popovers' stronger fill are untouched. Glass's own steps show whatever the Background setting is,
+since Glass always has a backdrop to see.
+
+**Reasoning.** "Solid" should mean solid; a glassy header broke that promise. Glass needs a
+different scale (its fills are gradients and its default is far lighter than Solid's), and keeping
+the two values apart means switching surfaces doesn't carry one surface's pick into the other.
+
+**Alternatives.** One shared value for both surfaces (a Solid 97% would make Glass nearly opaque
+on switching, or a Glass default would make Solid see-through); a slider (fiddly, and the glass
+gradient doesn't map to a single percentage); leaving the top card as its own exception.
+
+**Tradeoffs.** The top card on Solid loses the sky showing through behind it; its built-in scene
+keeps it scenic. Two stored values for one control is a little more state to explain.
+
+## 2026-12-09 — The date shows once, in the top card
+
+**Problem.** The calendar's heading read "Today · Wednesday, December 9" right under the top card,
+which already opens with the same date. Two dates a few lines apart is noise, and the calendar's copy
+took room from the Now/Next readout beside it.
+
+**Decision.** The calendar heading is just "Today"; the date lives only in the top card (One card,
+Simple, Brief and Classic all show it). The Google look already hid the calendar's copy.
+
+**Reasoning.** The top card is the page's header and is always shown; "Today" already says which
+day the calendar is. The freed space goes to the next event's name.
+
+**Alternatives.** Drop the date from the top card instead (it anchors the greeting, and Ambient
+reuses that line); keep both (redundant).
+
+**Tradeoffs.** Scrolled past the top card, the calendar no longer names the date, only "Today".
+
+## 2026-12-09 — On Solid the top card is plain; the calendar's Next readout gets its own line
+
+**Problem.** With Solid surfaces and solid cards, the top card still looked like glass: its own
+scene (a sky wash, sun glow and clouds) drew inside it, so it never matched the plain cards below.
+Separately, with the date gone from the calendar heading, the Next readout ran straight on from
+"Today" at a smaller size, in three shades of gray ("Next · name · in 1h 44m"), so it read as a
+broken heading rather than a piece of information, and it only said how soon, not when.
+
+**Decision.** On Solid, the top card's own scene (and the classic greeting and weather cards')
+is hidden: every card is the same plain surface. Glass keeps the scenes. The calendar heading is
+"Today" with Now on the right; the readout moves to its own line underneath, as one clickable unit:
+the event's color bar, a quiet "Next"/"Now" label, the name as the one focal point, then the clock
+time before the countdown ("2:45pm · in 1h 44m", "until 3:45pm · 40 min left"). Clicking it
+scrolls the calendar to the event and makes its block pulse for two seconds; the block itself
+still opens the details. A × hides the line for that event only, in this browser, with undo;
+the next event brings the line back.
+
+**Reasoning.** "Solid" should look solid. For the readout: hierarchy (the heading stands alone,
+the status sits under it), proximity and common region (label, name and time grouped on a tinted
+line, separate from the title), and recognition over recall (a clock time you can plan around,
+plus the countdown for urgency). The color bar reuses the calendar's own marker, so the readout
+visibly points at that event.
+
+**Alternatives.** Clicking opens the event's details (it hides the calendar, so you lose where it
+sits in the day); × hides the line for the rest of the day or for good (then a surprise meeting
+has no readout; a setting would be the place for "never"). Keep the top card's scene on Solid at
+low strength (still not solid); a pill on the heading row (crowds "Today" and the Now button and truncates sooner); countdown only (what it
+was); clock time only (loses the urgency).
+
+**Tradeoffs.** On Solid the top card loses its weather animation (Glass still has it). The readout
+takes one extra line of height in the calendar card.
+
+## 2026-12-08 — "That's the day" is all or nothing
+
+**Problem.** The calendar's end-of-day scene appeared at nightfall or the wind-down hour,
+whichever came first, underneath whatever hours were still on the calendar. With an event still
+ahead it covered part of the card: half hours, half scene, with neither doing its job. It only
+took the whole card once nothing was left today.
+
+**Decision.** Two states only. Once it's evening (`eveningFrom`: nightfall or wind-down) *and*
+nothing timed on today's calendar is still ahead or under way, the scene fills the whole calendar
+card and the hours go. Otherwise the hours show with no scene at all. The rule is one pure
+function, `endOfDayShown()` in `lib/day-part.ts`. Any timed event counts, a "free" one too, since
+it's still drawn; day-long markers don't. An empty day shows the scene once it's evening. A quiet
+"Today's hours" link in the scene (or a firm pull up) brings the hours back, opening on the now
+line without the scene; "Now" returns to the scene. `?now=` previews now hold the calendar at that
+hour too, so each state can be checked.
+
+**Reasoning.** The scene answers "is there anything left?" — it shouldn't appear while the answer
+is yes. Half a scene just took space away from the hours that still mattered. Keeping the evening
+gate means finishing a 3pm meeting doesn't end the day.
+
+**Alternatives.** Show the scene as soon as the last event ends (too early on a light afternoon);
+keep the partial scene but shrink it (still neither state); drop the way back to the hours (makes
+it hard to add or check an evening event once the day is "done").
+
+**Tradeoffs.** An evening with one late event shows plain hours until it ends, then switches. A
+"free" placeholder late in the evening also holds the scene off.
+
+## 2026-12-08 — One opacity for every working card, with a setting
+
+**Problem.** The Todoist task card looked more see-through than the calendar. Both use the same
+card background, but it was 97% only while a sky theme had a time of day. At night (sky themes
+drop their palette) and with the Plain sky every card fell back to the original 60% + blur, and the
+night sky's bright corner sits top-right, right behind the mostly empty task card, while the
+calendar's grid, blocks and scene art cover most of its own area.
+
+**Decision.** ⚙ **Card opacity** (`settings.cardOpacity`, `?opacity=`, `data-cards` on
+`.morning`): four named steps, Solid (100%), Subtle (97%, default), Sheer (85%, blurred behind)
+and Frosted (60%, blurred: the old night look). One rule at the end of `globals.css` applies it to
+every working card over the page scene, day and night. The top card keeps its own see-through
+look, since it carries its own scene. Shown only with Solid surfaces, the Scene background and
+Motion on: Glass has its own surface tokens, and without the scene there's nothing to see through.
+`prefers-reduced-transparency` / `prefers-contrast: more` always get solid cards.
+
+**Reasoning.** Working cards are for reading; they should match each other at any hour. Named
+steps are easier to pick and compare than a slider, and each step was checked for readable text
+in light, clay and dark, clean and cards. Colors come from `--surface`, so the clay palette needs
+no separate value.
+
+**Alternatives.** A free slider (fiddly, and most values look the same); fixing only night
+(leaves no way back to the frosted look someone might like); applying it to Glass too (Glass's
+blur and tint tokens are a separate design).
+
+**Tradeoffs.** Night now defaults to 97% instead of 60%, so stars and meteors no longer show
+through the cards unless Frosted or Sheer is picked.
+
 ## 2026-12-07 — Clarify reads the Notion in-tray, through Notion's own token
 
 **Problem / trigger** — Quick thoughts land in Notion's in-tray (Home → In-tray), not only in
@@ -1253,13 +1872,13 @@ manual Saturday chat proves too much.
 stores model output about mail, and nobody reads it until Saturday anyway). A write tool that
 applies proposals (applying belongs where the person sees each one).
 
-**Tradeoffs / open questions** — Claude's proposals in chat aren't carried into the page; Alex
+**Tradeoffs / open questions** — Claude's proposals in chat aren't carried into the page; the owner
 re-applies them in Clarify, which proposes the same things in its own batches.
 
 ## 2026-12-07 — Clarify covers work and school to-do mail, read-mostly
 
 **Problem / trigger** — The weekly session left out two inboxes. Mail marked to-do in the work
-(DALI) and school accounts lives in Gmail accounts the dashboard reaches only through Composio,
+(a student group) and school accounts lives in Gmail accounts the dashboard reaches only through Composio,
 whose key can also send, draft and delete.
 
 **Decision**
@@ -1541,7 +2160,7 @@ turned back on; the window makes that visible.
 
 **Problem.** Personal rows in Messages showed only the inbox's label ("Action needed", "FYI"), not what the email said, and no row showed the AI's read even though background triage existed: it only ran on the personal inbox and its results never reached Messages. Separately, the AI had been failing on every refresh with "returned nothing", which hid the real cause: a campus chat API was down and redirecting to its outage page.
 
-**Decision.** Each row's text is the message's own opening lines (Gmail's preview for personal mail, as work and school already had). Under it, an **AI** line gives a one-line summary of what it's about and the suggested step with its reason ("AI Wants the onboarding flow reviewed · Suggested Reply: asks for a review by tomorrow"). Background triage now also covers Slack, work and school, using only the preview text the row already shows, keyed by the row; its actions map onto each row's buttons (file and trash become Archive on email, Mark read on Slack). A redirect or web page from the AI service is reported as "unavailable: it redirects to outage.dartmouth.edu".
+**Decision.** Each row's text is the message's own opening lines (Gmail's preview for personal mail, as work and school already had). Under it, an **AI** line gives a one-line summary of what it's about and the suggested step with its reason ("AI Wants the onboarding flow reviewed · Suggested Reply: asks for a review by tomorrow"). Background triage now also covers Slack, work and school, using only the preview text the row already shows, keyed by the row; its actions map onto each row's buttons (file and trash become Archive on email, Mark read on Slack). A redirect or web page from the AI service is reported as "unavailable: it redirects to the provider's outage page".
 
 **Why.** The words themselves are the fastest way to know whether something matters; the AI line adds the gist and a next step without replacing them. Sending only the preview keeps what leaves for the AI to the minimum that's already on screen.
 
@@ -1549,7 +2168,7 @@ turned back on; the window makes that visible.
 
 ## 2026-12-03 — "Needs attention" becomes Messages, across every channel
 
-**Problem.** My communication is spread over Slack (DALI), a work Gmail, a school Gmail and my personal Gmail, and the dashboard only saw the last one. "Needs attention" mixed that inbox with calendar conflicts and overdue tasks, so it read as a grab bag. Work and school calendars weren't on the page at all.
+**Problem.** My communication is spread over Slack (a student group's workspace), a work Gmail, a school Gmail and my personal Gmail, and the dashboard only saw the last one. "Needs attention" mixed that inbox with calendar conflicts and overdue tasks, so it read as a grab bag. Work and school calendars weren't on the page at all.
 
 **Decision.** Composio (where those accounts are already connected) feeds them in. The strip under the header is now only communication: **Messages**, one chip per channel with a count, plus Waiting on. A chip or "Show all" opens it in place into a full card of every message, most urgent first; open, the chips become a quiet tab row instead of repeating counts. Each row names its channel (the service's logo, a colored bar in the channel's calendar color), who, where (subject, DM, "@you in #design"), the message and its actions: **Reply** opens it in Slack or Gmail and wears that service's look (logo on a white tile, grape for Slack, the accent for Gmail); **Make task**, **Archive** (email, undoable) or **Mark read** (Slack), and **Later**. Conflicts and tight turnarounds moved into the calendar's header, overdue into the task card's. Work and school events join the calendar and week strip, each meeting once: the same invitation (iCalUID and start) or the same name and time is one event, and my own editable copy wins.
 
@@ -1587,6 +2206,24 @@ turned back on; the window makes that visible.
 
 **Tradeoffs / open questions** — The first load after new mail still has nothing stored; suggestions arrive on the next refresh, a minute later, or on demand if I open the queue first. The store holds model output (an action, a short reason, a follow-up draft), never the emails themselves, but a follow-up draft does paraphrase my own sent email. More data goes to the model than before ("send the minimum" now covers every email in the queue, not just the ones I look at), a deliberate trade for speed. A cap of 60 background calls an hour per server instance guards against a loop. Without today's date, the model told me to chase a question about an event that had already passed; the prompt now includes the date.
 
+## 2026-11-08 — The now line snaps after a long absence
+
+**Problem.** The calendar's red now line animates each 15-second move over 15 seconds. That
+reads as calm while watching, but after the tab slept (back on the laptop, iPad woken), the
+line crawled across hours of calendar to reach the time, so for a while "now" pointed at the past.
+
+**Decision.** If "now" moved more than five minutes since the last tick, the line jumps
+straight there (no transition for that one move); normal ticks still glide.
+
+**Reasoning.** The glide is ambient polish; being right at a glance is the job. Five minutes is
+well past any normal tick (15s) yet small enough that a short glance away still looks smooth.
+
+**Alternatives.** Drop the glide entirely (loses the calm motion while watching); shorten the
+transition (still visibly wrong after a long sleep); listen for `visibilitychange` (misses
+a device waking with the tab still "visible").
+
+**Tradeoffs.** None worth noting; reduced-motion users already had no transition.
+
 ## 2026-11-07 — Waiting on others
 
 **Problem / trigger** — Needs attention tracked replies I owe, never the ones I'm owed. An email I sent asking for something could go unanswered for two weeks with nothing on the page to say so.
@@ -1598,6 +2235,297 @@ turned back on; the window makes that visible.
 **Alternatives considered** — Counting every unanswered sent email: on real data most were FYIs. A Gmail label I'd apply when sending: more reliable but one more thing to remember. A "nudge" draft: possible later, but drafts-only means it still needs me in Gmail.
 
 **Tradeoffs / open questions** — Gmail's snippet is only the first line or two, so a question further down is missed. On the day it shipped, none of my four sent threads in the window counted: three asked nothing in their opening lines, and the fourth had no one else to wait on. The chip stays hidden when nothing counts.
+
+## 2026-11-07 — A health page inside the existing dashboard
+
+**Problem** — Physical health needs a home alongside daily planning: training
+consistency, strength progress, sleep, movement, and how the day actually
+feels. The first integration will be Hevy; the remaining sources are not
+yet chosen.
+
+**Decision** — Add `/health` and a quiet My day / Health navigation. Reuse the
+main dashboard's scenic header, date, ambient clock, appearance settings,
+palettes, typography, flat cards, hairline rows, and text actions. Training
+uses a rolling seven-day view, session details, and comparable working-set
+trends. Sleep shows duration without inventing a readiness score. Nutrition
+has a reserved section without simulated meal tracking.
+
+**Reasoning** — The useful questions are whether training is consistent,
+whether comparable lifts are improving, whether there is room for recovery,
+and whether energy feels good. A daily check-in adds the user's experience
+without pretending to infer it from a wearable. User feedback on the first
+visual pass confirmed that this should feel like another page of the same
+dashboard; shared components and styles carry that continuity.
+
+**Alternatives considered** — A separate wellness identity, a large editorial
+headline, more decorative icons and prominent action buttons; these made the
+page feel disconnected from My day. A composite health/recovery score was
+also avoided because there is no validated model or connected source.
+
+**Tradeoffs** — Workout, strength, sleep, and movement trend records remain
+explicit samples until adapters exist. Browser-local daily check-ins and
+editable targets work now, with a separate source label and a 90-entry
+retention limit. They do not sync across devices. Example targets are
+editable and not personalized recommendations. No health data goes to AI.
+Hevy authentication, source adapters, nutrition, and wearable data are later
+work; the provider-independent model leaves room for them.
+
+## 2026-11-07 — Less chrome, clearer questions
+
+**Problem** — The repeated scenic header took vertical space away from health
+information. Top navigation felt like tabs, and several cards repeated the
+same numbers without enough context for a decision.
+
+**Decision** — Leave the scenic header and ambient clock on My day. Both
+pages use a quiet left rail with text tiles. Health opens with compact status:
+training against a rolling seven-day target, comparable strength progress,
+sleep against a personal target, and the user's logged energy. Charts
+explain the status; a short follow-up list links to training, sleep and the
+check-in. Earlier workouts, check-in history and sources expand on demand.
+Steps and water use only manual entries; the illustrative movement average
+and large future-nutrition card are removed.
+
+**Reasoning** — The supplied dashboard-design article emphasizes status,
+context, explanation and a next action. These principles map to the user's
+goals of building muscle and feeling energized without adding a composite
+health score or prescribing a program. Source labels and time windows stay
+visible. There is no fake refresh time on sample health data.
+
+**Alternatives considered** — An icon-only rail would save width but lose
+the requested words. Moving navigation back to the top on phones would
+change the mental model. Keeping every detail visible would preserve the
+previous page's length and repetition.
+
+**Tradeoffs** — A narrow left rail takes some horizontal room on phones, so
+health cards stack and controls wrap. Workouts need an extra click for older
+sessions. The quiet shell changes the layout of both pages, while the
+existing My day workflows and header remain intact.
+
+## 2026-11-07 — Quiet icon navigation
+
+**Problem** — The visible My day / Health tiles still took more attention
+and horizontal room than the user wanted.
+
+**Decision** — Replace the labels with calendar and heart/pulse icons in a
+44px left rail. Reveal each label on hover or keyboard focus as an overlay,
+without shifting the dashboard. Escape dismisses it while preserving focus.
+Remove the rail's brand text, keep the active state quiet, and retain the
+existing palette tokens.
+
+**Reasoning** — Two familiar destinations work well as icons once their
+names remain discoverable. Explicit accessible link names, visible focus,
+44px targets and reduced-motion support keep the compact rail usable.
+
+**Alternatives considered** — Expanding the entire sidebar on hover would
+move content or obscure more of it. Permanent labels were the earlier
+choice, superseded by the user's request for less intrusive navigation.
+
+**Tradeoffs** — Labels take a hover or keyboard focus to reveal. Touch users
+can navigate with a single tap, and assistive technology always has names.
+
+## 2026-11-07 — Prepare read-only Hevy access
+
+**Problem** — The user has a Hevy API key and needs a way to configure it
+and verify access before sample training cards can be replaced safely.
+
+**Decision** — Add a server-only GET client for workout counts, paginated
+workouts, routines and exercise metadata. Keep `HEVY_API_KEY` in gitignored
+local configuration and the private deployment. An on-demand, same-origin
+`/api/health/hevy` probe returns connection status and workout count. It
+distinguishes missing/disabled configuration, rejected credentials, rate
+limits, unexpected responses and outages. Forced demo mode makes no calls.
+
+**Reasoning** — Authentication can be verified independently from the view
+adapter. Fixed-origin requests, no redirects, timeouts, response validation
+and sanitized errors keep the credential on the server. Explicit pagination
+avoids silently treating partial history as a complete dataset.
+
+**Alternatives considered** — Pasting a key in chat or browser storage would
+spread the credential unnecessarily. A broad generic API proxy would expand
+the surface beyond read-only integration. Immediately replacing sample
+charts before checking real records would risk misleading comparisons.
+
+**Tradeoffs** — Health cards retain sample labels until the next adapter
+step. Live account access cannot be verified until the user saves their key.
+Requests are not persistently cached during this preparation phase. Before
+wiring auto-refresh to live history, add bounded synchronization/caching
+that respects Hevy's limits. Nutrition and sleep sources remain separate.
+
+## 2026-11-07 — Connect the health view to real Hevy records
+
+**Problem** — API access has been verified, but the training and strength
+cards still show examples. The user wants their own data throughout.
+
+**Decision** — Load complete workout history, exercise metadata, saved
+routines and preferred weight units on the server. The health view displays
+real weekly sessions, all set details, comparable strength trends, primary
+muscle working-set totals and saved routines. Sleep/energy/activity remain
+manual entries; the connected view no longer shows sample sleep.
+
+**Reasoning** — Comparisons must use the same exercise and rep count, with
+warm-ups excluded and actual logged dates. Assisted movements must not
+reward more assistance as improved strength. Missing records must remain
+missing, including unlogged sleep nights. API keys stay server-side and
+Hevy access remains read-only.
+
+**Alternatives considered** — Fetching only the first history page would
+silently truncate trends. Interpolating weekly strength points would invent
+observations. Reusing sample data during outages would misrepresent the
+user's training. A persistent workout database adds unnecessary storage.
+
+**Tradeoffs** — A shared RAM cache refreshes workouts about every five
+minutes and exercise metadata hourly. Concurrent requests share a sync;
+lookup reads are limited to four at a time. A labeled previous sync may be
+shown for up to 24 hours on transient failures, with a one-minute retry
+backoff. Authentication failures clear old data. More than 1,000 workouts
+or inconsistent paging fail explicitly instead of producing partial totals.
+Optional metadata failures preserve workouts but label derived metrics as
+incomplete. Hevy data is never sent to AI.
+
+## 2026-11-07 — Broaden health progress and make the overview visual
+
+Problem: a single lift appeared to represent overall strength, and the summary was mostly numbers. The equal split layout also made sparse individual-lift charts disproportionately prominent.
+
+Decision: lead with a full-width progression panel showing median percentage change across comparable exercises, directional comparison bars, and a four- or twelve-week training activity map. Count each exercise once using the most frequently repeated exact rep count in the selected window (latest matching date breaks ties). Compare first and latest best working sets; classify changes within ±0.5% as steady. Show comparison coverage, unpaired exercises, and the method explicitly. Preserve individual charts in an expandable section. Use a weekly target ring, strength-direction distribution, miniature sleep bars and energy dots in the overview. Missing sleep stays visibly unlogged. The training map opens actual workouts. Guidance becomes a horizontal strip, with history and sleep below.
+
+Reasoning: the visual should answer how broadly training is progressing without implying that one exercise is representative or inventing an overall physiological score. Percentage comparisons allow different exercises equal weight without adding unlike loads. Alternatives included estimated one-rep maxima and total-volume scores; both would introduce additional assumptions or confound exercise mix and strength. Tradeoff: exact-rep matching leaves some workouts unpaired, and the median describes the logged subset rather than all physical strength. Coverage and caveats remain visible. Shared theme tokens and navigation are retained.
+
+## 2026-11-07 — Bottle-based water entry and meaningful strength status
+
+Problem: millilitre entry asks users to do arithmetic, while “0/3 improving” gives little context. Goal provenance was also unclear.
+
+Decision: use bottle icons with add/remove-one-bottle controls and common bottle sizes labelled in US fluid ounces and millilitres. Persist bottle size with the existing local journal; keep underlying volumes and existing records in mL so changing the display size never changes consumption. Partial bottles remain visible for existing values. Use the same controls for the daily water target. Goals explain that defaults originate in the app and edits stay in this browser. Strength status now reads “Holding steady”, “Trending up/down”, or “Building a baseline”, with median percentage change, directional counts and comparison coverage directly beneath it. Unavailable remains distinct.
+
+Tradeoffs: bottles represent estimated volume rather than precision measurements; changing size re-expresses the saved volume. Water still saves with the daily check-in, avoiding creating fictional sleep or energy entries just to log a drink. The goal defaults remain user-editable starters rather than inferred objectives or personalized guidance.
+
+## 2026-11-07 — Tap bottles to log half and full servings
+
+Decision: each bottle is a keyboard-accessible button cycling empty → half → full → empty. Bottles can be adjusted independently during entry, with visible half/full labels and an announced total. Remove the separate plus/minus controls. Enable the same direct interaction in Today's basics, saving water immediately without requiring sleep or energy. Store dated water totals separately in the existing browser journal (90-day retention); fall back to old check-in volumes for compatibility. Saving a check-in synchronizes its water total; deleting a check-in leaves independently logged water intact. Retain fractional millilitres for exact half servings of odd-sized bottles. Bottle-size changes preserve volume. Visual bottle arrangement resets to a compact fill after reload; the saved volume stays unchanged.
+
+Reasoning: tapping should work on the dashboard itself, and logging a drink must not fabricate the other check-in measurements. Keep provider data separate and preserve previous records. Legacy partial amounts remain exact until the user adjusts that bottle to a half or full serving.
+
+## 2026-11-07 — Prepare FatSecret without conflating database and diary access
+
+Problem: the supplied FatSecret application credentials use OAuth 2.0, while importing the user's existing food diary requires separately documented OAuth 1.0 delegation. A successful token request alone must not look like a synced nutrition dashboard.
+
+Decision: store real credentials only in the ignored local environment, read them through server-only config, request minimum basic scope, and expose a guarded no-store status check that never returns tokens. Cache expiring app tokens only in RAM and back off failures. Keep Sources explicit about diary authorization pending. Document capabilities and proposed visual nutrition cards in docs/fatsecret-integration.md. No fake nutrition, new empty API profile, inferred personal targets, or food-diary writes.
+
+Reasoning: shared food data and personal records have different permissions. The user currently only sees OAuth 2.0 credentials. Prepare and validate what those enable while making the remaining external access requirement explicit. Once separate consumer credentials are available, implement account consent and a read-only diary adapter. Alternatives included creating a new profile or treating app authentication as a user connection; neither would import the existing app records. Tradeoff: personal nutrition remains unavailable until FatSecret's user-delegation access is resolved.
+
+## 2026-11-07 — Align training, fuel and recovery by calendar date
+
+Problem: provider-specific panels require mentally matching dates, and FatSecret application authentication still cannot import the user's existing diary.
+
+Decision: add a shared weekly timeline with aligned training, protein, sleep and energy rows, navigation across twelve rolling weeks, and selectable dates. Below it, daily fuel shows four macro slots, optional user-set protein/calorie targets, meal breakdowns when actual records exist, same-day Hevy sessions, and manual sleep/energy/water. Each session opens its real sets. Today's intake is explicitly “logged so far”; other dates still acknowledge incomplete reporting. No targets are generated. Targets save in the existing browser journal; meals do not.
+
+Keep the FatSecret adapter honest: until user delegation is available it returns an authorization-pending state and no nutrition records, without token requests during every render. Missing diary days remain null, not zero or assumed fasting. Manual sleep is aligned to its check-in date (the preceding night), with this convention visible. Standalone water overrides historical check-in water for the same date. Training availability and sample provenance remain explicit. Coverage describes logged data, not adherence or causation.
+
+Alternatives: fabricate a nutrition demo, block all UI work on missing diary credentials, or infer targets from workouts. Instead, complete the unified UX and typed data boundary now, while keeping the external authorization requirement visible. Tradeoff: nutrition plots and meal rows remain empty in the real dashboard until a genuinely authorized diary adapter is implemented. This phase is the integrated presentation and data contract, not a completed personal FatSecret sync.
+
+## 2026-11-07 — No "Focus 25" button on the calendar
+
+**Problem.** The calendar header carried a "Focus 25" button next to Now/Next. It was never
+used, and it took space and attention in the header of the card I look at most.
+
+**Decision.** Remove the button. Keep the focus timer itself: "Focus on this" in a task's
+editor still starts one, and a running session still shows in the calendar header with
+Pause/Stop.
+
+**Reasoning.** Function over polish: a control nobody presses is clutter. Starting a session
+from the task it's about is the more deliberate path anyway, so nothing is lost.
+
+**Alternatives.** Remove the whole timer (more churn, and the task-editor path costs nothing);
+hide the button behind ⚙ (a setting for a button nobody wants).
+
+**Tradeoffs.** No one-click "just focus" without picking a task first.
+
+## 2026-11-07 — "It's fine" holds on every device
+
+**Problem.** Marking a calendar conflict "It's fine" on the laptop didn't carry over to the
+iPad. The choice lived only in that browser's localStorage, so the same conflict had to be
+dismissed again on each device, sometimes several times a day.
+
+**Decision.** Save each "It's fine" on the server for the day, in the same private Redis that
+holds the Google sign-in (or the gitignored `.data/` file locally), and send today's list with
+every page render. The browser still keeps its own copy, so the warning disappears at once
+and still works where there's no store (the public demo, which fails closed). Other devices
+pick it up on their next refresh, within a minute.
+
+**Reasoning.** The key already names the two events, their exact times and today's date, so
+"for the day" and "until either event moves" come for free: a new day or a moved event makes
+a new key and the warning returns. Nothing new to learn, no sign-in, and Google is untouched.
+
+**Alternatives.** A cookie (per device, same problem); writing a marker into the Google event
+(touches real data and other guests could see it); a full sync layer for every local
+preference (much bigger than the problem).
+
+**Tradeoffs.** Keys include event ids and times, stored in the private Redis next to the
+tokens. Other local-only choices (snoozed replies, hidden banners) still don't sync; they can
+follow the same pattern if they start to bother. No "undo" for "It's fine", as before.
+
+## 2026-11-07 — "Reference files" is one click on every email
+
+**Problem.** Filing to the "Reference files" label is the most common thing done with an
+email here, but it took three steps: Move…, find the label among the chips, click it.
+
+**Decision.** Each email in the reply queue gets a "Reference files" button beside Move….
+It runs the same move as the chip (with undo). It appears only when the account has a label
+by that name (or plain "Reference"), matched ignoring case and spacing, so the public demo
+and other accounts never show a dead button.
+
+**Reasoning.** One frequent action deserves a direct button; the rest stay one step away
+under Move…. Matching the existing label by name means no new setting.
+
+**Alternatives.** A setting to choose the quick label (more UI for one person's habit);
+"recently used labels" first in Move… (still two clicks); letting AI triage pick it (already
+exists, but is a suggestion, not a habit).
+
+**Tradeoffs.** The label name is hardcoded; renaming it in Gmail hides the button until the
+name matches again.
+
+## 2026-11-07 — Keep missing-data displays quiet
+
+Decision: return to the prior empty-data presentation after trying contextual information icons. Remove the icon component, hover popovers, styling and related assertions. Preserve the existing data-source status and empty-value handling. The user prefers a quieter dashboard without extra missing-data controls.
+
+## 2026-11-07 — Put today's actions before historical insights
+
+Problem: Health led with averages and trends, while the user needs to know what to do today: which workout, what nutrition is logged, water remaining, and how they feel.
+
+Decision: lead with a dedicated TodayActions area containing workout, nutrition and water cards plus a short recovery check-in strip. Let the user choose a saved Hevy routine or a rest day for today's plan; persist dated choices only in the local health journal with 90-entry retention. Show actual same-day Hevy sessions separately and open their sets. Link out to Hevy/FatSecret for logging. Water bottles remain directly tappable, with remaining volume against the existing editable target, explicitly based on logged drinks. Today's nutrition shows real daily macros and protein remaining against a chosen target when diary data exists; otherwise show a concise source status rather than placeholder charts. The detailed nutrition link resets historical browsing to today. Move weekly status, shared calendar, progression and history below Patterns & progress. Remove duplicate action/guidance and water sections from the bottom.
+
+Reasoning: immediate actions deserve the first screen; trends provide context when the user seeks it. Hevy history does not provide a scheduled daily workout, and its routine list must not be silently interpreted as a training prescription. Nutrition and hydration targets remain user inputs. Missing personal diary authorization stays visible and never becomes invented intake. Keep prior visual tokens and the user's preference against info icons.
+
+Tradeoff: workout plans are local and manual; they do not sync to Hevy or other devices. Plans remain distinct from logged sessions. Historical insights take more scrolling, deliberately. Existing check-ins and water entries remain compatible; no external writes or new credentials are introduced.
+
+## 2026-11-07 — Connect the existing FatSecret account through delegated authorization
+
+Problem: food-database authentication and its IP allowlist are working, but daily nutrition requires the separate authorization of the user's existing FatSecret diary. The user has now obtained OAuth 1.0 consumer credentials.
+
+Decision: add a connection setup page, guarded POST start/disconnect routes, and an OAuth callback bound to opaque HttpOnly browser state plus expiring server-side request tokens. Verify the request token, consume state atomically and exchange the verifier using HMAC-SHA1; never create a new profile. Encrypt server tokens using AES-256-GCM with a key derived from the consumer credentials; store in private Redis or owner-only ignored files. Vercel requires Redis. Clear authorization on rejection and provide a disconnect control. The flow is not auto-authorized; the user signs in and approves on FatSecret's website.
+
+Read-only data loading fetches today's entries and twelve weeks of monthly daily summaries. Full older meal details load on selection. Normalize decimal strings, calendar-date integers and entry totals without multiplying servings twice. Missing days stay unknown. Nutrition is cached only in short-lived RAM; saved account tokens are rechecked before cache reuse. Attribute FatSecret where content is shown. Keep the API's broad account grant distinct from the dashboard's read-only implementation. No token secrets in browser props, logs or source; suppress callback URL logs locally and set no-referrer on auth responses. Live validation confirmed that FatSecret’s auth service expects signed form/query parameters rather than the Authorization-header transport used initially. Use POST forms for request tokens and permanent-token read-only diary methods; the documented access-token exchange uses a GET with temporary parameters.
+
+Tradeoffs: consumer-key rotation requires reconnection, and local fallback credentials are single-user server storage. Live consent and provider payloads still require verification with the user's real account. Optional macro targets stay browser-local and are not imported or prescribed by this flow.
+
+
+### 2026-11-07 — Today’s fuel goals and weekday training schedule
+
+The owner needs daily intake relative to goals and a workout that belongs to
+today, rather than a generic routine picker. Today’s nutrition now compares
+logged intake against the owner’s stated calorie and protein goals
+with bars, percentages, and remaining amounts. Carbs and fat remain supporting
+totals with optional editable targets. These are user-provided goals, not
+health recommendations; versioned local migrations apply them once and preserve
+later edits, including clearing a target.
+
+Saved Hevy routine names determine the weekday plan, with full weekday names
+and common abbreviations accepted. Rest days are explicit (configured, not inferred).
+Without a matching routine or actual session today the workout card is hidden,
+allowing nutrition and hydration more room. Multiple weekday matches can be
+selected locally; completed workouts always remain visible even on rest days.
+Historical workouts are not used to guess a plan. The weekly target is five
+distinct training days, avoiding double credit for two sessions on one day.
+The tradeoff is that renamed routines must retain their weekday to appear.
 
 ## 2026-11-06 — Tomorrow at a glance in the evening card
 
@@ -1842,7 +2770,7 @@ a copy with a renamed title or shifted time still shows as a conflict.
 ## 2026-10-31 — The sky follows the day
 
 **Problem** — The dashboard knew only two times of day, sun up and sun down, and its top card
-looked the same at 8am and 5pm. Alex asked for themes for morning, noon, afternoon and night
+looked the same at 8am and 5pm. The owner asked for themes for morning, noon, afternoon and night
 that fit the existing look.
 
 **Decision** — Seven parts of the day (dawn, morning, noon, afternoon, golden hour, dusk, night)
@@ -1860,13 +2788,13 @@ keep consistent. *Clouds at night:* left out, per the earlier "no clouds at nigh
 weather shows as a greyer sky under the same stars.
 
 **Follow-up, same day: pick a sky, and Ambient joins in.** ⚙ **Sky time** and **Sky weather** (Auto
-by default) hold the sky at any part or weather, because Alex wanted to switch between them, not
+by default) hold the sky at any part or weather, because the owner wanted to switch between them, not
 just preview by URL. A pick moves the sky only: clock, greeting and forecast stay true, so a
 held storm can't be mistaken for a forecast. It does stay until set back to Auto. The ambient
 screen now uses the same skies and follows the page's light or dark, where it used to follow
 the sun on its own; Plain keeps that older look.
 
-**Then: a brighter day, and something to watch.** Alex found daytime too dark, and wanted a daytime
+**Then: a brighter day, and something to watch.** The owner found daytime too dark, and wanted a daytime
 answer to the stars. Dark's morning, noon and afternoon moved from deep teal to a clear blue, held
 just dark enough for light text in the top card, and brighter on the page behind the cards where
 no text sits on the sky. Fair-weather clouds now sail past and small flocks of birds cross now and
@@ -1874,20 +2802,20 @@ then, on clear and partly cloudy days, the way meteors cross at night. They're d
 card too, since the page's only show between sections, but faintly there because they pass behind
 text. Light stays cream: it wasn't the dark one, and its no-blue rule was a deliberate choice.
 
-**Then: pale blue as a choice.** Alex wanted both, so ⚙ **Light sky** offers Cream (default) or Pale blue.
+**Then: pale blue as a choice.** The owner wanted both, so ⚙ **Light sky** offers Cream (default) or Pale blue.
 It colors morning, noon and afternoon only, so low sun stays warm, and stays out of tokens: cards and
 accents keep no blue. Desert clay gets a dustier blue so it still sits with the sand.
 
-**Then: narrowed to daylight, and back into the background.** Alex liked pale blue enough to make it
+**Then: narrowed to daylight, and back into the background.** The owner liked pale blue enough to make it
 the default, but only for full daylight, and loves the original night sky. So night has no theme at
 all, it's the original scene and cards; morning went back to its earlier cream and teal; and blue,
 clouds and birds are noon and afternoon only. Art also moved out of the working cards: they're now
 97% opaque under the themes, while the top card turned see-through with its own sky at half strength.
 This replaces the bright sky in the top card and the night palettes described above. Clouds and
-birds then came back to morning at Alex's request; its colors stayed cream and teal. Picking Night now
-always shows the dark page, because the original night sky was made for it and Alex picked it to see that.
+birds then came back to morning at the owner's request; its colors stayed cream and teal. Picking Night now
+always shows the dark page, because the original night sky was made for it and the owner picked it to see that.
 
-**Then: no cloud cover over the sky.** Alex felt cloudy and fog hid the point of the background, and
+**Then: no cloud cover over the sky.** The owner felt cloudy and fog hid the point of the background, and
 partly too. Under sky themes all three now draw as clear, and they're gone from ⚙ Sky weather.
 The tradeoff is that an overcast day shows a clear sky while the text still says overcast: the words
 carry the forecast, the background is there to be nice to look at. Plain keeps the old scenes.
@@ -1896,81 +2824,6 @@ carry the forecast, the background is there to be nice to look at. Plain keeps t
 in the top card. Text sitting on the sky needed help: the first dark golden hour left axis labels
 near 1.5:1, so the glow is capped and secondary text in the top card leans on the ink. Light
 keeps its no-blue rule, so light nights are plum, not navy.
-
-## 2026-10-27 — From a display to a decision tool (the one-page story)
-
-*Read this first. It's the narrative for retros, a PM log and interviews; the
-entries below it hold the detail for each decision.*
-
-**Starting point** — A pretty, read-only morning dashboard: weather, tasks,
-calendar and mail in eight equal cards. Good to look at, but it showed
-information instead of helping decide anything.
-
-**The user insight that reframed it** — Asked "what question should this answer
-in five seconds?", the answer was "**what did I miss?**", and the screen stays
-open all day on a second monitor. That made it an *ambient decision tool*, not a
-morning summary, and it shifted the priority from aesthetics to function ("I
-don't so much care about the aesthetics as the function").
-
-**What we built, in the order of value**
-1. *Attention strip* — conflicts, tight turnarounds, overdue tasks and replies
-   in one row, each one click from action; a calm "Nothing missed" when clear.
-2. *Act where you see it* — a reply item opens the emails with Reply, Wait a
-   day, Move and Trash, instead of scrolling to a list.
-3. *Day arc that reads time* — free gaps labelled, overlaps marked, a Now/Next
-   readout.
-4. *Look ahead* — a week strip of booked time and tasks due, "Heavy" in words.
-5. *Protect time* — a local focus timer (arc block, tab title).
-6. *AI that drafts and proposes, never acts* — reply drafts saved as Gmail
-   drafts; a suggested schedule where each block needs its own click.
-
-**Update 2026-10-28** — After living with it, the lower area was simplified: the
-horizontal day arc and the Plan/Replies columns were replaced by a vertical,
-Google-Calendar-style day view beside today's tasks (the week strip moved below
-them so action starts higher). Replies stay reachable through the attention strip.
-Scope was misread once ("leave only these two" meant the bottom blocks, not the
-whole page), a reminder to restate which regions change before building.
-
-**Decisions worth explaining in an interview**
-- *Iterating the look in public.* Four passes: restraint (flat, warm) → an
-  editorial experiment (huge headline) → pulled back ("reads like a landing
-  page; this is a productivity tool") → pulled back again ("too bare, hard to
-  look at") → calm cards. Lessons: a tool's first screen belongs to action, so
-  nothing decorative may push content below the fold; and removing containers
-  made scanning harder, not easier.
-- *Aggregate, don't flood.* Overdue tasks are one strip line, not one per task
-  (a backlog would bury everything else). Applied the metric-overload lesson from
-  dashboard-design research: few items, each tied to a decision.
-- *Human in the loop for every write.* AI never sends mail or books time; drafts
-  go to Gmail Drafts, schedule suggestions need a Block click. Wait/snooze and the
-  timer are local-only so nothing outside the dashboard changes silently.
-- *Don't trust the model's output.* A server-side validator drops any suggestion
-  that names an unknown task, overlaps, starts in the past, or doesn't fit a gap,
-  and forces the task's own length. Email text is marked untrusted in the prompt.
-- *Data minimization and key safety.* The key lives only in gitignored
-  `.env.local` and server code; routes fail closed when AI isn't configured (so
-  the public demo can't spend tokens), accept same-origin only, cap input/output
-  and rate. Scheduling sends task names and gaps only (no mail, no event titles);
-  drafting sends one email. Model choice is a privacy decision (school-hosted vs
-  cloud), left to the owner.
-- *Reuse over new permissions.* Gmail drafts work with the existing
-  `gmail.modify` scope, so no re-consent. (An earlier answer to the user claimed
-  otherwise; it was corrected once checked.)
-
-**Bugs the real model exposed (and why test against the real thing)** — It
-rejected a custom `temperature` (every AI call would have failed), and its token
-budget includes hidden reasoning, so answers were truncated mid-JSON (empty
-suggestions). Fixes: drop the parameter, raise budgets, and salvage complete
-items from a cut-off reply. Mocked tests had passed both times.
-
-**How I'd measure it (proposed; no data yet)** — Time from opening the page to
-the first action; items cleared from the strip per day; share of drafts saved
-unchanged vs edited vs discarded; share of suggested blocks accepted vs
-dismissed; how often "Nothing missed" shows (is the strip too noisy or right?).
-
-**Open questions / next** — Click a week day to load it in the arc; server-side
-snoozes and timer so a second screen shares them; make the "heavy day" threshold
-and the 30-minute task default settings; evaluate draft quality across models.
 
 ## 2026-10-31 — Sample data has to say it's sample data
 
@@ -2239,7 +3092,7 @@ the day calendar and expanded week:
 - a cascade for overlaps: later events start further right and overlap earlier
   ones, so a block keeps enough width to read (`cascade()` in `lib/gcal-look.ts`);
 - "8 AM" hours, "10:10 – 11:15am" times, and short blocks on one line
-  ("Alex/Tim Check-in, 9:15am");
+  ("1:1 Check-in, 9:15am");
 - a plain red now line with a dot, and the weekday over a circled date.
 
 It's only a look: dragging, drawing, the event card and the pull for earlier hours
@@ -2451,6 +3304,92 @@ still are. By day the clouds stay. The top card also loses the frosted-glass
 filter the other cards use over the page scene: it's ~93% opaque, so the blur
 only smeared the faint stars behind it.
 
+## 2026-10-30 — The top row becomes one card (Classic stays as a setting)
+
+**Problem** — The top row is lopsided. The greeting card is wide and nearly
+empty (a date, a greeting, a clock), while the weather card on the right carries
+a place, a big temperature, a condition, a chart and a footnote. At 1280px that
+is 854px of mostly air next to 350px of dense content, and the row is 251px tall.
+
+**Options built** (tried behind a ⚙ switch, or `?top=`):
+- **One card** (`unified`): greeting and clock across the top, the weather as one
+  line under the greeting ("54° Partly cloudy · San Francisco · No rain expected
+  · Wind 6 mph"), the day's temperature as a slim band across the full width, and
+  a single scene behind it all with the sun or moon. 227px tall at 1280px.
+- **Three tiles** (`trio`): greeting, clock and a slim weather tile (temperature,
+  condition, place, a sparkline) as three even tiles. 140px tall at 1280px. The
+  weather footnote is dropped in this one.
+- **Classic**: the layout it started as, unchanged (now a choice, not the default).
+
+**Why these** — Each moves weight to the left and shrinks the right. One card
+keeps everything in one place and gives the scene a stage; three tiles is the
+calmest and shortest, at the cost of three separate boxes.
+
+**How it was built** — The temperature chart became its own component in three
+sizes (full, a wide band; a sparkline for the tiles was dropped with them), and the
+weather card now uses it too, so scrubbing works the same everywhere. On a phone the one-card version swaps the
+band for the normal chart, and the tiles stack.
+
+**Round two (One card chosen)** — Two notes: the temperature chart wasn't
+pretty, and the card felt squished at the top. Chart: a smooth curve (monotone
+cubic, so it never overshoots) with a soft accent-tinted fill, the hours already
+gone drawn dimmer than the hours ahead, a dashed line and a gently pulsing ring on
+"now", and just "68°" and "48°" beside the high and the low (the time moved into
+the hover readout), flipped away from the "now" dot when they'd collide. The
+labels moved off the top of the plot so the curve uses the full band height. Card:
+30px above the date and 34px at the sides (was 20 and 26), more space between the
+rows, the moon and the sun moved clear of the clock. Roughly 277px tall at 1280px
+(classic 251px): taller on purpose. Added a preview-only `?now=14.5` to see the
+page at another hour, which is how daylight was finally checked.
+
+**Decision** — One card wins and is now the default top row. Classic stays as a
+choice under ⚙ **Top row (One card / Classic)**; Three tiles was dropped (its code,
+styles and the switch value are gone; a saved "trio" preference just falls back
+to One card). `?top=classic` and `?top=unified` still work for a quick look. The
+`?now=14.5` preview (which hour the page pretends it is) stays too, for checking
+how the scenes look at other times of day.
+
+## 2026-10-30 — Two layers of scenery: the page behind, the weather card in front
+
+**Problem** — Moving the weather scene to the whole page backdrop (the Scene
+background) took it out of the weather card. The card is where the moon, the
+stars, the sun and the rain used to sit front and centre, and with the card
+frosted over the page they just read as more background.
+
+**Decision** — Two layers, with a clear rule. The page keeps its large,
+ever-moving background (stars, meteors, sunbeams, rain, clouds) that changes
+with the weather and the time of day. The weather card gets its own scene back,
+up front: moon and stars at night, sun by day, rain and clouds in bad weather.
+For now it is the only card with one. In Scene mode the weather card is nearly
+opaque (93%, the other cards stay at 60%) so its scene is its own and doesn't
+double up with the page's behind it. Background: Plain is unchanged (only the
+card scene, solid cards); Motion: Still hides both; Glass surfaces keep the card
+translucent.
+
+**Alternatives considered** — Letting the page scene show through the weather
+card as before (it read as background, not as the card's picture); a bigger
+moon and sun in the card (the earlier size is what was liked); adding a scene
+to every card (busy; the point is that the weather card is the one hero).
+
+**Follow-up** — The first version drew the moon (and, by day, the sun) in both
+places, so there were two moons. Rule now: the sun and the moon belong to the
+weather card alone; the page background never draws them. The page keeps the
+things that are atmosphere rather than a subject (stars, meteors, sunbeams,
+rain, snow, clouds, fog). Checked across weather and time of day: the moon
+appears only in the card on clear nights, the sun only in the card on clear days.
+
+**Second card** — The greeting card now gets a scene of its own as well, the
+same idea: stars on a clear night, clouds, rain, snow and wind in bad weather,
+a faint warm glow by day, and never the sun or moon (those stay the weather
+card's). Like the weather card it is nearly opaque in Scene mode so its picture
+is its own. Both cards read from one component with a "celestial" switch.
+Matrix checked for clear/cloudy/rain/snow by day and night on all three layers.
+
+**Tradeoffs** — Stars still appear twice on a clear night (a few in the page
+margins, a few inside the card), by design. The weather card is the one card you
+can't see the sky through. Morning and evening still use the same
+day or night scene; a dedicated dawn and dusk look is a possible next step.
+
 ## 2026-10-29 — Task Assist, on our own AI model
 
 **Problem** — Todoist's menu has "Task Assist", its AI helper for a stuck task.
@@ -2593,7 +3532,7 @@ intended, but could surprise someone. ⚙ Past events → Show still turns tucki
 
 ## 2026-10-29 — Calendar blocks use your Google Calendar colors (in our palette)
 
-**Problem / trigger** — Alex color-codes events in Google Calendar, but the dashboard
+**Problem / trigger** — The owner color-codes events in Google Calendar, but the dashboard
 ignored it. Every block was colored by our own guess at its kind
 (meeting/focus/personal), so nearly everything showed as "personal".
 
@@ -2608,14 +3547,14 @@ ignored it. Every block was colored by our own guess at its kind
   still drives the labels.
 - **Scope:** no new OAuth scope; `calendar.readonly` already covers it.
 
-**Reasoning** — Alex asked for "colors adjacent in the same style", not Google's
+**Reasoning** — The owner asked for "colors adjacent in the same style", not Google's
 exact ones. Google's palette is heavier and more saturated than the page. Mapping by
 family keeps the meaning (red is red) while every block still sits in the dashboard's
 palette and contrast rules. Checked against live data: today's events are all on a
 calendar set to `#cd74e6`, which maps to grape. No event had its own color today.
 
 **Alternatives considered** — *Use Google's hex directly*: it clashes with the
-palettes and needs per-color contrast work. *Keep kind colors*: loses information Alex
+palettes and needs per-color contrast work. *Keep kind colors*: loses information the owner
 deliberately curates.
 
 **Follow-up: a legend.** In use, a day where every event came from one account
@@ -2628,7 +3567,7 @@ calendar with its dot:
 - **Left out:** Google's holiday calendars.
 
 A rename in Google wins. A legend beats per-block account labels, since blocks are
-often too short to fit one. Alex then chose colors per account (Personal yellow, DALI teal,
+often too short to fit one. The owner then chose colors per account (Personal yellow, work teal,
 Evergreen green, classes blue). That's a dashboard-only override,
 `GOOGLE_CALENDAR_COLORS`, keyed by calendar id or legend name. It lives in env, not
 code, so personal calendar names stay out of the repo, and Google Calendar's own
@@ -2636,7 +3575,7 @@ colors are left alone.
 
 **Tradeoffs / open questions** — Hue snapping can land a borderline calendar color on
 a neighboring family; for example `#16a765` reads as sage rather than basil.
-Blueberry, peacock and lavender bring blue back into light mode, but only when Alex
+Blueberry, peacock and lavender bring blue back into light mode, but only when the owner
 chose those colors.
 
 ---
@@ -2644,7 +3583,7 @@ chose those colors.
 ## 2026-10-29 — Experiment: a "Clean" style borrowed from Todoist
 
 **Problem / trigger** — After the task card was made to mirror Todoist, it became the
-calmest part of the page. Alex wanted to try that feel everywhere: not Todoist's
+calmest part of the page. The owner wanted to try that feel everywhere: not Todoist's
 colors, but its clean structure, spacing and type.
 
 **Decision** — A ⚙ **Style** setting (`settings.look`, `?look=clean`): Cards (default,
@@ -2669,7 +3608,7 @@ it's cheap to compare side by side and to drop.
 
 **Alternatives considered** — *Make Clean the new default straight away*: too big a
 change to make without living with it. *Copy Todoist's exact visuals* (white page, red
-accent, system font): Alex asked for the style, not the brand.
+accent, system font): the owner asked for the style, not the brand.
 
 **Follow-up (same day): Todoist's lightness, not just its layout.** In use, light
 mode read too dark: muddy amber labels, brown-grey bars, heavy secondary text.
@@ -2703,7 +3642,7 @@ styles and delete the toggle rather than maintain two looks.
 **Problem / trigger** — Two notes from using Clean daylight:
 - **The header looked "burnt".** The temperature curve's shading (an accent gradient
   at 26%) and its full-charcoal 2px line read heavy on the off-white card.
-- **The sage/teal accent.** Alex wasn't sure about it, and wanted the earlier
+- **The sage/teal accent.** The owner wasn't sure about it, and wanted the earlier
   "Desert clay" direction available as an option.
 
 **Decision**
@@ -2717,11 +3656,11 @@ styles and delete the toggle rather than maintain two looks.
   - wine-crimson urgent `#9E2A3A`, kept apart from the terracotta;
   - olive "someday", plum meetings.
 - **Clay with Glass:** the sky tint turns apricot and meetings turn pastel plum, so
-  no blue survives. Glass with Clean daylight is unchanged; Alex liked it as is.
+  no blue survives. Glass with Clean daylight is unchanged; the owner liked it as is.
 - **Dark:** unaffected by either choice.
 
 **Reasoning** — The accent is the most personal part of a palette, and the decision
-wasn't converging. A setting lets Alex live with both instead of us flipping a global
+wasn't converging. A setting lets the owner live with both instead of us flipping a global
 default back and forth. Clay is a scoped layer: tokens on `:root` via `:has()`, so
 popovers follow, and only while light is showing, so dark never changes.
 
@@ -2745,7 +3684,7 @@ card read like a different list:
 - **Project:** shown as a chip.
 - **Dates:** "Today" was repeated on every row.
 
-Alex lives in Todoist, so the mismatch made the dashboard slower to read, not faster.
+The owner lives in Todoist, so the mismatch made the dashboard slower to read, not faster.
 
 **Decision** — Mirror the app's row:
 - **Priority:** a check ring in Todoist's own P1–P4 colors (red, orange, blue, grey;
@@ -2780,7 +3719,7 @@ fetch.
 ## 2026-10-29 — Clean daylight: a new light palette, not a retint
 
 **Problem / trigger** — After three rounds of warming the old light palette (cream,
-espresso, moss), Alex still found it "odd". Each fix nudged the same family of
+espresso, moss), the owner still found it "odd". Each fix nudged the same family of
 colors, and the result read muddy rather than calm:
 - Cream cards sat on a cream canvas, and translucent cards let peach sky and cloud
   blobs smudge through.
@@ -2788,7 +3727,7 @@ colors, and the result read muddy rather than calm:
 - Separately, Daylight was going dark at noon on a bright afternoon (now sun-based;
   see the "theme follows the day" entry).
 
-**Decision** — Replace the light palette outright. Alex chose "Clean daylight" from
+**Decision** — Replace the light palette outright. The owner chose "Clean daylight" from
 three previewed directions (the others were "Desert clay": sand and terracotta; and
 "Blush morning": blush and plum).
 - **Base:** soft off-white canvas `#F6F5F1` and cards `#FFFEFB` (never pure white).
@@ -2822,7 +3761,7 @@ variant.
 
 ## 2026-10-29 — Light theme, held to a daylight standard
 
-**Problem / trigger** — With the warm light theme in place, Alex shared a light-UI
+**Problem / trigger** — With the warm light theme in place, the owner shared a light-UI
 checklist (Focotik, "How I Design Light Theme UI") to check it against. We already
 met most of it: off-white base, semantic tokens, warm greys, no weights under 400.
 Three points didn't hold up:
@@ -2863,7 +3802,7 @@ size and weight.
 
 ## 2026-10-29 — A warm light theme
 
-**Problem / trigger** — Trying "By time" put the light theme in front of Alex
+**Problem / trigger** — Trying "By time" put the light theme in front of the owner
 every morning, and it read harsh: a near-white page, near-black text, and on
 overcast days a cool grey-blue sky behind everything with grey calendar blocks.
 Not the warm, calm morning the experiment was for.
@@ -2909,7 +3848,7 @@ if Glass is turned on in the morning it may want the same pass.
 **Problem / trigger** — The dashboard is opened first thing in the morning and
 again through the afternoon and evening. One fixed theme fits neither end well:
 the dark theme feels heavy at 8am in daylight, the light one glares at night.
-Alex wanted to try a light, airy page in the morning that hands over to the
+The owner wanted to try a light, airy page in the morning that hands over to the
 current dark theme once the afternoon starts.
 
 **Decision** — A fourth Appearance option, **By time** (`theme: "timed"`):
@@ -2934,7 +3873,7 @@ for an experiment. *A brighter, separate "morning" palette*: possible next step
 if the existing light theme doesn't feel light enough.
 
 **Update (same day): follow the sun, not the clock.** In use, noon was wrong —
-the page went dark at 12:35 on a bright afternoon (Alex's real location is on
+the page went dark at 12:35 on a bright afternoon (The owner's real location is on
 Eastern time). "Dark when it's dark out" is what was meant, so the option is
 now **Daylight**: light from today's sunrise to today's sunset for the viewer's
 location (the weather slice already has both), dark otherwise. The "Dark from"
@@ -3014,6 +3953,217 @@ is still regenerated on every 60-second refresh — fine on cost today because
 the key isn't set, but it should be cached before it is.
 
 ---
+
+## 2026-10-29 — "That's the day" waits for the evening; meteors by night, sunbeams by day
+
+**Problem** — Two things. The goodnight scene appeared the moment the last
+meeting ended, which in mid-afternoon is premature and made the calendar feel
+like it had given up on the day. And the page-wide background, though pretty,
+was static apart from twinkling stars; the wish was a little life that comes
+and goes without demanding attention.
+
+**Decision** — (1) The scene, its "That's the day." text and the hours sliding
+away now only happen from the wind-down hour: ⚙ **Wind down at**, 9pm by
+default, the same hour that already turns the day note to "wind down" and stops
+Plan suggestions. Before it the calendar is just hours and events (with blank
+scroll room, no scene). Setting it to midnight turns the scene off. No new
+setting: one "when does my day end" knob. (2) On a clear night, five faint
+shooting stars cross the page, each on its own 21–47 second cycle and visible
+for a second or two, so on average one every ~6 seconds with no pattern. On a
+clear day, two slow bands of golden light drift across the page, each on a
+61 or 83 second cycle and visible for roughly a quarter of it, so there are
+often none and sometimes one or two. The shooting stars are kept out of the sections: every card is cut
+out of the meteor layer, so a meteor vanishes as it passes behind one and is
+only seen in the margins and the gaps between cards. They fall diagonally; some
+start in a margin and fly in behind the cards, others start behind the cards and
+come out into a margin, so each is seen on its way in or out. Both are part of the page-wide scene only
+(⚙ Background: Scene; Motion: Still hides them) and are invisible, not just
+paused, under reduced motion.
+
+**Alternatives considered** — Tying the scene to clock time only (wrong when an
+evening event is still ahead, so it still needs "nothing left" as well); a
+separate "scene starts at" setting (two settings for one idea); denser meteor
+showers or rays on a fixed beat (busy, and the point is that it's not always
+there); animated sun rays in the weather card too (the page is where the
+ambience lives).
+
+**Tradeoffs** — Before wind-down there is no "Plan tomorrow" button, since it
+lives in the scene; it appears with the scene. With the scene off, an
+evening calendar has a plain dark tail instead of the little hills. How much of a
+meteor you see depends on the window: with wide margins about half of each
+streak (checked at 1600px wide), in a narrow window about a fifth, because the
+cards nearly fill it; no part of one is ever visible inside a card. A louder
+version (seven meteors with glowing heads, a third beam) was tried and rolled
+back as too much. I checked the animation frames by stepping them
+to mid-flight, not by watching them play.
+
+## 2026-10-29 — When the day is done, "That's the day" covers the whole calendar
+
+**Problem** — With a day window ending at midnight, the calendar still showed
+the last empty hours (11pm, 12am) as a plain grid above the scene, so the scene
+looked like a card tacked onto the bottom instead of the calendar's whole
+state. It only filled everything in a window that happened to end at 10pm.
+
+**Decision** — When nothing is left today (every event is over, or the day has
+no events and the window has run out) the remaining hours slide away and the
+scene fills the entire calendar under the header. The "↑ Earlier today"
+pill and scrolling up still bring the day back, and "Now" returns to the scene.
+While anything is still ahead the calendar is unchanged: hours and events, with
+the scene at the bottom.
+
+**Alternatives considered** — Keeping the empty hours over a full-bleed scene
+(hour labels and lines on the scenery looked cluttered); showing the scene by
+clock time only (wrong when an evening event is still ahead); a fade instead
+of the slide.
+
+**Tradeoffs** — Once the last event ends you can't draw a new event for later
+that night without first revealing the day (tap the pill). The "now" line is
+hidden when the day is done; it has nothing to point at.
+
+## 2026-10-29 — Calendar and tasks are only as tall as they need to be
+
+**Problem** — The calendar/tasks row was a fixed 78% of the window. With the past
+tucked away and four tasks, that left a large empty block under both cards.
+
+**Decision** — The row is as tall as its content needs, up to the old limit
+(78% of the window, 780px), and the two cards always match. In practice the
+calendar sets the height: the hours left in the day plus the end-of-day scene.
+Mid-afternoon it reaches the limit and scrolls; in the evening it shrinks (about
+470px at 8pm, 430px late) and the page below moves up. While the morning is
+opened the card keeps the height it had, so revealing it doesn't push the rest
+of the page down. The "That's the day" block is sized from the calendar's
+measured visible height and is never taller than it, so scrolled to the very
+bottom it is always whole (it was cut off when the card was shorter than the
+height it had assumed); in a tight space its text compacts: subtitle first, then
+a smaller title, then the title goes and the button stays. And it fills: the
+scene is the last thing in the calendar and takes every pixel left under the
+hours to the bottom of the card, so when the tasks column makes the row taller
+than the calendar needs (or no hours remain, late at night) there is no empty
+strip under it. Also fixed: the
+"Earlier today" pill's box collapsed to zero
+height, so its border and hover drew a thin line above the text.
+
+**Alternatives considered** — Making the tasks list fill the extra space (it
+would need filler content); a fixed shorter row (still wrong at both ends of the
+day); letting the card grow when the morning opens (the page jumped 250px).
+
+**Tradeoffs** — The page below shifts by about an hour of calendar (56px) each
+hour as the evening comes in, animated with the same slide. The scene sets a
+floor (about 240px) so a nearly-empty evening is still not tiny. If tasks are
+few the tasks card still has blank space at the bottom whenever the calendar is
+taller; the cards match, they aren't each filled.
+
+## 2026-10-29 — The calendar tucks the past away
+
+**Problem** — By mid-afternoon the top half of the day view was meetings that
+were over, taking the room that "what's next" should have. The calendar already
+landed on now, but with the line 40% down you were still looking at four hours
+of history by default.
+
+**Decision** — By default the calendar starts at the hour before the hour
+before now (so one to two hours of the recent past stay in view), and everything
+earlier sits above the top edge, unreachable until you ask. Scrolling up at the
+top reveals the whole morning, or tap the small "↑ Earlier today · 7 events"
+pill; the view doesn't jump when it opens. "Now", or a quiet minute, tucks it
+away again. The slide at each new hour is animated. A long meeting that began
+before the visible top keeps its title in view. New ⚙ **Past events: Tuck away /
+Show** setting, Tuck away by default; Show restores the full day with now 40%
+down. The calendar only ever draws today, so there is no previous day to hide;
+the evening after the last event it shows the last hour or two and the
+"That's the day" scene.
+
+**Alternatives considered** — Just moving the scroll position (the past would
+still be one flick away and still counted in the scrollbar); deleting past
+events from the page (no way back, and the week strip and Plan tomorrow need
+them); fading past events (still takes the space); hiding at exactly one hour
+(the hour grid would slide continuously instead of once an hour).
+
+**Tradeoffs** — The first screen shows less of the day's story; the pill is the
+only hint that anything is above, so it is always there when there's something
+to see. Drag and draw keep working because positions are computed from the
+hidden offset (checked: the 8:00pm line gives 20:00). The earlier "now near the
+middle at night" rule only applies in Show mode; in Tuck away the line sits an
+hour or two from the top and the end-of-day scene fills the rest.
+
+## 2026-10-29 — The weather scene becomes the whole page's background
+
+**Problem** — The starry night, sun, rain and clouds only lived inside the weather
+card, but the dashboard sits on a second screen all day, and that is where the
+ambience is wanted: across everything, not in one rectangle.
+
+**Decision** — The same scene now fills the viewport behind the whole page
+(fixed, so it doesn't scroll away): more stars, a bigger moon or sun tucked in
+the top-right corner, more rain and snow, and a soft sky-coloured gradient that
+follows the weather (night blue, day sky, rain slate, cloud grey, snow pale). To
+let it show through, cards turn lightly frosted (60% surface, a 3px blur) while
+it's on. New ⚙ **Background: Scene / Plain** setting, Scene by default; Plain
+restores the old look (scene only inside the weather card, opaque cards). Motion
+→ Still turns the scene off entirely, as before. With Glass surfaces it layers
+with the existing sky tint.
+
+**Alternatives considered** — Opaque cards with the scene only in the gutters
+(on a narrow window you'd see almost nothing); fully glass cards by default (the
+existing Glass surface, more transparent, but it reads as a different theme);
+scene only in the header card (the goal was the whole page); a heavier blur
+(it erased the stars behind cards, which was most of the effect).
+
+**Tradeoffs** — Text now sits on a faintly moving background: the cards stay 60%
+opaque and the scene is dim, but rain streaks and stars do pass behind text. The
+fixed animated layer plus backdrop blur on every card costs GPU on weak
+machines; I couldn't measure frame rate in the test pane, so Plain and Still are
+the escape hatches. In light theme the night gradient washes the cream a little
+purple-grey. Weather sets which scene you get, so on a grey day the background
+is quiet.
+
+## 2026-10-29 — The calendar becomes editable; the empty tail of the day becomes "That's the day"
+
+**Problem** — The calendar could only be read. Moving a meeting, stretching it or
+adding one meant opening Google Calendar. And the blank scroll room I'd added
+below the last hour (so "now" can sit mid-view at night) was dead space.
+
+**Decision** — Drag an event to move it, drag its bottom edge to resize it, or
+drag across an empty stretch (or just click it) to draw a new one and type a
+name. Everything snaps to 15 minutes, shows the new time while you drag, and
+saves only when you let go; a refused save snaps the event back and says why.
+The blank tail now holds a small night scene (a lit house under the moon) with
+"That's the day.", a line about tomorrow ("6 events · 1 task") and a "Plan
+tomorrow →" button that opens tomorrow's agenda and tasks in a card (the same
+view the week strip's day panel uses).
+
+**Alternatives considered** — Edit only through the existing detail card (slow,
+what we had); a "move to…" time picker (no direct manipulation); Plan tomorrow
+as a second calendar column (steals width from today); a streak or stats widget
+for the end-of-day space (needs data we don't track).
+
+**Tradeoffs** — Drag is mouse and pen only: on touch, tapping still opens the
+detail card, because capturing touch would break scrolling the calendar.
+Rescheduling a guest-invited event doesn't notify guests (the write uses
+Google's default), and an event on a calendar shared read-only can't be moved,
+so you get the error. Recurring events move one occurrence, as before. A drag
+onto an overlapping time is allowed; lanes recompute after the save.
+
+## 2026-10-29 — Calendar polish after a day of use: quieter, with a real "Now" button
+
+**Problem** — Using the previous round: the teal sheen sweeping across the clock
+digits was distracting; the breathing "Free · 1h" band wanted attention for
+information nobody asked for; the "Now" button only appeared after scrolling and
+its arrow pointed the wrong way (it showed where you were, not where it would
+take you); and late in the evening the now line sat in the bottom half of the
+calendar with nothing left to scroll.
+
+**Decision** — Removed the clock's glow and sheen (the seconds still tick in, the
+colon still pulses) and removed the Free band. "Now" is a permanent button in the
+calendar header; its arrow shows the direction of travel (↑ when the present is
+above, ↓ when below, none when you're there). Added scroll room below the last
+hour so the now line can always be brought to 40% down, even at 9pm.
+
+**Alternatives considered** — Keeping the band but fading it (still decorative);
+a floating button (hides content, easy to miss); top padding too, so the line
+could sit mid-view at 6am (blank hours before the day starts looked broken).
+
+**Tradeoffs** — A late evening shows a blank stretch under the last hour. At the
+very start of the day the line sits near the top. The ripple and glow on the now
+line stay: they're the one always-on signal that the page is live.
 
 ## 2026-10-28 — Ambient motion: a weather scene and a live clock
 
@@ -3371,304 +4521,6 @@ button, not the capability).
 calls use `googleFetch`" (already a project rule). Someone could still edit the
 guard away; it is a seatbelt, not a lock against the owner.
 
-## 2026-10-30 — The top row becomes one card (Classic stays as a setting)
-
-**Problem** — The top row is lopsided. The greeting card is wide and nearly
-empty (a date, a greeting, a clock), while the weather card on the right carries
-a place, a big temperature, a condition, a chart and a footnote. At 1280px that
-is 854px of mostly air next to 350px of dense content, and the row is 251px tall.
-
-**Options built** (tried behind a ⚙ switch, or `?top=`):
-- **One card** (`unified`): greeting and clock across the top, the weather as one
-  line under the greeting ("54° Partly cloudy · San Francisco · No rain expected
-  · Wind 6 mph"), the day's temperature as a slim band across the full width, and
-  a single scene behind it all with the sun or moon. 227px tall at 1280px.
-- **Three tiles** (`trio`): greeting, clock and a slim weather tile (temperature,
-  condition, place, a sparkline) as three even tiles. 140px tall at 1280px. The
-  weather footnote is dropped in this one.
-- **Classic**: the layout it started as, unchanged (now a choice, not the default).
-
-**Why these** — Each moves weight to the left and shrinks the right. One card
-keeps everything in one place and gives the scene a stage; three tiles is the
-calmest and shortest, at the cost of three separate boxes.
-
-**How it was built** — The temperature chart became its own component in three
-sizes (full, a wide band; a sparkline for the tiles was dropped with them), and the
-weather card now uses it too, so scrubbing works the same everywhere. On a phone the one-card version swaps the
-band for the normal chart, and the tiles stack.
-
-**Round two (One card chosen)** — Two notes: the temperature chart wasn't
-pretty, and the card felt squished at the top. Chart: a smooth curve (monotone
-cubic, so it never overshoots) with a soft accent-tinted fill, the hours already
-gone drawn dimmer than the hours ahead, a dashed line and a gently pulsing ring on
-"now", and just "68°" and "48°" beside the high and the low (the time moved into
-the hover readout), flipped away from the "now" dot when they'd collide. The
-labels moved off the top of the plot so the curve uses the full band height. Card:
-30px above the date and 34px at the sides (was 20 and 26), more space between the
-rows, the moon and the sun moved clear of the clock. Roughly 277px tall at 1280px
-(classic 251px): taller on purpose. Added a preview-only `?now=14.5` to see the
-page at another hour, which is how daylight was finally checked.
-
-**Decision** — One card wins and is now the default top row. Classic stays as a
-choice under ⚙ **Top row (One card / Classic)**; Three tiles was dropped (its code,
-styles and the switch value are gone; a saved "trio" preference just falls back
-to One card). `?top=classic` and `?top=unified` still work for a quick look. The
-`?now=14.5` preview (which hour the page pretends it is) stays too, for checking
-how the scenes look at other times of day.
-
-
-## 2026-10-30 — Two layers of scenery: the page behind, the weather card in front
-
-**Problem** — Moving the weather scene to the whole page backdrop (the Scene
-background) took it out of the weather card. The card is where the moon, the
-stars, the sun and the rain used to sit front and centre, and with the card
-frosted over the page they just read as more background.
-
-**Decision** — Two layers, with a clear rule. The page keeps its large,
-ever-moving background (stars, meteors, sunbeams, rain, clouds) that changes
-with the weather and the time of day. The weather card gets its own scene back,
-up front: moon and stars at night, sun by day, rain and clouds in bad weather.
-For now it is the only card with one. In Scene mode the weather card is nearly
-opaque (93%, the other cards stay at 60%) so its scene is its own and doesn't
-double up with the page's behind it. Background: Plain is unchanged (only the
-card scene, solid cards); Motion: Still hides both; Glass surfaces keep the card
-translucent.
-
-**Alternatives considered** — Letting the page scene show through the weather
-card as before (it read as background, not as the card's picture); a bigger
-moon and sun in the card (the earlier size is what was liked); adding a scene
-to every card (busy; the point is that the weather card is the one hero).
-
-**Follow-up** — The first version drew the moon (and, by day, the sun) in both
-places, so there were two moons. Rule now: the sun and the moon belong to the
-weather card alone; the page background never draws them. The page keeps the
-things that are atmosphere rather than a subject (stars, meteors, sunbeams,
-rain, snow, clouds, fog). Checked across weather and time of day: the moon
-appears only in the card on clear nights, the sun only in the card on clear days.
-
-**Second card** — The greeting card now gets a scene of its own as well, the
-same idea: stars on a clear night, clouds, rain, snow and wind in bad weather,
-a faint warm glow by day, and never the sun or moon (those stay the weather
-card's). Like the weather card it is nearly opaque in Scene mode so its picture
-is its own. Both cards read from one component with a "celestial" switch.
-Matrix checked for clear/cloudy/rain/snow by day and night on all three layers.
-
-**Tradeoffs** — Stars still appear twice on a clear night (a few in the page
-margins, a few inside the card), by design. The weather card is the one card you
-can't see the sky through. Morning and evening still use the same
-day or night scene; a dedicated dawn and dusk look is a possible next step.
-
-## 2026-10-29 — "That's the day" waits for the evening; meteors by night, sunbeams by day
-
-**Problem** — Two things. The goodnight scene appeared the moment the last
-meeting ended, which in mid-afternoon is premature and made the calendar feel
-like it had given up on the day. And the page-wide background, though pretty,
-was static apart from twinkling stars; the wish was a little life that comes
-and goes without demanding attention.
-
-**Decision** — (1) The scene, its "That's the day." text and the hours sliding
-away now only happen from the wind-down hour: ⚙ **Wind down at**, 9pm by
-default, the same hour that already turns the day note to "wind down" and stops
-Plan suggestions. Before it the calendar is just hours and events (with blank
-scroll room, no scene). Setting it to midnight turns the scene off. No new
-setting: one "when does my day end" knob. (2) On a clear night, five faint
-shooting stars cross the page, each on its own 21–47 second cycle and visible
-for a second or two, so on average one every ~6 seconds with no pattern. On a
-clear day, two slow bands of golden light drift across the page, each on a
-61 or 83 second cycle and visible for roughly a quarter of it, so there are
-often none and sometimes one or two. The shooting stars are kept out of the sections: every card is cut
-out of the meteor layer, so a meteor vanishes as it passes behind one and is
-only seen in the margins and the gaps between cards. They fall diagonally; some
-start in a margin and fly in behind the cards, others start behind the cards and
-come out into a margin, so each is seen on its way in or out. Both are part of the page-wide scene only
-(⚙ Background: Scene; Motion: Still hides them) and are invisible, not just
-paused, under reduced motion.
-
-**Alternatives considered** — Tying the scene to clock time only (wrong when an
-evening event is still ahead, so it still needs "nothing left" as well); a
-separate "scene starts at" setting (two settings for one idea); denser meteor
-showers or rays on a fixed beat (busy, and the point is that it's not always
-there); animated sun rays in the weather card too (the page is where the
-ambience lives).
-
-**Tradeoffs** — Before wind-down there is no "Plan tomorrow" button, since it
-lives in the scene; it appears with the scene. With the scene off, an
-evening calendar has a plain dark tail instead of the little hills. How much of a
-meteor you see depends on the window: with wide margins about half of each
-streak (checked at 1600px wide), in a narrow window about a fifth, because the
-cards nearly fill it; no part of one is ever visible inside a card. A louder
-version (seven meteors with glowing heads, a third beam) was tried and rolled
-back as too much. I checked the animation frames by stepping them
-to mid-flight, not by watching them play.
-
-## 2026-10-29 — When the day is done, "That's the day" covers the whole calendar
-
-**Problem** — With a day window ending at midnight, the calendar still showed
-the last empty hours (11pm, 12am) as a plain grid above the scene, so the scene
-looked like a card tacked onto the bottom instead of the calendar's whole
-state. It only filled everything in a window that happened to end at 10pm.
-
-**Decision** — When nothing is left today (every event is over, or the day has
-no events and the window has run out) the remaining hours slide away and the
-scene fills the entire calendar under the header. The "↑ Earlier today"
-pill and scrolling up still bring the day back, and "Now" returns to the scene.
-While anything is still ahead the calendar is unchanged: hours and events, with
-the scene at the bottom.
-
-**Alternatives considered** — Keeping the empty hours over a full-bleed scene
-(hour labels and lines on the scenery looked cluttered); showing the scene by
-clock time only (wrong when an evening event is still ahead); a fade instead
-of the slide.
-
-**Tradeoffs** — Once the last event ends you can't draw a new event for later
-that night without first revealing the day (tap the pill). The "now" line is
-hidden when the day is done; it has nothing to point at.
-
-## 2026-10-29 — Calendar and tasks are only as tall as they need to be
-
-**Problem** — The calendar/tasks row was a fixed 78% of the window. With the past
-tucked away and four tasks, that left a large empty block under both cards.
-
-**Decision** — The row is as tall as its content needs, up to the old limit
-(78% of the window, 780px), and the two cards always match. In practice the
-calendar sets the height: the hours left in the day plus the end-of-day scene.
-Mid-afternoon it reaches the limit and scrolls; in the evening it shrinks (about
-470px at 8pm, 430px late) and the page below moves up. While the morning is
-opened the card keeps the height it had, so revealing it doesn't push the rest
-of the page down. The "That's the day" block is sized from the calendar's
-measured visible height and is never taller than it, so scrolled to the very
-bottom it is always whole (it was cut off when the card was shorter than the
-height it had assumed); in a tight space its text compacts: subtitle first, then
-a smaller title, then the title goes and the button stays. And it fills: the
-scene is the last thing in the calendar and takes every pixel left under the
-hours to the bottom of the card, so when the tasks column makes the row taller
-than the calendar needs (or no hours remain, late at night) there is no empty
-strip under it. Also fixed: the
-"Earlier today" pill's box collapsed to zero
-height, so its border and hover drew a thin line above the text.
-
-**Alternatives considered** — Making the tasks list fill the extra space (it
-would need filler content); a fixed shorter row (still wrong at both ends of the
-day); letting the card grow when the morning opens (the page jumped 250px).
-
-**Tradeoffs** — The page below shifts by about an hour of calendar (56px) each
-hour as the evening comes in, animated with the same slide. The scene sets a
-floor (about 240px) so a nearly-empty evening is still not tiny. If tasks are
-few the tasks card still has blank space at the bottom whenever the calendar is
-taller; the cards match, they aren't each filled.
-
-## 2026-10-29 — The calendar tucks the past away
-
-**Problem** — By mid-afternoon the top half of the day view was meetings that
-were over, taking the room that "what's next" should have. The calendar already
-landed on now, but with the line 40% down you were still looking at four hours
-of history by default.
-
-**Decision** — By default the calendar starts at the hour before the hour
-before now (so one to two hours of the recent past stay in view), and everything
-earlier sits above the top edge, unreachable until you ask. Scrolling up at the
-top reveals the whole morning, or tap the small "↑ Earlier today · 7 events"
-pill; the view doesn't jump when it opens. "Now", or a quiet minute, tucks it
-away again. The slide at each new hour is animated. A long meeting that began
-before the visible top keeps its title in view. New ⚙ **Past events: Tuck away /
-Show** setting, Tuck away by default; Show restores the full day with now 40%
-down. The calendar only ever draws today, so there is no previous day to hide;
-the evening after the last event it shows the last hour or two and the
-"That's the day" scene.
-
-**Alternatives considered** — Just moving the scroll position (the past would
-still be one flick away and still counted in the scrollbar); deleting past
-events from the page (no way back, and the week strip and Plan tomorrow need
-them); fading past events (still takes the space); hiding at exactly one hour
-(the hour grid would slide continuously instead of once an hour).
-
-**Tradeoffs** — The first screen shows less of the day's story; the pill is the
-only hint that anything is above, so it is always there when there's something
-to see. Drag and draw keep working because positions are computed from the
-hidden offset (checked: the 8:00pm line gives 20:00). The earlier "now near the
-middle at night" rule only applies in Show mode; in Tuck away the line sits an
-hour or two from the top and the end-of-day scene fills the rest.
-
-## 2026-10-29 — The weather scene becomes the whole page's background
-
-**Problem** — The starry night, sun, rain and clouds only lived inside the weather
-card, but the dashboard sits on a second screen all day, and that is where the
-ambience is wanted: across everything, not in one rectangle.
-
-**Decision** — The same scene now fills the viewport behind the whole page
-(fixed, so it doesn't scroll away): more stars, a bigger moon or sun tucked in
-the top-right corner, more rain and snow, and a soft sky-coloured gradient that
-follows the weather (night blue, day sky, rain slate, cloud grey, snow pale). To
-let it show through, cards turn lightly frosted (60% surface, a 3px blur) while
-it's on. New ⚙ **Background: Scene / Plain** setting, Scene by default; Plain
-restores the old look (scene only inside the weather card, opaque cards). Motion
-→ Still turns the scene off entirely, as before. With Glass surfaces it layers
-with the existing sky tint.
-
-**Alternatives considered** — Opaque cards with the scene only in the gutters
-(on a narrow window you'd see almost nothing); fully glass cards by default (the
-existing Glass surface, more transparent, but it reads as a different theme);
-scene only in the header card (the goal was the whole page); a heavier blur
-(it erased the stars behind cards, which was most of the effect).
-
-**Tradeoffs** — Text now sits on a faintly moving background: the cards stay 60%
-opaque and the scene is dim, but rain streaks and stars do pass behind text. The
-fixed animated layer plus backdrop blur on every card costs GPU on weak
-machines; I couldn't measure frame rate in the test pane, so Plain and Still are
-the escape hatches. In light theme the night gradient washes the cream a little
-purple-grey. Weather sets which scene you get, so on a grey day the background
-is quiet.
-
-## 2026-10-29 — The calendar becomes editable; the empty tail of the day becomes "That's the day"
-
-**Problem** — The calendar could only be read. Moving a meeting, stretching it or
-adding one meant opening Google Calendar. And the blank scroll room I'd added
-below the last hour (so "now" can sit mid-view at night) was dead space.
-
-**Decision** — Drag an event to move it, drag its bottom edge to resize it, or
-drag across an empty stretch (or just click it) to draw a new one and type a
-name. Everything snaps to 15 minutes, shows the new time while you drag, and
-saves only when you let go; a refused save snaps the event back and says why.
-The blank tail now holds a small night scene (a lit house under the moon) with
-"That's the day.", a line about tomorrow ("6 events · 1 task") and a "Plan
-tomorrow →" button that opens tomorrow's agenda and tasks in a card (the same
-view the week strip's day panel uses).
-
-**Alternatives considered** — Edit only through the existing detail card (slow,
-what we had); a "move to…" time picker (no direct manipulation); Plan tomorrow
-as a second calendar column (steals width from today); a streak or stats widget
-for the end-of-day space (needs data we don't track).
-
-**Tradeoffs** — Drag is mouse and pen only: on touch, tapping still opens the
-detail card, because capturing touch would break scrolling the calendar.
-Rescheduling a guest-invited event doesn't notify guests (the write uses
-Google's default), and an event on a calendar shared read-only can't be moved,
-so you get the error. Recurring events move one occurrence, as before. A drag
-onto an overlapping time is allowed; lanes recompute after the save.
-
-## 2026-10-29 — Calendar polish after a day of use: quieter, with a real "Now" button
-
-**Problem** — Using the previous round: the teal sheen sweeping across the clock
-digits was distracting; the breathing "Free · 1h" band wanted attention for
-information nobody asked for; the "Now" button only appeared after scrolling and
-its arrow pointed the wrong way (it showed where you were, not where it would
-take you); and late in the evening the now line sat in the bottom half of the
-calendar with nothing left to scroll.
-
-**Decision** — Removed the clock's glow and sheen (the seconds still tick in, the
-colon still pulses) and removed the Free band. "Now" is a permanent button in the
-calendar header; its arrow shows the direction of travel (↑ when the present is
-above, ↓ when below, none when you're there). Added scroll room below the last
-hour so the now line can always be brought to 40% down, even at 9pm.
-
-**Alternatives considered** — Keeping the band but fading it (still decorative);
-a floating button (hides content, easy to miss); top padding too, so the line
-could sit mid-view at 6am (blank hours before the day starts looked broken).
-
-**Tradeoffs** — A late evening shows a blank stretch under the last hour. At the
-very start of the day the line sits near the top. The ripple and glow on the now
-line stay: they're the one always-on signal that the page is live.
-
 ## 2026-10-28 — The calendar stays on "now" and is never still
 
 **Problem** — Five small frictions on a screen that is left up all day: the
@@ -3862,6 +4714,81 @@ Wait, Move, Trash). "Plan with AI" is unreachable. Free-time labels and conflict
 marks from the horizontal arc are not ported (side-by-side lanes show overlaps; the
 strip still reports conflicts). The calendar sits below four rows of summary, so on
 a short screen it starts below the fold: does it need to move up?
+
+## 2026-10-27 — From a display to a decision tool (the one-page story)
+
+*Read this first. It's the narrative for retros, a PM log and interviews; the
+entries below it hold the detail for each decision.*
+
+**Starting point** — A pretty, read-only morning dashboard: weather, tasks,
+calendar and mail in eight equal cards. Good to look at, but it showed
+information instead of helping decide anything.
+
+**The user insight that reframed it** — Asked "what question should this answer
+in five seconds?", the answer was "**what did I miss?**", and the screen stays
+open all day on a second monitor. That made it an *ambient decision tool*, not a
+morning summary, and it shifted the priority from aesthetics to function ("I
+don't so much care about the aesthetics as the function").
+
+**What we built, in the order of value**
+1. *Attention strip* — conflicts, tight turnarounds, overdue tasks and replies
+   in one row, each one click from action; a calm "Nothing missed" when clear.
+2. *Act where you see it* — a reply item opens the emails with Reply, Wait a
+   day, Move and Trash, instead of scrolling to a list.
+3. *Day arc that reads time* — free gaps labelled, overlaps marked, a Now/Next
+   readout.
+4. *Look ahead* — a week strip of booked time and tasks due, "Heavy" in words.
+5. *Protect time* — a local focus timer (arc block, tab title).
+6. *AI that drafts and proposes, never acts* — reply drafts saved as Gmail
+   drafts; a suggested schedule where each block needs its own click.
+
+**Update 2026-10-28** — After living with it, the lower area was simplified: the
+horizontal day arc and the Plan/Replies columns were replaced by a vertical,
+Google-Calendar-style day view beside today's tasks (the week strip moved below
+them so action starts higher). Replies stay reachable through the attention strip.
+Scope was misread once ("leave only these two" meant the bottom blocks, not the
+whole page), a reminder to restate which regions change before building.
+
+**Decisions worth explaining in an interview**
+- *Iterating the look in public.* Four passes: restraint (flat, warm) → an
+  editorial experiment (huge headline) → pulled back ("reads like a landing
+  page; this is a productivity tool") → pulled back again ("too bare, hard to
+  look at") → calm cards. Lessons: a tool's first screen belongs to action, so
+  nothing decorative may push content below the fold; and removing containers
+  made scanning harder, not easier.
+- *Aggregate, don't flood.* Overdue tasks are one strip line, not one per task
+  (a backlog would bury everything else). Applied the metric-overload lesson from
+  dashboard-design research: few items, each tied to a decision.
+- *Human in the loop for every write.* AI never sends mail or books time; drafts
+  go to Gmail Drafts, schedule suggestions need a Block click. Wait/snooze and the
+  timer are local-only so nothing outside the dashboard changes silently.
+- *Don't trust the model's output.* A server-side validator drops any suggestion
+  that names an unknown task, overlaps, starts in the past, or doesn't fit a gap,
+  and forces the task's own length. Email text is marked untrusted in the prompt.
+- *Data minimization and key safety.* The key lives only in gitignored
+  `.env.local` and server code; routes fail closed when AI isn't configured (so
+  the public demo can't spend tokens), accept same-origin only, cap input/output
+  and rate. Scheduling sends task names and gaps only (no mail, no event titles);
+  drafting sends one email. Model choice is a privacy decision (school-hosted vs
+  cloud), left to the owner.
+- *Reuse over new permissions.* Gmail drafts work with the existing
+  `gmail.modify` scope, so no re-consent. (An earlier answer to the user claimed
+  otherwise; it was corrected once checked.)
+
+**Bugs the real model exposed (and why test against the real thing)** — It
+rejected a custom `temperature` (every AI call would have failed), and its token
+budget includes hidden reasoning, so answers were truncated mid-JSON (empty
+suggestions). Fixes: drop the parameter, raise budgets, and salvage complete
+items from a cut-off reply. Mocked tests had passed both times.
+
+**How I'd measure it (proposed; no data yet)** — Time from opening the page to
+the first action; items cleared from the strip per day; share of drafts saved
+unchanged vs edited vs discarded; share of suggested blocks accepted vs
+dismissed; how often "Nothing missed" shows (is the strip too noisy or right?).
+
+**Open questions / next** — Click a week day to load it in the arc; server-side
+snoozes and timer so a second screen shares them; make the "heavy day" threshold
+and the 30-minute task default settings; evaluate draft quality across models.
 
 ## 2026-10-27 — Restraint pass: warm neutral, flat cards, solid by default
 
@@ -4859,859 +5786,3 @@ versus N changes in the CSS.
 **Tradeoffs / open questions** — A reminder that a design system's own
 documented contract is worth grep-ing for before assuming a visual bug is a
 missing style, rather than a broken assumption.
-
-
-## 2026-11-07 — A health page inside the existing dashboard
-
-**Problem** — Physical health needs a home alongside daily planning: training
-consistency, strength progress, sleep, movement, and how the day actually
-feels. The first integration will be Hevy; the remaining sources are not
-yet chosen.
-
-**Decision** — Add `/health` and a quiet My day / Health navigation. Reuse the
-main dashboard's scenic header, date, ambient clock, appearance settings,
-palettes, typography, flat cards, hairline rows, and text actions. Training
-uses a rolling seven-day view, session details, and comparable working-set
-trends. Sleep shows duration without inventing a readiness score. Nutrition
-has a reserved section without simulated meal tracking.
-
-**Reasoning** — The useful questions are whether training is consistent,
-whether comparable lifts are improving, whether there is room for recovery,
-and whether energy feels good. A daily check-in adds the user's experience
-without pretending to infer it from a wearable. User feedback on the first
-visual pass confirmed that this should feel like another page of the same
-dashboard; shared components and styles carry that continuity.
-
-**Alternatives considered** — A separate wellness identity, a large editorial
-headline, more decorative icons and prominent action buttons; these made the
-page feel disconnected from My day. A composite health/recovery score was
-also avoided because there is no validated model or connected source.
-
-**Tradeoffs** — Workout, strength, sleep, and movement trend records remain
-explicit samples until adapters exist. Browser-local daily check-ins and
-editable targets work now, with a separate source label and a 90-entry
-retention limit. They do not sync across devices. Example targets are
-editable and not personalized recommendations. No health data goes to AI.
-Hevy authentication, source adapters, nutrition, and wearable data are later
-work; the provider-independent model leaves room for them.
-
-
-## 2026-11-07 — Less chrome, clearer questions
-
-**Problem** — The repeated scenic header took vertical space away from health
-information. Top navigation felt like tabs, and several cards repeated the
-same numbers without enough context for a decision.
-
-**Decision** — Leave the scenic header and ambient clock on My day. Both
-pages use a quiet left rail with text tiles. Health opens with compact status:
-training against a rolling seven-day target, comparable strength progress,
-sleep against a personal target, and the user's logged energy. Charts
-explain the status; a short follow-up list links to training, sleep and the
-check-in. Earlier workouts, check-in history and sources expand on demand.
-Steps and water use only manual entries; the illustrative movement average
-and large future-nutrition card are removed.
-
-**Reasoning** — The supplied dashboard-design article emphasizes status,
-context, explanation and a next action. These principles map to the user's
-goals of building muscle and feeling energized without adding a composite
-health score or prescribing a program. Source labels and time windows stay
-visible. There is no fake refresh time on sample health data.
-
-**Alternatives considered** — An icon-only rail would save width but lose
-the requested words. Moving navigation back to the top on phones would
-change the mental model. Keeping every detail visible would preserve the
-previous page's length and repetition.
-
-**Tradeoffs** — A narrow left rail takes some horizontal room on phones, so
-health cards stack and controls wrap. Workouts need an extra click for older
-sessions. The quiet shell changes the layout of both pages, while the
-existing My day workflows and header remain intact.
-
-
-## 2026-11-07 — Quiet icon navigation
-
-**Problem** — The visible My day / Health tiles still took more attention
-and horizontal room than the user wanted.
-
-**Decision** — Replace the labels with calendar and heart/pulse icons in a
-44px left rail. Reveal each label on hover or keyboard focus as an overlay,
-without shifting the dashboard. Escape dismisses it while preserving focus.
-Remove the rail's brand text, keep the active state quiet, and retain the
-existing palette tokens.
-
-**Reasoning** — Two familiar destinations work well as icons once their
-names remain discoverable. Explicit accessible link names, visible focus,
-44px targets and reduced-motion support keep the compact rail usable.
-
-**Alternatives considered** — Expanding the entire sidebar on hover would
-move content or obscure more of it. Permanent labels were the earlier
-choice, superseded by the user's request for less intrusive navigation.
-
-**Tradeoffs** — Labels take a hover or keyboard focus to reveal. Touch users
-can navigate with a single tap, and assistive technology always has names.
-
-
-## 2026-11-07 — Prepare read-only Hevy access
-
-**Problem** — The user has a Hevy API key and needs a way to configure it
-and verify access before sample training cards can be replaced safely.
-
-**Decision** — Add a server-only GET client for workout counts, paginated
-workouts, routines and exercise metadata. Keep `HEVY_API_KEY` in gitignored
-local configuration and the private deployment. An on-demand, same-origin
-`/api/health/hevy` probe returns connection status and workout count. It
-distinguishes missing/disabled configuration, rejected credentials, rate
-limits, unexpected responses and outages. Forced demo mode makes no calls.
-
-**Reasoning** — Authentication can be verified independently from the view
-adapter. Fixed-origin requests, no redirects, timeouts, response validation
-and sanitized errors keep the credential on the server. Explicit pagination
-avoids silently treating partial history as a complete dataset.
-
-**Alternatives considered** — Pasting a key in chat or browser storage would
-spread the credential unnecessarily. A broad generic API proxy would expand
-the surface beyond read-only integration. Immediately replacing sample
-charts before checking real records would risk misleading comparisons.
-
-**Tradeoffs** — Health cards retain sample labels until the next adapter
-step. Live account access cannot be verified until the user saves their key.
-Requests are not persistently cached during this preparation phase. Before
-wiring auto-refresh to live history, add bounded synchronization/caching
-that respects Hevy's limits. Nutrition and sleep sources remain separate.
-
-
-## 2026-11-07 — Connect the health view to real Hevy records
-
-**Problem** — API access has been verified, but the training and strength
-cards still show examples. The user wants their own data throughout.
-
-**Decision** — Load complete workout history, exercise metadata, saved
-routines and preferred weight units on the server. The health view displays
-real weekly sessions, all set details, comparable strength trends, primary
-muscle working-set totals and saved routines. Sleep/energy/activity remain
-manual entries; the connected view no longer shows sample sleep.
-
-**Reasoning** — Comparisons must use the same exercise and rep count, with
-warm-ups excluded and actual logged dates. Assisted movements must not
-reward more assistance as improved strength. Missing records must remain
-missing, including unlogged sleep nights. API keys stay server-side and
-Hevy access remains read-only.
-
-**Alternatives considered** — Fetching only the first history page would
-silently truncate trends. Interpolating weekly strength points would invent
-observations. Reusing sample data during outages would misrepresent the
-user's training. A persistent workout database adds unnecessary storage.
-
-**Tradeoffs** — A shared RAM cache refreshes workouts about every five
-minutes and exercise metadata hourly. Concurrent requests share a sync;
-lookup reads are limited to four at a time. A labeled previous sync may be
-shown for up to 24 hours on transient failures, with a one-minute retry
-backoff. Authentication failures clear old data. More than 1,000 workouts
-or inconsistent paging fail explicitly instead of producing partial totals.
-Optional metadata failures preserve workouts but label derived metrics as
-incomplete. Hevy data is never sent to AI.
-
-## 2026-11-07 — Broaden health progress and make the overview visual
-
-Problem: a single lift appeared to represent overall strength, and the summary was mostly numbers. The equal split layout also made sparse individual-lift charts disproportionately prominent.
-
-Decision: lead with a full-width progression panel showing median percentage change across comparable exercises, directional comparison bars, and a four- or twelve-week training activity map. Count each exercise once using the most frequently repeated exact rep count in the selected window (latest matching date breaks ties). Compare first and latest best working sets; classify changes within ±0.5% as steady. Show comparison coverage, unpaired exercises, and the method explicitly. Preserve individual charts in an expandable section. Use a weekly target ring, strength-direction distribution, miniature sleep bars and energy dots in the overview. Missing sleep stays visibly unlogged. The training map opens actual workouts. Guidance becomes a horizontal strip, with history and sleep below.
-
-Reasoning: the visual should answer how broadly training is progressing without implying that one exercise is representative or inventing an overall physiological score. Percentage comparisons allow different exercises equal weight without adding unlike loads. Alternatives included estimated one-rep maxima and total-volume scores; both would introduce additional assumptions or confound exercise mix and strength. Tradeoff: exact-rep matching leaves some workouts unpaired, and the median describes the logged subset rather than all physical strength. Coverage and caveats remain visible. Shared theme tokens and navigation are retained.
-
-## 2026-11-07 — Bottle-based water entry and meaningful strength status
-
-Problem: millilitre entry asks users to do arithmetic, while “0/3 improving” gives little context. Goal provenance was also unclear.
-
-Decision: use bottle icons with add/remove-one-bottle controls and common bottle sizes labelled in US fluid ounces and millilitres. Persist bottle size with the existing local journal; keep underlying volumes and existing records in mL so changing the display size never changes consumption. Partial bottles remain visible for existing values. Use the same controls for the daily water target. Goals explain that defaults originate in the app and edits stay in this browser. Strength status now reads “Holding steady”, “Trending up/down”, or “Building a baseline”, with median percentage change, directional counts and comparison coverage directly beneath it. Unavailable remains distinct.
-
-Tradeoffs: bottles represent estimated volume rather than precision measurements; changing size re-expresses the saved volume. Water still saves with the daily check-in, avoiding creating fictional sleep or energy entries just to log a drink. The goal defaults remain user-editable starters rather than inferred objectives or personalized guidance.
-
-## 2026-11-07 — Tap bottles to log half and full servings
-
-Decision: each bottle is a keyboard-accessible button cycling empty → half → full → empty. Bottles can be adjusted independently during entry, with visible half/full labels and an announced total. Remove the separate plus/minus controls. Enable the same direct interaction in Today's basics, saving water immediately without requiring sleep or energy. Store dated water totals separately in the existing browser journal (90-day retention); fall back to old check-in volumes for compatibility. Saving a check-in synchronizes its water total; deleting a check-in leaves independently logged water intact. Retain fractional millilitres for exact half servings of odd-sized bottles. Bottle-size changes preserve volume. Visual bottle arrangement resets to a compact fill after reload; the saved volume stays unchanged.
-
-Reasoning: tapping should work on the dashboard itself, and logging a drink must not fabricate the other check-in measurements. Keep provider data separate and preserve previous records. Legacy partial amounts remain exact until the user adjusts that bottle to a half or full serving.
-
-## 2026-11-07 — Prepare FatSecret without conflating database and diary access
-
-Problem: the supplied FatSecret application credentials use OAuth 2.0, while importing the user's existing food diary requires separately documented OAuth 1.0 delegation. A successful token request alone must not look like a synced nutrition dashboard.
-
-Decision: store real credentials only in the ignored local environment, read them through server-only config, request minimum basic scope, and expose a guarded no-store status check that never returns tokens. Cache expiring app tokens only in RAM and back off failures. Keep Sources explicit about diary authorization pending. Document capabilities and proposed visual nutrition cards in docs/fatsecret-integration.md. No fake nutrition, new empty API profile, inferred personal targets, or food-diary writes.
-
-Reasoning: shared food data and personal records have different permissions. The user currently only sees OAuth 2.0 credentials. Prepare and validate what those enable while making the remaining external access requirement explicit. Once separate consumer credentials are available, implement account consent and a read-only diary adapter. Alternatives included creating a new profile or treating app authentication as a user connection; neither would import the existing app records. Tradeoff: personal nutrition remains unavailable until FatSecret's user-delegation access is resolved.
-
-## 2026-11-07 — Align training, fuel and recovery by calendar date
-
-Problem: provider-specific panels require mentally matching dates, and FatSecret application authentication still cannot import the user's existing diary.
-
-Decision: add a shared weekly timeline with aligned training, protein, sleep and energy rows, navigation across twelve rolling weeks, and selectable dates. Below it, daily fuel shows four macro slots, optional user-set protein/calorie targets, meal breakdowns when actual records exist, same-day Hevy sessions, and manual sleep/energy/water. Each session opens its real sets. Today's intake is explicitly “logged so far”; other dates still acknowledge incomplete reporting. No targets are generated. Targets save in the existing browser journal; meals do not.
-
-Keep the FatSecret adapter honest: until user delegation is available it returns an authorization-pending state and no nutrition records, without token requests during every render. Missing diary days remain null, not zero or assumed fasting. Manual sleep is aligned to its check-in date (the preceding night), with this convention visible. Standalone water overrides historical check-in water for the same date. Training availability and sample provenance remain explicit. Coverage describes logged data, not adherence or causation.
-
-Alternatives: fabricate a nutrition demo, block all UI work on missing diary credentials, or infer targets from workouts. Instead, complete the unified UX and typed data boundary now, while keeping the external authorization requirement visible. Tradeoff: nutrition plots and meal rows remain empty in the real dashboard until a genuinely authorized diary adapter is implemented. This phase is the integrated presentation and data contract, not a completed personal FatSecret sync.
-
-## 2026-11-07 — No "Focus 25" button on the calendar
-
-**Problem.** The calendar header carried a "Focus 25" button next to Now/Next. It was never
-used, and it took space and attention in the header of the card I look at most.
-
-**Decision.** Remove the button. Keep the focus timer itself: "Focus on this" in a task's
-editor still starts one, and a running session still shows in the calendar header with
-Pause/Stop.
-
-**Reasoning.** Function over polish: a control nobody presses is clutter. Starting a session
-from the task it's about is the more deliberate path anyway, so nothing is lost.
-
-**Alternatives.** Remove the whole timer (more churn, and the task-editor path costs nothing);
-hide the button behind ⚙ (a setting for a button nobody wants).
-
-**Tradeoffs.** No one-click "just focus" without picking a task first.
-
-## 2026-11-07 — "It's fine" holds on every device
-
-**Problem.** Marking a calendar conflict "It's fine" on the laptop didn't carry over to the
-iPad. The choice lived only in that browser's localStorage, so the same conflict had to be
-dismissed again on each device, sometimes several times a day.
-
-**Decision.** Save each "It's fine" on the server for the day, in the same private Redis that
-holds the Google sign-in (or the gitignored `.data/` file locally), and send today's list with
-every page render. The browser still keeps its own copy, so the warning disappears at once
-and still works where there's no store (the public demo, which fails closed). Other devices
-pick it up on their next refresh, within a minute.
-
-**Reasoning.** The key already names the two events, their exact times and today's date, so
-"for the day" and "until either event moves" come for free: a new day or a moved event makes
-a new key and the warning returns. Nothing new to learn, no sign-in, and Google is untouched.
-
-**Alternatives.** A cookie (per device, same problem); writing a marker into the Google event
-(touches real data and other guests could see it); a full sync layer for every local
-preference (much bigger than the problem).
-
-**Tradeoffs.** Keys include event ids and times, stored in the private Redis next to the
-tokens. Other local-only choices (snoozed replies, hidden banners) still don't sync; they can
-follow the same pattern if they start to bother. No "undo" for "It's fine", as before.
-
-## 2026-11-07 — "Reference files" is one click on every email
-
-**Problem.** Filing to the "Reference files" label is the most common thing done with an
-email here, but it took three steps: Move…, find the label among the chips, click it.
-
-**Decision.** Each email in the reply queue gets a "Reference files" button beside Move….
-It runs the same move as the chip (with undo). It appears only when the account has a label
-by that name (or plain "Reference"), matched ignoring case and spacing, so the public demo
-and other accounts never show a dead button.
-
-**Reasoning.** One frequent action deserves a direct button; the rest stay one step away
-under Move…. Matching the existing label by name means no new setting.
-
-**Alternatives.** A setting to choose the quick label (more UI for one person's habit);
-"recently used labels" first in Move… (still two clicks); letting AI triage pick it (already
-exists, but is a suggestion, not a habit).
-
-**Tradeoffs.** The label name is hardcoded; renaming it in Gmail hides the button until the
-name matches again.
-
-## 2026-11-07 — Keep missing-data displays quiet
-
-Decision: return to the prior empty-data presentation after trying contextual information icons. Remove the icon component, hover popovers, styling and related assertions. Preserve the existing data-source status and empty-value handling. The user prefers a quieter dashboard without extra missing-data controls.
-
-## 2026-11-07 — Put today's actions before historical insights
-
-Problem: Health led with averages and trends, while the user needs to know what to do today: which workout, what nutrition is logged, water remaining, and how they feel.
-
-Decision: lead with a dedicated TodayActions area containing workout, nutrition and water cards plus a short recovery check-in strip. Let the user choose a saved Hevy routine or a rest day for today's plan; persist dated choices only in the local health journal with 90-entry retention. Show actual same-day Hevy sessions separately and open their sets. Link out to Hevy/FatSecret for logging. Water bottles remain directly tappable, with remaining volume against the existing editable target, explicitly based on logged drinks. Today's nutrition shows real daily macros and protein remaining against a chosen target when diary data exists; otherwise show a concise source status rather than placeholder charts. The detailed nutrition link resets historical browsing to today. Move weekly status, shared calendar, progression and history below Patterns & progress. Remove duplicate action/guidance and water sections from the bottom.
-
-Reasoning: immediate actions deserve the first screen; trends provide context when the user seeks it. Hevy history does not provide a scheduled daily workout, and its routine list must not be silently interpreted as a training prescription. Nutrition and hydration targets remain user inputs. Missing personal diary authorization stays visible and never becomes invented intake. Keep prior visual tokens and the user's preference against info icons.
-
-Tradeoff: workout plans are local and manual; they do not sync to Hevy or other devices. Plans remain distinct from logged sessions. Historical insights take more scrolling, deliberately. Existing check-ins and water entries remain compatible; no external writes or new credentials are introduced.
-
-## 2026-11-07 — Connect the existing FatSecret account through delegated authorization
-
-Problem: food-database authentication and its IP allowlist are working, but daily nutrition requires the separate authorization of the user's existing FatSecret diary. The user has now obtained OAuth 1.0 consumer credentials.
-
-Decision: add a connection setup page, guarded POST start/disconnect routes, and an OAuth callback bound to opaque HttpOnly browser state plus expiring server-side request tokens. Verify the request token, consume state atomically and exchange the verifier using HMAC-SHA1; never create a new profile. Encrypt server tokens using AES-256-GCM with a key derived from the consumer credentials; store in private Redis or owner-only ignored files. Vercel requires Redis. Clear authorization on rejection and provide a disconnect control. The flow is not auto-authorized; the user signs in and approves on FatSecret's website.
-
-Read-only data loading fetches today's entries and twelve weeks of monthly daily summaries. Full older meal details load on selection. Normalize decimal strings, calendar-date integers and entry totals without multiplying servings twice. Missing days stay unknown. Nutrition is cached only in short-lived RAM; saved account tokens are rechecked before cache reuse. Attribute FatSecret where content is shown. Keep the API's broad account grant distinct from the dashboard's read-only implementation. No token secrets in browser props, logs or source; suppress callback URL logs locally and set no-referrer on auth responses. Live validation confirmed that FatSecret’s auth service expects signed form/query parameters rather than the Authorization-header transport used initially. Use POST forms for request tokens and permanent-token read-only diary methods; the documented access-token exchange uses a GET with temporary parameters.
-
-Tradeoffs: consumer-key rotation requires reconnection, and local fallback credentials are single-user server storage. Live consent and provider payloads still require verification with the user's real account. Optional macro targets stay browser-local and are not imported or prescribed by this flow.
-
-
-### 2026-11-07 — Today’s fuel goals and weekday training schedule
-
-The owner needs daily intake relative to goals and a workout that belongs to
-today, rather than a generic routine picker. Today’s nutrition now compares
-logged intake against the owner’s stated calorie and protein goals
-with bars, percentages, and remaining amounts. Carbs and fat remain supporting
-totals with optional editable targets. These are user-provided goals, not
-health recommendations; versioned local migrations apply them once and preserve
-later edits, including clearing a target.
-
-Saved Hevy routine names determine the weekday plan, with full weekday names
-and common abbreviations accepted. Rest days are explicit (configured, not inferred).
-Without a matching routine or actual session today the workout card is hidden,
-allowing nutrition and hydration more room. Multiple weekday matches can be
-selected locally; completed workouts always remain visible even on rest days.
-Historical workouts are not used to guess a plan. The weekly target is five
-distinct training days, avoiding double credit for two sessions on one day.
-The tradeoff is that renamed routines must retain their weekday to appear.
-
-## 2026-11-08 — The now line snaps after a long absence
-
-**Problem.** The calendar's red now line animates each 15-second move over 15 seconds. That
-reads as calm while watching, but after the tab slept (back on the laptop, iPad woken), the
-line crawled across hours of calendar to reach the time, so for a while "now" pointed at the past.
-
-**Decision.** If "now" moved more than five minutes since the last tick, the line jumps
-straight there (no transition for that one move); normal ticks still glide.
-
-**Reasoning.** The glide is ambient polish; being right at a glance is the job. Five minutes is
-well past any normal tick (15s) yet small enough that a short glance away still looks smooth.
-
-**Alternatives.** Drop the glide entirely (loses the calm motion while watching); shorten the
-transition (still visibly wrong after a long sleep); listen for `visibilitychange` (misses
-a device waking with the tab still "visible").
-
-**Tradeoffs.** None worth noting; reduced-motion users already had no transition.
-
-## 2026-12-08 — "That's the day" is all or nothing
-
-**Problem.** The calendar's end-of-day scene appeared at nightfall or the wind-down hour,
-whichever came first, underneath whatever hours were still on the calendar. With an event still
-ahead it covered part of the card: half hours, half scene, with neither doing its job. It only
-took the whole card once nothing was left today.
-
-**Decision.** Two states only. Once it's evening (`eveningFrom`: nightfall or wind-down) *and*
-nothing timed on today's calendar is still ahead or under way, the scene fills the whole calendar
-card and the hours go. Otherwise the hours show with no scene at all. The rule is one pure
-function, `endOfDayShown()` in `lib/day-part.ts`. Any timed event counts, a "free" one too, since
-it's still drawn; day-long markers don't. An empty day shows the scene once it's evening. A quiet
-"Today's hours" link in the scene (or a firm pull up) brings the hours back, opening on the now
-line without the scene; "Now" returns to the scene. `?now=` previews now hold the calendar at that
-hour too, so each state can be checked.
-
-**Reasoning.** The scene answers "is there anything left?" — it shouldn't appear while the answer
-is yes. Half a scene just took space away from the hours that still mattered. Keeping the evening
-gate means finishing a 3pm meeting doesn't end the day.
-
-**Alternatives.** Show the scene as soon as the last event ends (too early on a light afternoon);
-keep the partial scene but shrink it (still neither state); drop the way back to the hours (makes
-it hard to add or check an evening event once the day is "done").
-
-**Tradeoffs.** An evening with one late event shows plain hours until it ends, then switches. A
-"free" placeholder late in the evening also holds the scene off.
-
-## 2026-12-08 — One opacity for every working card, with a setting
-
-**Problem.** The Todoist task card looked more see-through than the calendar. Both use the same
-card background, but it was 97% only while a sky theme had a time of day. At night (sky themes
-drop their palette) and with the Plain sky every card fell back to the original 60% + blur, and the
-night sky's bright corner sits top-right, right behind the mostly empty task card, while the
-calendar's grid, blocks and scene art cover most of its own area.
-
-**Decision.** ⚙ **Card opacity** (`settings.cardOpacity`, `?opacity=`, `data-cards` on
-`.morning`): four named steps, Solid (100%), Subtle (97%, default), Sheer (85%, blurred behind)
-and Frosted (60%, blurred: the old night look). One rule at the end of `globals.css` applies it to
-every working card over the page scene, day and night. The top card keeps its own see-through
-look, since it carries its own scene. Shown only with Solid surfaces, the Scene background and
-Motion on: Glass has its own surface tokens, and without the scene there's nothing to see through.
-`prefers-reduced-transparency` / `prefers-contrast: more` always get solid cards.
-
-**Reasoning.** Working cards are for reading; they should match each other at any hour. Named
-steps are easier to pick and compare than a slider, and each step was checked for readable text
-in light, clay and dark, clean and cards. Colors come from `--surface`, so the clay palette needs
-no separate value.
-
-**Alternatives.** A free slider (fiddly, and most values look the same); fixing only night
-(leaves no way back to the frosted look someone might like); applying it to Glass too (Glass's
-blur and tint tokens are a separate design).
-
-**Tradeoffs.** Night now defaults to 97% instead of 60%, so stars and meteors no longer show
-through the cards unless Frosted or Sheer is picked.
-
-## 2026-12-09 — Glass gets its own opacity; Solid means every card is solid
-
-**Problem.** ⚙ Card opacity only appeared with Solid surfaces, so on Glass there was no way to
-change how see-through the cards were. And on Solid the top card stayed see-through (62% + blur
-over the sky), so a page set to "Solid" still had a glassy header.
-
-**Decision.** One ⚙ Card opacity control, shown for both surfaces, with a separate value and
-default for each. Glass offers Clear · Frosted (default, Glass as designed) · Milky · Solid; Solid
-keeps Solid · Subtle (default, 97%) · Sheer · Frosted. On both, every card follows it, the top card
-too. The top card still draws its own sun, clouds and stars; only the page behind stops showing
-through. Glass works by overriding `--glass-fill` on `.morning`, so the blur, edges and the
-popovers' stronger fill are untouched. Glass's own steps show whatever the Background setting is,
-since Glass always has a backdrop to see.
-
-**Reasoning.** "Solid" should mean solid; a glassy header broke that promise. Glass needs a
-different scale (its fills are gradients and its default is far lighter than Solid's), and keeping
-the two values apart means switching surfaces doesn't carry one surface's pick into the other.
-
-**Alternatives.** One shared value for both surfaces (a Solid 97% would make Glass nearly opaque
-on switching, or a Glass default would make Solid see-through); a slider (fiddly, and the glass
-gradient doesn't map to a single percentage); leaving the top card as its own exception.
-
-**Tradeoffs.** The top card on Solid loses the sky showing through behind it; its built-in scene
-keeps it scenic. Two stored values for one control is a little more state to explain.
-
-## 2026-12-09 — The date shows once, in the top card
-
-**Problem.** The calendar's heading read "Today · Wednesday, December 9" right under the top card,
-which already opens with the same date. Two dates a few lines apart is noise, and the calendar's copy
-took room from the Now/Next readout beside it.
-
-**Decision.** The calendar heading is just "Today"; the date lives only in the top card (One card,
-Simple, Brief and Classic all show it). The Google look already hid the calendar's copy.
-
-**Reasoning.** The top card is the page's header and is always shown; "Today" already says which
-day the calendar is. The freed space goes to the next event's name.
-
-**Alternatives.** Drop the date from the top card instead (it anchors the greeting, and Ambient
-reuses that line); keep both (redundant).
-
-**Tradeoffs.** Scrolled past the top card, the calendar no longer names the date, only "Today".
-
-## 2026-12-09 — On Solid the top card is plain; the calendar's Next readout gets its own line
-
-**Problem.** With Solid surfaces and solid cards, the top card still looked like glass: its own
-scene (a sky wash, sun glow and clouds) drew inside it, so it never matched the plain cards below.
-Separately, with the date gone from the calendar heading, the Next readout ran straight on from
-"Today" at a smaller size, in three shades of gray ("Next · name · in 1h 44m"), so it read as a
-broken heading rather than a piece of information, and it only said how soon, not when.
-
-**Decision.** On Solid, the top card's own scene (and the classic greeting and weather cards')
-is hidden: every card is the same plain surface. Glass keeps the scenes. The calendar heading is
-"Today" with Now on the right; the readout moves to its own line underneath, as one clickable unit:
-the event's color bar, a quiet "Next"/"Now" label, the name as the one focal point, then the clock
-time before the countdown ("2:45pm · in 1h 44m", "until 3:45pm · 40 min left"). Clicking it
-scrolls the calendar to the event and makes its block pulse for two seconds; the block itself
-still opens the details. A × hides the line for that event only, in this browser, with undo;
-the next event brings the line back.
-
-**Reasoning.** "Solid" should look solid. For the readout: hierarchy (the heading stands alone,
-the status sits under it), proximity and common region (label, name and time grouped on a tinted
-line, separate from the title), and recognition over recall (a clock time you can plan around,
-plus the countdown for urgency). The color bar reuses the calendar's own marker, so the readout
-visibly points at that event.
-
-**Alternatives.** Clicking opens the event's details (it hides the calendar, so you lose where it
-sits in the day); × hides the line for the rest of the day or for good (then a surprise meeting
-has no readout; a setting would be the place for "never"). Keep the top card's scene on Solid at
-low strength (still not solid); a pill on the heading row (crowds "Today" and the Now button and truncates sooner); countdown only (what it
-was); clock time only (loses the urgency).
-
-**Tradeoffs.** On Solid the top card loses its weather animation (Glass still has it). The readout
-takes one extra line of height in the calendar card.
-
-## 2026-12-10 — The calendar / tasks split is adjustable, from a hidden handle
-
-**Problem.** The calendar and task cards were fixed at 1.5fr / 1fr. The task list often felt
-cramped (long titles and "Project / Section" truncating), while the calendar rarely needed its
-extra width. The owner asked for a control that's "a little more on the hidden side, so it
-doesn't get in the way, only there if you want it."
-
-**Decision.** A drag handle in the gap between the two cards (`SplitColumns`). It draws nothing
-until you hover it (after a short delay, so passing the mouse across doesn't flash it) or focus it
-by keyboard; then it's a thin accent line and a col-resize cursor. Drag to resize, arrow keys move
-2% (Shift or Page keys 10%, Home/End to the limits), and double-click or Enter resets. It's a
-`role="separator"` with `aria-valuenow`, labeled for screen readers. The calendar keeps 35–70% of
-the row, so neither card gets too narrow. The choice is a setting (`split`, the calendar's share
-in percent) in the `dashboard_prefs` cookie, so the server renders the saved width with no jump
-after load; `?split=` overrides it like the other settings. When the cards stack on narrow
-screens, there's no handle. The default moves from 1.5 / 1 (60%) to 1.3 / 1 (56%), a little more
-room for tasks.
-
-**Reasoning.** Direct manipulation in the place it affects beats a ⚙ setting nobody finds, and
-hiding it until hover keeps the page as quiet as before. The hit strip is the gap plus 4px into
-each card, at least 24px wide, and the full height of the row. The 44px strip first planned would
-have covered the calendar's own scrollbar and come within 1px of the task card's first button.
-A full-height strip of 24–30px meets the 24px minimum target size (WCAG 2.2 AA) without taking
-clicks or scrolls from the cards. Percent, not pixels, so the split holds when the window resizes.
-Saving to the cookie rather than localStorage is what lets the server draw the right width first.
-
-**Alternatives.** A ⚙ setting with presets (findable only by people who already know it's there,
-and indirect); a visible grabber icon in the gap (permanent chrome for a rare action); pixel widths
-(break when the window changes size); localStorage (the page would draw the default, then jump).
-
-**Tradeoffs.** A hidden control can't be discovered by looking. The tooltip and cursor help once
-you're near it, and the default now leans toward tasks, so most people won't need it. The split is
-per browser, like the other cookie settings. Leaving it at 56% changes the layout slightly for
-anyone who never touches it.
-
-## 2026-12-10 — Messages shows the whole inbox; the "needs a reply" curation is reversed
-
-**Problem.** Since Phase 4 the personal inbox was curated to "needs a reply": the Gmail search
-skipped Promotions and Social and anything older than 10 days, then `gmail.ts` dropped every
-message with an unsubscribe header that Gmail hadn't marked Important, plus bots and bounces, and
-kept 20. Work and school mail through Composio did the same, more strictly (all of Updates and
-Forums, and any no-reply or notifications sender). On 2026-12-09 the owner saw plenty of mail in
-Gmail and almost none on the dashboard. Checked against the live inbox: about 100 threads had
-arrived in three days, 13 got past the search, and only one or two survived the filter. The
-dashboard was working as designed; the design hid what the owner wanted to see. In their words:
-"Whatever is in the inbox should land in what I see for messages."
-
-**Decision.** Messages shows every conversation in each inbox (personal, work and school), read or
-unread, promotional or not, newest first, one row per conversation (its newest message). The search
-is plain `in:inbox` (`GMAIL_QUERY` can still narrow it). The bulk checks stay, but only as a `bulk`
-flag on the row: it still shows, and background AI triage skips it. Limits are about volume, not
-choice: the newest 100 personal conversations, the newest 50 messages from each Composio inbox
-(larger answers come back from Composio as a `data_preview`, which is an error), and Gmail metadata
-reads ten at a time (40 in parallel had already tripped Gmail's per-user limit once). The MCP's
-`get_focus` keeps an urgency-first order; it's picking what to act on, not listing the inbox.
-Waiting on others, Clarify, Later / Mark read and "never send" are unchanged.
-
-**Reasoning.** A curated list is only useful if the owner trusts what it leaves out. Here it left
-out nearly everything, so the dashboard couldn't replace a look at Gmail. Newest first is how
-every inbox reads, and it's what makes "is that email here?" easy to answer. Keeping the classifier
-as a flag means the AI budget stays where it was: promotions and newsletters were never going to
-get a useful suggestion, and triaging 100+ of them would have used the 60-calls-an-hour cap on
-noise.
-
-**Alternatives.** Keep the filter and show "N filtered" with a way to open them (keeps the curation
-but still hides mail by default, which is what the owner rejected). Loosen the filter (let Updates
-or Important through), which keeps the same trust problem at a different threshold. Triage
-everything (around 13 model calls for the first personal fill alone, and most of it on mail that
-needs nothing). Read the whole inbox with no cap (an inbox that's never archived holds thousands,
-and every read is a Gmail call on page render).
-
-**Tradeoffs.** The list is long and mostly promotions on a typical day; the urgent row no longer
-floats to the top, so the AI line and the channel chips do more of the work. Past the 100 / 50 caps
-the rest is in Gmail. Bulk rows have no AI line. Each render now reads up to 100 message headers
-instead of 40 (cached 90 seconds, read ten at a time), so a cold load is a little slower.
-
-## 2026-12-10 — Follow-up: personal mail leaves out Gmail's Promotions and Social tabs
-
-**Problem.** With the whole inbox showing, the personal list filled with what Gmail had already
-sorted into the Promotions and Social tabs: retailers, LinkedIn, sales. The owner never sees those
-in their own inbox and didn't want them here either. In their words, they want "anything that makes
-it past those and actually lands in my inbox."
-
-**Decision.** The personal search is `in:inbox -category:promotions -category:social`. That's Gmail's
-own sorting, nothing of the dashboard's: everything else in the inbox still shows, read or unread,
-any age, newest first, with no unsubscribe-header or sender checks hiding rows (those stay a `bulk`
-flag for AI triage only). Work and school mail through Composio keep the whole inbox, since the
-owner rarely gets junk there.
-
-**Reasoning.** The rule is now "what Gmail shows me in my inbox", which the owner can predict
-without knowing the dashboard's logic. Gmail's tab sorting is already trained on their mail;
-re-deriving it from headers (the old curation) hid far more. Checked against the live inbox: no
-mail had the Primary label in 60 days, and the rest is all labeled Updates. So the owner's Gmail
-evidently shows Updates in Primary (only the Promotions and Social tabs are on), which is why
-Updates stays in. `category:primary` would have shown nothing.
-
-**Alternatives.** `category:primary` (empty for this account, for the reason above); also leaving out
-Updates and Forums (would hide GitHub, bank and appointment mail the owner sees in Primary); the
-same filter for work and school (unneeded, and those inboxes are small).
-
-**Tradeoffs.** If the owner later turns on Gmail's Updates tab, that mail will still show here;
-adding `-category:updates` to `GMAIL_QUERY` follows it. Mail Gmail sorts into Promotions by mistake
-won't show, just as in Gmail's own Primary view.
-
-## 2026-12-10 — Filled buttons darken toward the ink on hover; labels on fills use `--surface`
-
-**Problem.** Hovering "Reply in Gmail" or "Reply in Slack" in Messages wiped out the label: 1.02:1
-in clay, 1.11:1 in dark. Each filled button took its color from its own class, but the generic
-`.rq__btn:hover` is more specific and swapped the background to `--surface-2`, the same color the
-label is drawn in. The other filled buttons got their hover from `filter: brightness(1.06–1.08)`,
-which lightens the fill under a white label in light. A related default-state error: Done (task
-editor), Join (event editor), Delete (event editor) and the task menu's danger button drew `#fff`
-on `--accent`, `--negative` or `--todo-p1`. Dark lightens those colors, so the labels sat between
-2.1:1 and 3.1:1.
-
-**Decision.** One rule for filled buttons. The fill and its label are custom properties
-(`--btn-fill`, `--btn-ink`, `--btn-line`), and hover sets `--btn-fill-hover`, which is
-`color-mix(--btn-fill 86%, --ink)`. The fill moves toward the ink: darker in light, lighter in dark.
-The label is always `--surface`, so contrast only rises on hover: daylight 5.35 → 6.21, clay
-5.67 → 6.48, dark 8.21 → 8.80. Every label on a filled color is `--surface`, never `#fff`. Health's
-buttons follow the same idea with a plain `--surface-2` background. Their `brightness(.94)` also
-overrode the primary and quiet variants' `filter: none`, because it came later in the file. Dark
-`--ink-faint` moves from #857F73 to #908A7E: it was 4.37:1 on surface and 3.98:1 on surface-2. It's
-now 5.07 and 4.62, the same as light's 5.15 and 4.52, and it still reads below `--ink-soft`. The
-conflict list's hover darkens the row's edge instead of deepening the event tint under the accent
-"Edit" label (4.4:1 in daylight).
-
-**Reasoning.** Hover should never move the background toward the label's color, and a fixed
-`#fff` can't work in a theme whose accent is light. Mixing toward `--ink` is right in every
-palette without per-palette values, so clay and dark need no counterparts. Glass needs none
-either: it only swaps `--surface-2` and `--line`.
-
-**Alternatives.** A per-button `:hover` override for Gmail and Slack, which fixes two buttons and
-leaves the pattern in place. Keep `brightness()` but flip its direction per theme, which needs a
-value for each palette and still moves the label. An outline-only hover, which changes the
-page's hover language.
-
-**Tradeoffs.** Hovered fills look a little heavier in light and a little paler in dark than
-before. Dark's faint text is slightly brighter everywhere, which slightly narrows the gap between
-faint and soft text.
-
-## 2026-12-11 — Follow-up: personal mail shows the last 14 days
-
-**Problem.** With Promotions and Social left out and no age limit, the personal list still read as
-"an absurd amount" of mail. Very little new mail reaches this inbox (about a dozen conversations
-in the last month), and the owner doesn't archive, so the 100-conversation cap filled with
-un-archived mail up to five months old, mostly LinkedIn job alerts.
-
-**Decision.** The personal search adds `newer_than:14d`:
-`in:inbox -category:promotions -category:social newer_than:14d`. Read or unread, newest first,
-nothing else filtered. Work and school keep the whole inbox (they're small). The owner chose 14
-days over 7 (about 15–20 conversations today versus about 8).
-
-**Reasoning.** A dashboard is for what's current; month-old mail that's still in the inbox is
-Gmail's backlog, not today's. A time window keeps "everything that lands in my inbox" honest for
-recent mail without asking the owner to archive first. Two weeks covers a missed week plus slack,
-which the old 10-day window sometimes cut short.
-
-**Alternatives.** No window, archive the old mail in Gmail (fixes today, fills up again); 7 days
-(tighter, but a busy week away would hide mail); unread only (would hide mail the owner read and
-still means to answer, which the original design deliberately kept).
-
-**Tradeoffs.** Mail older than two weeks drops off the dashboard even if it still needs an answer;
-it's still in Gmail, and Waiting on others covers threads where the owner wrote last.
-
-## 2026-12-11 — Tighter gaps between cards (14px)
-
-**Problem.** The space between the top card, Messages, and the calendar and task cards felt too loose:
-20px on Solid and 22px on Glass, which reads as separate floating panels rather than one page.
-
-**Decision.** One gap, 14px, on desktop for both surfaces (the phone spacing it already had). It's
-the `--gap` token, so the calendar/tasks gutter and the Settings page tighten with it.
-
-**Reasoning.** Function over polish: the cards hold more of the first screen, and a single value
-means switching Solid/Glass no longer changes the layout's rhythm.
-
-**Alternatives.** 18px (the original reference value; barely different from 20); a separate,
-smaller gap for the vertical stack only (two tokens to keep in step for little gain).
-
-**Tradeoffs.** Slightly denser; the split handle between the calendar and tasks has a narrower gap
-to sit in (its hit area keeps a 24px minimum).
-
-## 2026-12-11 — Settings joins the page rail; one footer on every page (Settings phase 3)
-
-**Problem.** Settings was reachable only from the footer's ⚙ menu, and it had no place in the rail, so it
-felt like a side room. Health and Settings each wrote their own copy of the footer, which had already drifted
-(no Connections link outside My day).
-
-**Decision.** A gear joins My day and Health in the icon rail, active on Settings. Coming from Health, it
-carries `?from=health` so Settings' back link returns there. The footer is one component on all three pages:
-the page's own line on the left, then Privacy, Terms, Connections and ⚙. Only My day shows the Connections
-health dot and "Refreshed …"; Health and Settings link to Connections without a dot. Google's "Reconnect"
-fix now returns to Settings → Connections, where the result shows.
-
-**Reasoning.** A settings page you can't navigate to directly isn't a page. Showing the dot only where the
-page actually loaded every source keeps it honest: an "ok" dot on Health would claim reads that didn't happen.
-
-**Alternatives.** Keep Settings off the rail (the ⚙ menu is enough; hides a whole page); a dot on every page
-from the last recorded load (could be stale by hours); return to My day after reconnecting (no confirmation
-that Google came back).
-
-**Tradeoffs.** The rail has three targets now; the footer's ⚙ quick menu and the rail's gear both reach Settings.
-
-## 2026-12-11 — Proposed: service keys entered in Settings → Connections (Settings phase 2)
-
-**Status.** Built 2026-12-11 as proposed, with one change: Composio keys aren't checked before saving (its
-MCP endpoint is too heavy for a quick probe), and the form says so; the next page load shows whether they work.
-
-**Problem.** Today every key-based source (Todoist, Hevy, Notion, the AI model, Composio) is set up by
-editing `.env.local` and, separately, Vercel's environment settings, then redeploying. Connections can
-only list the variable names. A rotated Todoist token means a terminal, a dashboard and a deploy.
-
-**Decision (proposed).**
-1. **What can be entered:** Todoist token; Hevy key; Notion token + in-tray data source id; the AI model's
-   base URL, key and model; Composio key + account ids. Not Google's or FatSecret's app credentials, Redis,
-   MCP tokens, or the encryption key itself: infrastructure and sign-in plumbing stay in the environment.
-2. **The environment wins.** A variable set in the environment shows "Set by the environment" and no form,
-   so the deployment's config is never silently overridden.
-3. **Write-only.** A saved key never comes back to the browser, not even masked: the row says "Saved in
-   Settings · Dec 11" with Replace and Remove. Remove asks to confirm (an undo would mean holding the key).
-4. **Checked before it's kept.** Saving makes one read-only call with the new key (Todoist projects, Hevy
-   workout count, Notion data source, model list). A key that fails isn't stored;
-   the reason shows in the row.
-5. **Stored encrypted.** AES-256-GCM, like the FatSecret diary tokens, under a new `DASHBOARD_SECRETS_KEY`
-   (32 random bytes) that lives only in the environment. Redis on Vercel (`dashboard:keys`), the gitignored
-   `.data/keys.json` locally. No secrets key → the forms don't appear.
-6. **Fails closed off localhost.** On Vercel the route also needs `DASHBOARD_KEYS_IN_UI=true`, so the public
-   demo can never accept a key. The route uses `rejectCrossSite`, requires an Origin, and is refused in
-   privacy mode. Keys never reach logs, the MCP, `SourceIssue` text or the page's data.
-7. **How the app reads them.** `config`'s key fields become getters: environment first, then the decrypted
-   store, loaded once per server instance at startup (`instrumentation.ts`) and reloaded on save; other
-   warm instances check a version stamp at most once a minute.
-
-**Reasoning.** Function first: rotating or adding a key should take one paste, where the problem shows.
-Keeping the environment authoritative and the store write-only limits what a stolen browser session gets.
-A key can be replaced through the page, never read back out of it.
-
-**Alternatives.** Push to Vercel's env API (needs a Vercel token with project write: far more power than
-the keys themselves, and a redeploy); keep env-only and improve the copy instructions (phase 1 already did);
-store unencrypted in Redis (a Redis leak becomes every key).
-
-**Tradeoffs.** A second place a key can live, so Connections must say which one is in use. Anyone who can
-open the private deployment can replace a key (Vercel Auth is the gate, as for every write). One more env
-var to set once (`DASHBOARD_SECRETS_KEY`).
-
-## 2026-12-11 — One confirm dialog for actions that can't be undone (Settings phase 4)
-
-**Problem.** Settings asked "are you sure?" in three different ways: an inline box for Disconnect Google, another
-inline box for removing a saved key, and nothing at all for Disconnect Claude chat, which revokes its access at once.
-Inline boxes also pushed the rows around and didn't keep focus inside.
-
-**Decision.** `ConfirmDialog`: a native modal `<dialog>` with a title, one or two sentences on what happens, Cancel and a
-red action. Focus starts on Cancel (Enter never destroys anything), Escape or a click outside cancels, focus returns to
-the button that opened it. It stays open while the action runs and shows a failure inside itself; it closes only
-once the server says done. Used for Disconnect Google, Disconnect Claude chat and removing a saved key.
-
-**Reasoning.** Only actions that undo can't reverse get a dialog; everything else keeps the dashboard's rule of acting
-at once with Undo. A native dialog brings focus containment and the top layer for free, and inherits the page's theme
-tokens because it renders inside `.morning`.
-
-**Alternatives.** Keep the inline confirms (no focus trap, layout shift); `window.confirm` (unstyled, can't show an
-error or a busy state); a confirm built on `Popover` (anchored, not modal: easy to click past).
-
-**Tradeoffs.** One more click-path to keep consistent; future irreversible actions should reuse it rather than grow
-their own.
-
-## 2026-12-11 — ⌘K: jump to any page or setting, or set a choice in place (Settings phase 5)
-
-**Problem.** Settings now has seven sections and ~30 settings. Finding "where is wind down?" means guessing a section;
-flipping the theme for a minute means opening ⚙ or Settings and clicking through.
-
-**Decision.** ⌘K / Ctrl+K on My day, Health and Settings (and "Search settings… ⌘K" in the ⚙ menu) opens one search
-box. With nothing typed it lists the pages and sections; typing matches pages, sections, settings (by name, section
-and description) and each choice's values. Enter on a setting opens its section, scrolls to the row, focuses it and
-highlights it for two seconds. Enter on a value ("dark" → Theme: Dark) sets it at once with Undo. The list is built
-from `settings-registry.ts`, so a new setting appears without touching the menu (`lib/command-menu.ts`, tested).
-
-**Reasoning.** Function first: the fastest path to any setting is typing its name. Setting values in place covers
-the common "just switch it" case, and Undo keeps it safe. Building from the registry means one source of truth.
-
-**Alternatives.** A search box on the Settings page only (doesn't help from My day); settings only, no values (one
-more click for the most common use); actions on tasks and events too (a bigger product question; this stays a settings
-and navigation menu).
-
-**Tradeoffs.** ⌘K takes over the browser's own shortcut on these pages (Ctrl+K focuses the address bar's search in
-some browsers). Hour settings and the custom ones (alerts, split) only navigate; they need their own controls.
-
-## 2026-12-15 — The icon rail is archived; the footer's ⚙ leads to the other pages
-
-**Problem.** The left icon rail (`DashboardNav`: My day, Health, Settings) sat beside every page and took ~66px of
-width on desktop and ~54px on a phone, every visit, for three links used a few times a week. The owner found it in
-the way. Settings was already reachable twice (the rail's gear and the footer's ⚙).
-
-**Decision.** Stop rendering the rail on My day, Health and Settings; keep `DashboardNav.tsx` in the repo as
-archived, like `DayArc` and `PlanCard`. The content takes the full width at every size. The footer's ⚙ (now
-"Pages and settings") opens with the other pages at the top: My day, Health and Settings minus the one you're on
-(`placeLinks` in `settings-registry.ts`, tested), as 44px rows, then the quick settings as before. Links keep the
-presentation and location overrides the rail kept (`CARRIED_PARAMS`), and Settings still remembers it came from
-Health. Opening the menu moves focus to its first link; Esc closes it and returns focus to the ⚙, whose hit area is
-44px while it still looks like a small circle. Health gets a quiet "← My day" above its title, the same link Settings
-already had, so the way back is at the top of the page, not only in the footer.
-
-**Reasoning.** Function first: the day's content is what the screen is for, and moving between pages is rare.
-The ⚙ was already where people go for "the rest"; putting the pages there makes one place for navigation instead
-of two. A back link at the top covers the common trip (Health → My day) without scrolling.
-
-**Alternatives.** A collapsible rail (still a gutter, plus a toggle to learn); a top bar or tabs (costs vertical
-space on the first screen, which matters more than width); keyboard shortcuts only (not discoverable, nothing on
-touch); moving Health into the ⌘K menu only (already there, but not a visible path).
-
-**Tradeoffs.** Health and Settings are one click deeper from My day (⚙ → Health) and no longer visible at a glance;
-My day has no on-screen sign that a Health page exists until the ⚙ menu is opened.
-
-## 2026-12-16 — Join from the calendar's readout; unanswered invites hold no time
-
-**Problem.** Joining a call meant opening the event card and finding its link, several times a day; the Join pill
-lived only on the archived `PlanCard`. Separately, an invitation not yet answered counted exactly like an accepted
-meeting: it raised conflicts against meetings already accepted, turned turnarounds "tight", ate the free gaps and
-pushed days to "heavy". Google itself treats invitations needing a response separately.
-
-**Decision.** Join: the Now/Next readout gets a filled Join pill from ten minutes before a meeting with a call link
-until it ends, and `j` opens it (ignored in fields, dialogs and with modifiers). If the readout shows a different
-event (back to back: "Now Deep work", the Standup starting in 9 minutes) the pill names the call: "Join Standup".
-Only https links on known meeting hosts are used (`lib/meeting-link.ts`: Google's Meet link, its conference entry,
-then a Zoom/Teams/Meet/… URL in the location or description), since the key opens it in one press. Invites:
-`AgendaEvent.response` carries your own answer; `needsAction` is handled like `free` (`takesTime` in
-`lib/event-status.ts`): out of conflicts, tight turnarounds, free gaps, booked hours and the Clarify clash checks.
-It's drawn with a dashed edge and a faint ink hatch (tokens only, every palette, no blue), still gets the readout
-and Join, and the event card says "Not answered yet. Going?" above Yes / No / Maybe (`sendUpdates=none`), now with
-Undo that restores the previous answer.
-
-**Reasoning.** Function first: Join is the most frequent calendar action and costs nothing to show near the time.
-An unanswered invite is a question, not a commitment, so it shouldn't produce false conflicts; answering it is one
-click from the block. Maybe stays busy: it's a soft yes, and hiding it would hide real clashes.
-
-**Alternatives.** Join on every block (noise all day); a separate "Invites N" chip (deferred; the hatch already
-marks them in place); a setting to count tentative as free (deferred until it's asked for); outlined vs hatched
-for different answers (one look is easier to learn).
-
-**Tradeoffs.** A link on an unknown host (a company's own video tool) gets no Join pill or key, and no "Join call"
-row in the card; the event still opens in Google Calendar. An unanswered invite that overlaps an accepted meeting
-shows no conflict, so the clash only surfaces once you accept it. Work/school invites (read through Composio) are
-hatched too but can't be answered here.
-
-## 2026-12-16 — Keyboard-first panels and a click alternative to dragging onto the calendar
-
-**Problem.** The daily rituals (the day review, Clarify, the Messages card) were mouse work on a laptop. Clarify had
-its own keys, but the review and Messages had none, and nothing listed them. Separately, putting a task on the
-calendar only worked by HTML5 drag: mouse only, so no keyboard, touch or switch access (WCAG 2.2 SC 2.5.7).
-
-**Decision.** One table of single-key shortcuts (`lib/shortcuts.ts`) drives behavior, hints and the list. The
-vocabulary is shared: J / K (or ↓ / ↑) move, D done, T tomorrow (a task in Clarify and Messages, where there's no
-date), L later, A archive (accept in Clarify), E open or edit, X delete with its confirm, Esc out. The day review adds
-N today (morning only), W next week, P pick a day, S someday. The Messages card adds R reply (opens Gmail or Slack;
-nothing is sent). Keys count only while focus is inside the panel (`data-keyscope`), never in a field and never with
-⌘/Ctrl/Alt, so ⌘K, ⌘Z, ⇧P and Join's page-wide J keep working (Join now ignores keys from inside a keyed panel). `?`
-anywhere opens a list of every shortcut, also found through ⌘K. Each panel shows a one-line hint (hidden on touch
-screens) and its buttons carry `aria-keyshortcuts` and a title. For the calendar: the task menu gets "Put on
-calendar…" (C): a list of today's free stretches the task fits in, from `freeSpans`, soonest first, until wind down.
-Choosing one makes exactly the event a drop makes (`POST /api/events` with `taskId`), with Undo.
-
-**Reasoning.** Function first: these are the actions done every morning and night. One vocabulary is easier to learn
-than three, and scoping keys to the panel with focus avoids stealing letters from the rest of the page. The calendar
-picker is deliberately a menu item the user opens, never a suggestion on the page, which respects the owner's dislike
-of time blocking while closing a real accessibility gap and making the action work on an iPad.
-
-**Alternatives.** Page-wide single keys (collide with Join, Quick Add and typing); a full ⌘K palette over tasks, events
-and messages (the research judges called it scope creep with accessibility pitfalls; the existing ⌘K now lists the
-shortcuts instead); a time field in the menu instead of a slot list (more typing, and it could land on a meeting);
-proposing the next free gap on the row itself (that's time blocking by suggestion).
-
-**Tradeoffs.** Clarify keeps T = task, so T means "tomorrow" in the review but "task" in Clarify and Messages; the
-overlay lists both. Messages keys need a row to have focus first (Tab or a click); J from the card's chips isn't
-caught. The slot list starts at gap starts (plus one an hour later in a long gap), so an exact 3:10 still needs a drag
-or Google Calendar. Delete in the review keeps its confirm, so X is two steps.
-## 2026-12-16 — "Since you last looked" line, and a glance line under Ambient's clock
-
-**Problem.** Coming back to the dashboard after an hour, nothing said what had changed: every count looked the same
-whether it was new or had sat there all morning (research C42). Ambient, the full-screen clock, was decorative: left
-up on a spare screen it couldn't tell you a meeting was about to start or that something needed you (C36, C44).
-
-**Decision.**
-- *Since you last looked.* The browser keeps one small snapshot in localStorage (`dashboard_last_look`): when the
-  page was last visible and short FNV hashes of the ids it showed (messages, today's events with their start/end,
-  open tasks). After 30 minutes or more away (and under three days), one dismissible line appears under the source
-  notice: "Since 2:10pm: 2 new messages, 1 event moved, 3 tasks done or moved." When nothing changed it says
-  "nothing new". Only live slices are compared, events and tasks only within one day, and on a tab return the line
-  waits for the refresh (or 8s) so it never compares stale data with itself. Off in privacy mode and the demo.
-- *Ambient glance.* One low-contrast line under the clock's date: the next event as relative time ("Standup in
-  12 min", or "Review · 30 min left" while it's on) and the attention strip's rolled-up count ("3 need you", the
-  same `attentionChips()` total, minus "It's fine" conflicts and snoozed replies). At 10 minutes or less to a start
-  the line steps up — full strength, larger, bold, with an accent bar — statically: no animation, no sound. Each half
-  shows only when its data is live (never in the demo or after a failed read). Tapping the event leaves Ambient and
-  opens its detail card; tapping the count leaves and focuses the Messages/attention strip; tapping anywhere else
-  still just exits. ⚙ Privacy → **Ambient glance**: Names and times (default), Times only ("Next event in 12 min"),
-  or Off. A `?now=` preview now holds Ambient at that hour, so the glance can be previewed.
-
-**Reasoning.** Peripheral displays work when change is visible and the rest stays quiet (Matthews; Weiser & Brown):
-one line of deltas and one line of "what's next" beat re-scanning every card. Hashing ids keeps the snapshot useless
-to anyone reading storage, and storing times only for events is what lets "moved" be told apart from "new". "Done
-or moved" is honest: a task leaving today's list may have been rescheduled, and the snapshot can't tell which.
-The accent goes on a bar, not the text, so the step-up reads on every sky. Times only is for an Ambient screen
-others can see, without switching the whole page into privacy mode.
-
-**Alternatives.** Marking each changed row with an accent (more precise, but touches every card and gets noisy;
-deferred); a server-side "last seen" (would follow you across devices, but means storing activity on the server);
-the full C44 salience ladder and a needs-you line on the main page (duplicates the Messages strip and chips, which
-already sit on the first screen); a gentle pulse or chime near a meeting (rejected: calm, and reduced motion).
-
-**Tradeoffs.** The comparison is per browser: looking on the phone doesn't reset the laptop's line. Message rows
-from a Composio inbox that failed to read and then came back count as new. In Messages mode the count is the
-attention chips' (conflicts, tight turnarounds, overdue, personal replies, waiting on), not every Slack or work row.

@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint && node scripts/check-no-send.mjs",
     "test": "vitest run",
+    "docs:settings": "UPDATE_SETTINGS_DOC=1 vitest run src/lib/settings-table.test.ts",
     "llm:models": "node --env-file=.env.local scripts/list-llm-models.mjs",
     "email:profile": "node --env-file=.env.local scripts/email-profile.mjs",
     "task:profile": "node --env-file=.env.local scripts/task-profile.mjs",

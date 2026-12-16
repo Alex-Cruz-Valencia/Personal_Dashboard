@@ -15,21 +15,7 @@ an afternoon, M a few days, L a week or more.
 
 ## Now
 
-### B-15. Finish Clarify for the Saturday session
-- **Problem:** Clarify turns one rough item into one thing, from two sources, and guesses when it
-  can't tell. The weekly session needs it to ask, to split an item into several outcomes, to fill
-  in every field, and to cover every inbox and the Notion in-tray.
-- **Plan (one PR each):** 1. clarifying questions (#104); 1b. a wide list in any order with bulk
-  apply and one undo (from trying #104: one-at-a-time felt trapping); 2. fully specified tasks and
-  events (sections, duration, labels, calendar choice, conflict warning, "waiting" with who and
-  when; shipped, 2026-12-07); 3. several outcomes per item, written together with one undo (shipped, 2026-12-07); 4. school and DALI to-do
-  mail through Composio (shipped, 2026-12-07: no drafts or trash there, archive only); 5. a Saturday batch of proposals (MCP tools first, cron later if wanted; `get_clarify_queue` shipped 2026-12-07);
-  6. the Notion Notes in-tray (shipped 2026-12-07, own integration token); 7. session polish (keys, come back later, an end-of-session summary; shipped 2026-12-07).
-  Learning from corrections stays a proposal.
-- **Open decisions:** drafts and trash on school/DALI mail (the hard no-send rule blocks Composio
-  drafts today), whether the to-do label has the same name in every inbox, and whether Clarify
-  needs its own AI hourly allowance. Notion isn't in the Connections panel yet.
-- **Impact / effort:** High on Saturdays / L in total
+Nothing in progress.
 
 ## Next
 
@@ -42,9 +28,15 @@ Nothing ordered. Pick from Later.
   (SETUP.md → Run with Docker → Releases) and make the GHCR package public, a one-time click.
 - **Effort:** S.
 
+### B-20. Clarify: what the Saturday session left
+- **Open decisions:** drafts and trash on work/school mail (the hard no-send rule keeps Composio drafts out;
+  those inboxes archive only), whether the to-do label has the same name in every inbox, and whether
+  Clarify needs its own AI hourly allowance.
+- **Impact / effort:** Low / S each
+
 ### B-18. Weekly review: the rest of the GTD pass
 The thin weekly review (DESIGN_LOG 2026-12-16) has Done, Slipped, Week ahead and Inbox. Left out on purpose until
-it proves it gets used: deferral counts on Slipped (from `lib/deferrals.ts` once merged), Waiting on threads,
+it proves it gets used: deferral counts on Slipped (`lib/deferrals.ts` now exists; `Task.deferrals` isn't shown there yet), Waiting on threads,
 undated tasks and Someday items older than 30 days, projects with no dated next action, and 1–3 weekly
 objectives shown above the week strip. Effort M. Rank: after a few weeks of real use show whether the pass is run.
 
@@ -59,10 +51,9 @@ objectives shown above the week strip. Effort M. Rank: after a few weeks of real
 ### B-16. Settings → Connections: what phase 1 left
 - **Problem:** Hevy, FatSecret and Notion have no per-browser switch (they aren't read through
   `dashboard-data`'s `use` map); "last read" lives in one server's memory, so a fresh Vercel instance says
-  "not read here yet"; the page's own "Reconnect Google" fix links still return to My day, not Settings.
+  "not read here yet".
 - **Idea:** route Health and Clarify reads through the same off list; keep the last-read records in Redis
-  like the MCP last call; point `authFix("google")` at `/api/auth/google?return=settings` once Settings is
-  in the nav rail (phase 3).
+  like the MCP last call.
 - **Impact / effort:** Low to medium / S each
 
 ### B-6. Meeting prep
@@ -71,7 +62,7 @@ objectives shown above the week strip. Effort M. Rank: after a few weeks of real
 - **Open question:** this sends more to the model, against the "send the minimum" rule. It may work
   with plain search and no AI.
 - **Impact / effort:** Medium to high on busy days / L
-- **Status:** partly shipped 2026-12-16 with plain search and no AI (event card "Prep": recent threads with
+- **Status:** partly shipped 2026-12-16 (#166) with plain search and no AI (event card "Prep": recent threads with
   the guests, possibly related tasks, a Gmail search link). Still open: linked docs (the event's Drive
   attachments) and a prep line in the Now/Next readout before a meeting.
 
@@ -118,8 +109,9 @@ objectives shown above the week strip. Effort M. Rank: after a few weeks of real
 - **A "does today fit" capacity line (from B-3).** Knowing whether there's enough time rarely changes
   anything; the value is in placing tasks. Dropped before building.
 
-- **New data sources (Slack, finances).** More to look at, when the real problem is deciding
-  what to do with what's already here. Revisit once B-3 and B-4 have shipped.
+- **Finances as a data source.** More to look at, when the real problem is deciding what to do with
+  what's already here. (Slack was on this line too; it came in through Composio with Messages, #98,
+  because work conversations there were the thing being missed.)
 
 Health now has a separate `/health` page (2026-11-07), with real Hevy training
 history and browser-local check-ins. The choice of nutrition, sleep and
@@ -129,6 +121,49 @@ activity sources remains future work.
 
 | ID | Item | PR | Date |
 | --- | --- | --- | --- |
+| — | Docker image and Compose; Deploy button sets up Redis (release workflow left as B-19) | #168 | 2026-12-16 |
+| — | Connect Google only behind a sign-in; optional built-in login | #167 | 2026-12-16 |
+| B-6 (part) | Meeting prep without AI; back-to-back runs; deadlines at risk | #166 | 2026-12-16 |
+| — | Get started fastest first; read-only calendar link (`ICAL_URLS`) | #165 | 2026-12-16 |
+| — | Keyboard-first review and Messages, `?` shortcuts list, Put on calendar… | #164 | 2026-12-16 |
+| — | Since you last looked; Ambient glance line | #163 | 2026-12-16 |
+| — | Export/import settings; MCP access log and read-only token | #162 | 2026-12-16 |
+| — | Ready-to-resume note; "N done today" | #161 | 2026-12-16 |
+| — | AI summaries screened; drafts with placeholders held back | #160 | 2026-12-16 |
+| — | Moved 3×, tomorrow's load, day closed | #159 | 2026-12-16 |
+| — | Today's one thing (Highlight) and an explained Next up | #158 | 2026-12-16 |
+| — | Messages: Later presets (synced), Add task and archive, no one-click AI archive for people | #157 | 2026-12-16 |
+| — | Google sign-in expiry warning, exact sign-in fixes, Test per connection | #156 | 2026-12-16 |
+| — | Weekly review (thin; rest is B-18) | #155 | 2026-12-16 |
+| — | Last good data "as of"; refresh hold | #154 | 2026-12-16 |
+| — | Overdue group with Reschedule all; tab title glance | #153 | 2026-12-16 |
+| — | Join from the readout; unanswered invites hold no time | #152 | 2026-12-16 |
+| — | Quick Add (Q) | #151 | 2026-12-16 |
+| — | Theme default follows the device | #150 | 2026-12-16 |
+| — | Quick bugs from the research sweep | #149 | 2026-12-16 |
+| — | Going public: MIT license, honest setup stages, setup guide, privacy page, owner defaults | #145–#148 | 2026-12-16 |
+| — | iPad layouts; Messages "All clear" | #142–#144 | 2026-12-15 |
+| — | Icon rail archived; footer ⚙ leads to the pages | #141 | 2026-12-16 |
+| — | Widgets layout (prototype) | #140 | 2026-12-15 |
+| — | Todoist-style task composer | #139 | 2026-12-16 |
+| B-15 (learning) | The AI learns from corrections; email archived, never deleted | #138 | 2026-12-11 |
+| — | Settings page, keys in Settings, confirm dialog, ⌘K (Settings phases 1–5) | #131, #134–#137 | 2026-12-11 |
+| — | Messages shows the whole inbox (unfiltered), Promotions/Social left out, last 14 days | #127, #128, #132 | 2026-12-11 |
+| — | Privacy mode | #126 | 2026-12-10 |
+| — | Adjustable calendar / tasks split | #125 | 2026-12-10 |
+| — | Claude makes the AI suggestions through the MCP; the `LLM_*` model is the backup; task style | #121, #122, #124 | 2026-12-10 |
+| — | Clarify leads with the suggestion | #123 | 2026-12-10 |
+| — | Clarify: readable email text, AI failures say so | #120 | 2026-12-10 |
+| — | Card opacity, "That's the day" all or nothing, date shown once | #116–#119 | 2026-12-09 |
+| B-15 | Finish Clarify for the Saturday session (phases 1–7; leftovers in B-20) | #104, #105, #108–#113 | 2026-12-09 |
+| — | Messages: a row opens to the whole message | #114, #115 | 2026-12-08 |
+| — | Connections window; Claude chat MCP sign-in | #106, #107 | 2026-12-07 |
+| — | Dashboard MCP for Claude | #103 | 2026-12-05 |
+| — | Messages across Slack, work and school via Composio; summaries; logos; archive whole threads | #98–#102 | 2026-12-04 |
+| — | Never fail silently; no cached Todoist lists | #96, #97 | 2026-11-28 |
+| — | Background email triage with follow-ups | #95 | 2026-12-03 |
+| — | Health page with Hevy and FatSecret | #87, #91–#93 | 2026-11-08 |
+| — | Shared "It's fine", one-click Reference files, no Focus 25, now line snaps | #88–#90, #94 | 2026-11-08 |
 | B-5 | Waiting on others | #86 | 2026-11-07 |
 | — | Tomorrow at a glance in the evening card | #85 | 2026-11-06 |
 | — | Event alerts, while a tab is open | #82 | 2026-11-01 |
