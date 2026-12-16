@@ -8,6 +8,8 @@ import { dayBoundsUtc, decimalHourForTimestamp } from "@/lib/time";
 import { describeRecurrence, reminderLabel } from "@/lib/recurrence";
 import type { AgendaEvent, EventDetails, EventGuest, EventKind, RsvpStatus } from "@/lib/types";
 import { googleFetch } from "./tokens";
+import { meetingLinkOf } from "@/lib/meeting-link";
+import { selfResponse } from "@/lib/event-status";
 import { colorFromHex, colorFromId, isEventColor, type EventColor } from "@/lib/event-colors";
 
 const CAL_BASE = "https://www.googleapis.com/calendar/v3";
@@ -181,20 +183,6 @@ function whereText(event: GCalEvent, kind: EventKind): string {
   return kind === "focus" ? "Blocked" : "Personal";
 }
 
-const URL_RE = /https?:\/\/[^\s<>"')]+/gi;
-const VIDEO_HOST = /^https?:\/\/([\w-]+\.)*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|chime\.aws|meet\.jit\.si|bluejeans\.com|gotomeeting\.com)\//i;
-const videoLinkIn = (text?: string) => text?.match(URL_RE)?.find((u) => VIDEO_HOST.test(u));
-
-/** Best video-call URL for the event, if any. */
-function meetingLinkOf(event: GCalEvent): string | undefined {
-  if (event.hangoutLink) return event.hangoutLink;
-  const video = event.conferenceData?.entryPoints?.find(
-    (p) => p.entryPointType === "video" && p.uri,
-  );
-  if (video?.uri) return video.uri;
-  return videoLinkIn(event.location) ?? videoLinkIn(event.description);
-}
-
 /** Google returns description as HTML — flatten it to plain text. */
 function toPlainText(html: string | undefined, max = 800): string | undefined {
   if (!html) return undefined;
@@ -224,6 +212,7 @@ function cardFields(e: GCalEvent, kind: EventKind) {
     attendeeCount: others > 0 ? others + 1 : undefined,
     htmlLink: e.htmlLink,
     free: e.transparency === "transparent" ? true : undefined,
+    response: selfResponse(e.attendees),
   };
 }
 

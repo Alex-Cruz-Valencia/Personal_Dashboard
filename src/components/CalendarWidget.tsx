@@ -9,6 +9,7 @@ import type { AgendaEvent, SliceSource, TodayInfo, WeekDay } from "@/lib/types";
 import { useNowSeconds } from "@/lib/use-now";
 import { useEventDetail } from "./EventDetail";
 import { SourceMark } from "./SourceMark";
+import { unanswered } from "@/lib/event-status";
 import { StaleTag } from "./StaleTag";
 import { useWidgetSize } from "./WidgetSize";
 
@@ -147,7 +148,7 @@ function CalendarAgenda({
                 <li key={r.event.id ?? `${r.event.name}@${r.event.start}`}>
                   <button
                     type="button"
-                    className={`vagenda__event vagenda__event--${r.event.kind}${r.now ? " vagenda__event--now" : ""}${r.event.free ? " vagenda__event--free" : ""}${isSelected(r.event) ? " vagenda__event--on" : ""}`}
+                    className={`vagenda__event vagenda__event--${r.event.kind}${r.now ? " vagenda__event--now" : ""}${r.event.free ? " vagenda__event--free" : ""}${unanswered(r.event) ? " vagenda__event--invite" : ""}${isSelected(r.event) ? " vagenda__event--on" : ""}`}
                     data-color={r.event.color}
                     onClick={(ev) => open(r.event, ev.currentTarget)}
                   >

@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { upNext, upNextKey, upNextWhen } from "@/lib/attention";
 import { endOfDayShown } from "@/lib/day-part";
+import { unanswered } from "@/lib/event-status";
+import { isTypingTarget, joinTarget } from "@/lib/meeting-link";
 import { hideBanner, showBanner, useHiddenBanners } from "@/lib/banner-state";
 import { hideUpNext, showUpNext, useHiddenUpNext } from "@/lib/upnext-state";
 import { decimalHourToTimeInput, formatHour, layoutOverlaps } from "@/lib/format";
@@ -130,6 +132,23 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   const hiddenUpNext = useHiddenUpNext();
   const readoutKey = next ? upNextKey(today.iso, next.event) : null;
   const readout = next && readoutKey && !hiddenUpNext.has(readoutKey) ? next : null;
+  // Join: from ten minutes before a meeting with a call link until it ends, on the readout's line
+  // (named when it's a different event, e.g. the next call while this one runs). "j" does the same.
+  const joinable = readout && !focus.session ? joinTarget(agenda, nowHour, readout.event) : null;
+  const join = joinable?.link ?? null;
+  const joinOther = joinable && joinable.event !== readout?.event ? joinable.event.name : null;
+  useEffect(() => {
+    if (!join) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "j" || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey || ev.defaultPrevented || ev.repeat) return;
+      const target = ev.target as HTMLElement | null;
+      if (isTypingTarget(target) || target?.closest?.("dialog, [role='dialog']")) return;
+      ev.preventDefault();
+      window.open(join, "_blank", "noopener,noreferrer");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [join]);
   /** The event the readout just pointed at: its block pulses for a moment. */
   const [flash, setFlash] = useState<string | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -555,6 +574,19 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
                 <span className="vcal__name">{readout.name}</span>
                 <span className="vcal__when">{upNextWhen(readout, (h) => formatHour(h, use24), minutesLabel)}</span>
               </button>
+              {join ? (
+                <a
+                  className="vcal__join"
+                  href={join}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Join ${joinOther ? `"${joinOther}"` : "the call"} (J)`}
+                  aria-label={`Join ${joinOther ?? readout.name}`}
+                  aria-keyshortcuts="j"
+                >
+                  {joinOther ? <>Join <span className="vcal__join-name">{joinOther}</span></> : "Join"}
+                </a>
+              ) : null}
               <button
                 type="button"
                 className="vcal__upnext-x"
@@ -774,7 +806,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
                 <div
                   key={e.id ?? `${e.name}${i}`}
                   data-color={e.color}
-                  className={`vcal__event vcal__event--${e.kind} vcal__event--${state}${isSelected(e) ? " vcal__event--selected" : ""}${canEdit ? " vcal__event--editable" : ""}${dragging ? " vcal__event--dragging" : ""}${dragging?.popped ? " vcal__event--popped" : ""}${flash && flash === upNextKey(today.iso, e) ? " vcal__event--flash" : ""}`}
+                  className={`vcal__event vcal__event--${e.kind} vcal__event--${state}${isSelected(e) ? " vcal__event--selected" : ""}${canEdit ? " vcal__event--editable" : ""}${dragging ? " vcal__event--dragging" : ""}${dragging?.popped ? " vcal__event--popped" : ""}${flash && flash === upNextKey(today.iso, e) ? " vcal__event--flash" : ""}${unanswered(e) ? " vcal__event--invite" : ""}`}
                   style={
                     {
                       top,
@@ -787,7 +819,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
                   }
                   role="button"
                   tabIndex={0}
-                  aria-label={`${e.name}, ${formatHour(e.start, use24)} to ${formatHour(e.end, use24)}. Details`}
+                  aria-label={`${e.name}, ${formatHour(e.start, use24)} to ${formatHour(e.end, use24)}${unanswered(e) ? ", not answered yet" : ""}. Details`}
                   onPointerDown={(ev) => {
                     if (!canEdit || ev.button !== 0 || ev.pointerType === "touch") return;
                     dragRef.current = {

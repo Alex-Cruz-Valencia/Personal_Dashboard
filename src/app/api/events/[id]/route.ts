@@ -24,8 +24,8 @@ interface PatchBody {
   date?: string;
   startTime?: string;
   endTime?: string;
-  /** Answer the invitation (this occurrence). */
-  rsvp?: "accepted" | "declined" | "tentative";
+  /** Answer the invitation (this occurrence). "needsAction" only takes an answer back (Undo). */
+  rsvp?: "accepted" | "declined" | "tentative" | "needsAction";
   /** Bring back an event just deleted here. */
   restore?: boolean;
 }
@@ -67,8 +67,8 @@ export async function PATCH(
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
   if (body.rsvp !== undefined) {
-    if (!["accepted", "declined", "tentative"].includes(body.rsvp)) {
-      return NextResponse.json({ error: "rsvp must be accepted, declined or tentative" }, { status: 400 });
+    if (!["accepted", "declined", "tentative", "needsAction"].includes(body.rsvp)) {
+      return NextResponse.json({ error: "rsvp must be accepted, declined, tentative or needsAction" }, { status: 400 });
     }
     try {
       await setRsvp(id, body.rsvp);
