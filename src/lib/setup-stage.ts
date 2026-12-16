@@ -19,11 +19,11 @@ export function setupStage(sources: Pick<SourceStatus, "calendar" | "tasks">, de
   if (demo) return { calendar: true, tasks: true, missing: [] };
   const calendar = sources.calendar !== "off";
   const tasks = sources.tasks !== "off";
-  const missing = [calendar ? null : "Google Calendar", tasks ? null : "Todoist"].filter((m): m is string => m !== null);
+  const missing = [calendar ? null : "A calendar", tasks ? null : "Todoist"].filter((m): m is string => m !== null);
   return { calendar, tasks, missing };
 }
 
-/** "Google Calendar isn't connected yet" / "Google Calendar and Todoist aren't connected yet". */
+/** "A calendar isn't connected yet" (Google or a calendar link) / "A calendar and Todoist aren't connected yet". */
 export function missingLine(missing: string[]): string | null {
   if (!missing.length) return null;
   const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`;

@@ -6,6 +6,7 @@ import { footLeft, footRight } from "@/lib/format";
 import { sceneSky, skyHour } from "@/lib/day-part";
 import type { DashboardData } from "@/lib/types";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
+import { slippedTasks } from "@/lib/weekly-review";
 import { MOCK_TODAY } from "@/lib/mock-data";
 import { AttentionStrip } from "./AttentionStrip";
 import { AtRiskChip } from "./AtRisk";
@@ -29,6 +30,7 @@ import { SinceLastLook } from "./SinceLastLook";
 import { HelloCard } from "./HelloCard";
 import { TaskDetailProvider } from "./TaskDetail";
 import { ReviewPrompt } from "./ReviewPrompt";
+import { WeeklyPrompt } from "./WeeklyPrompt";
 import { cardError, SourceNotice } from "./SourceNotice";
 import type { GoogleErrorHelp } from "@/lib/google/sign-in-help";
 import { TaskList } from "./TaskList";
@@ -64,6 +66,8 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
   // Messages replaces "Needs attention" once Composio is set up; `?comms=preview` shows it with sample rows,
   // `?comms=clear` with none (its rows are only left out of this render; nothing is archived or marked read).
   const comms = data.comms || commsPreview || commsClear;
+  // A calendar made only of read-only links (ICAL_URLS) can't take drops or edits.
+  const calendarWritable = data.sources.calendar === "live" && data.calendarWritable !== false;
   // "timed" resolves to light or dark by the sun for this render; AutoRefresh's
   // minute re-render flips it at sunrise / sunset. The panel still sees the choice.
   // Picking Night under ⚙ Sky time always shows the dark page, since that's what the night sky is made for.
@@ -123,16 +127,17 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
       today={data.today}
       settings={settings}
       frozen={frozen || data.today.preview === true}
-      editable={data.sources.calendar === "live" && !privacy}
+      editable={calendarWritable && !privacy}
       source={data.sources.calendar}
       reconnect={data.googleReconnect}
+      googleMark={data.googleCalendar !== false}
       tomorrow={tomorrow}
       sunset={data.weather.sunset}
       forecast={data.weather.tomorrow}
     />
   );
   const taskCard = (
-    <TaskList headExtra={comms && data.sources.tasks === "live" ? <span className="card__alerts"><OverdueChip tasks={data.tasks} /><AtRiskChip risks={risks} theme={settings.theme} /></span> : null} risks={risks} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} agenda={data.agenda} canPlan={data.sources.calendar === "live" && !privacy} doneToday={data.doneToday} />
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <span className="card__alerts"><OverdueChip tasks={data.tasks} /><AtRiskChip risks={risks} theme={settings.theme} /></span> : null} risks={risks} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} forecast={data.weather.tomorrow} week={data.week} agenda={data.agenda} canPlan={calendarWritable && !privacy} doneToday={data.doneToday} />
   );
   return (
     <PrivacyProvider on={privacy}>
@@ -143,7 +148,12 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
       theme={settings.theme}
       todayIso={data.today.iso}
     >
-      <TaskDetailProvider theme={settings.theme} todayIso={data.today.iso} ai={data.ai}>
+      <TaskDetailProvider
+        theme={settings.theme}
+        todayIso={data.today.iso}
+        ai={data.ai}
+        planning={data.sources.calendar === "live" && !privacy ? { agenda: data.agenda, nowHour: data.today.nowHour, windDown: settings.windDown, use24 } : null}
+      >
         {/* "system" leaves the attribute off so globals.css can fall through
             to prefers-color-scheme (see the effective-theme block there). */}
         <div
@@ -232,7 +242,10 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
           />
 
           {data.sources.tasks === "live" && !privacy ? (
-            <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} />
+            <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} nowHour={data.today.nowHour} morningHour={settings.dayStart} />
+          ) : null}
+          {data.sources.tasks === "live" && !privacy ? (
+            <WeeklyPrompt day={settings.weeklyReview} todayIso={data.today.iso} nowHour={data.today.nowHour} slipped={slippedTasks(data.tasks).length} clarify={data.clarifyCount} />
           ) : null}
 
           {/* Sample rows never count as things that need you; the notice above says what's missing. */}
@@ -313,6 +326,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
                     week={data.week}
                     source={data.sources.calendar}
                     reconnect={data.googleReconnect}
+                    googleMark={data.googleCalendar !== false}
                     error={data.sources.calendar === "mock" ? cardError(data.issues, "Today's calendar") : null}
                     asOf={calAsOf}
                     frozen={frozen || data.today.preview === true}

@@ -17,11 +17,16 @@ import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
+import { readDeferrals } from "./deferral-store";
+import { attachDeferrals, type Deferrals } from "./deferrals";
 import { NO_HIGHLIGHTS } from "./highlight";
 import { readHighlights } from "./highlight-store";
 import { mergeAgendas } from "./calendar-merge";
 import { getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, getWorkMail, type ExtraCalendar } from "./composio/data";
-import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents } from "./google/calendar";
+import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents, type GCalEvent } from "./google/calendar";
+import { icalLinks, readIcalLink } from "./ical/feed";
+import { linkLabel } from "./ical/link";
+import type { EventColor } from "./event-colors";
 import { readChannels, type Channel, type Message } from "./messages";
 import { getReplies, getTodoCount, getWaiting } from "./google/gmail";
 import { messageTriageInputs, storedTriage } from "./llm/background-triage";
@@ -56,6 +61,12 @@ import type {
 } from "./types";
 import { reverseGeocode } from "./weather/geocode";
 import { getWeather } from "./weather/open-meteo";
+
+/** Any calendar joined onto the dashboard's own: Composio's work/school ones, or a calendar link. */
+interface LinkCalendar {
+  color?: EventColor;
+  events: GCalEvent[];
+}
 
 interface Settled<T> {
   value: T;
@@ -201,6 +212,7 @@ export async function getDashboardData(
   const use = {
     todoist: features.todoist && !off.has("todoist"),
     calendar: features.google && !off.has("calendar"),
+    ical: features.ical && !off.has("ical"),
     gmail: features.google && !off.has("gmail"),
     slack: features.composio && Boolean(config.composio.slack) && !off.has("slack"),
     workMail: features.composio && Boolean(config.composio.workMail) && !off.has("workMail"),
@@ -211,6 +223,8 @@ export async function getDashboardData(
     ai: features.llm && !off.has("ai"),
   };
   const comms = use.slack || use.workMail || use.schoolMail;
+  // A calendar of some kind: Google's (editable) or a calendar link (read-only).
+  const anyCalendar = use.calendar || use.ical;
 
   const location = await resolveLocation(locationOverride);
   const today = realToday(location.timezone);
@@ -251,21 +265,38 @@ export async function getDashboardData(
     : Promise.resolve([]);
   const composioMessages: Promise<Message[]> = composioLists.then((lists) => lists.flatMap((l) => l ?? []));
   const lastDay = addDays(today.iso, 6);
-  const extraCalendars: Promise<ExtraCalendar[]> =
+  const composioCalendars: Promise<ExtraCalendar[]> =
     use.workCalendar || use.schoolCalendar
       ? Promise.all([
           use.workCalendar ? soft("composio", "Work calendar", getWorkCalendar(today.iso, lastDay, location.timezone), null) : null,
           use.schoolCalendar ? soft("composio", "School calendar", getSchoolCalendar(today.iso, lastDay, location.timezone), null) : null,
         ]).then((cals) => cals.filter((c): c is ExtraCalendar => c !== null))
       : Promise.resolve([]);
+  // Calendar links (ICAL_URLS): read-only, each failing on its own under a label, never its address.
+  // `null` when every link failed, so a calendar made only of links reads as down, not empty.
+  const links = use.ical ? icalLinks() : [];
+  const linkCalendars: Promise<LinkCalendar[] | null> = links.length
+    ? Promise.all(
+        links.map((url, i) => soft("ical", linkLabel(i, links.length), readIcalLink(url, today.iso, lastDay, location.timezone).then((events) => ({ events })), null)),
+      ).then((cals) => {
+        const read = cals.filter((c): c is LinkCalendar => c !== null);
+        return read.length ? read : null;
+      })
+    : Promise.resolve([]);
+  const extraCalendars: Promise<LinkCalendar[]> = Promise.all([composioCalendars, linkCalendars]).then(([a, b]) => [...a, ...(b ?? [])]);
 
   // Sent mail nobody has answered.
   const waiting: Promise<Waiting[]> = use.gmail ? soft("google", "Waiting on others", getWaiting(), []) : Promise.resolve([]);
 
   // "It's fine" from any device; a store that can't be read shows the warnings again.
-  const okConflicts = use.calendar
+  const okConflicts = anyCalendar
     ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
     : Promise.resolve([] as string[]);
+
+  // How often each task was pushed back (counts only); a store that can't be read shows none.
+  const deferrals = use.todoist
+    ? soft("store", "Task move counts", readDeferrals(today.iso), {} as Deferrals)
+    : Promise.resolve({} as Deferrals);
 
   // "N done today" and the night review's opening; a failed read just leaves them out.
   const doneToday = use.todoist ? soft("todoist", "Tasks done today", getDoneToday(today.iso, location.timezone), null) : Promise.resolve(null);
@@ -295,7 +326,10 @@ export async function getDashboardData(
       : Promise.resolve({ value: [] as Task[], live: false }),
     use.calendar
       ? settle(log, "google", "Today's calendar", () => getAgenda(today.iso, location.timezone), MOCK_AGENDA)
-      : Promise.resolve({ value: [] as AgendaEvent[], live: false }),
+      : use.ical
+        ? // Only calendar links: they are the whole calendar, joined below like any other extra one.
+          linkCalendars.then((cals) => ({ value: [] as AgendaEvent[], live: cals !== null }))
+        : Promise.resolve({ value: [] as AgendaEvent[], live: false }),
     use.gmail
       ? settle(log, "google", "Emails", getReplies, MOCK_REPLIES)
       : Promise.resolve({ value: [] as Reply[], live: false }),
@@ -316,7 +350,7 @@ export async function getDashboardData(
   // Work and school events join the dashboard's own calendar, each meeting once. Only onto a
   // live agenda: never mixed into sample events.
   const extras = agenda.live ? await extraCalendars : [];
-  const sourced = (c: ExtraCalendar) => c.events.map((event) => ({ calendarColor: c.color, event }));
+  const sourced = (c: LinkCalendar) => c.events.map((event) => ({ calendarColor: c.color, event }));
   if (extras.length) {
     agenda.value = mergeAgendas(agenda.value, ...extras.map((c) => timedEvents(sourced(c), today.iso, location.timezone)));
   }
@@ -327,13 +361,14 @@ export async function getDashboardData(
     : [];
   const laterDays = [1, 2, 3, 4, 5, 6].map((n) => addDays(today.iso, n));
   const extraWeek = extras.map((c) => weekFromEvents([{ calendarColor: c.color, events: c.events }], laterDays, location.timezone));
-  const laterOwn = await laterAgendas;
+  // With only calendar links there's no Google week to join them onto: start from empty days.
+  const laterOwn = use.calendar ? await laterAgendas : agenda.live ? laterDays.map(() => [] as AgendaEvent[]) : null;
   const laterMerged = laterOwn && extraWeek.length
     ? laterOwn.map((day, d) => (day ? mergeAgendas(day, ...extraWeek.map((w) => w[d])) : day))
     : laterOwn;
 
   const week =
-    use.calendar || use.todoist
+    anyCalendar || use.todoist
       ? buildWeek({
           todayIso: today.iso,
           todayAgenda: agenda.live ? [...allDay, ...agenda.value] : null,
@@ -383,7 +418,7 @@ export async function getDashboardData(
   const sources: SourceStatus = {
     weather: slice(weather.live, use.weather),
     tasks: slice(tasks.live, use.todoist),
-    calendar: slice(agenda.live, use.calendar),
+    calendar: slice(agenda.live, anyCalendar),
     email: slice(replies.live, use.gmail),
     summary: slice(summary.live, features.anthropic),
   };
@@ -419,7 +454,7 @@ export async function getDashboardData(
     today,
     weather: { ...weather.value, place },
     dayNote: summary.value,
-    tasks: keptTasks ? keptTasks.value : tasks.value,
+    tasks: attachDeferrals(keptTasks ? keptTasks.value : tasks.value, await deferrals),
     deadlineTasks: tasks.live ? await deadlineTasks : null,
     agenda: keptAgenda ? keptAgenda.value : agenda.value,
     asOf: keptTasks || keptAgenda ? { tasks: keptTasks?.at, calendar: keptAgenda?.at } : undefined,
@@ -435,6 +470,9 @@ export async function getDashboardData(
     weatherArc,
     sources,
     googleReconnect: (use.calendar || use.gmail) && Boolean(agenda.authExpired || replies.authExpired),
+    // Calendar links are read-only: only Google's calendar can take a drop or an edit.
+    calendarWritable: use.calendar && agenda.live,
+    googleCalendar: use.calendar,
     googleEnding: (use.calendar || use.gmail) && !(agenda.authExpired || replies.authExpired) ? await googleEnding(location.timezone) : null,
     week,
     ai: use.ai && features.google,
@@ -460,6 +498,7 @@ function connectionsView(issues: SourceIssue[], off: readonly ConnectionKey[], l
   const configured: Record<ConnectionKey, boolean> = {
     todoist: features.todoist,
     calendar: features.google,
+    ical: features.ical,
     gmail: features.google,
     slack: features.composio && Boolean(config.composio.slack),
     workMail: features.composio && Boolean(config.composio.workMail),

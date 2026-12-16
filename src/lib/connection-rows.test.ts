@@ -78,9 +78,10 @@ describe("connection rows", () => {
 
   it("groups keep every row", () => {
     const rows = buildRows(input());
-    const grouped = (["google", "tasks", "composio", "health", "other"] as const).flatMap((g) => rowsIn(rows, g));
+    const grouped = (["google", "links", "tasks", "composio", "health", "other"] as const).flatMap((g) => rowsIn(rows, g));
     expect(grouped.length).toBe(rows.length);
     expect(rowsIn(rows, "google").map((r) => r.id)).toEqual(["calendar", "gmail"]);
+    expect(rowsIn(rows, "links").map((r) => r.id)).toEqual(["ical"]);
   });
 
   it("a failure keeps when the source last worked", () => {

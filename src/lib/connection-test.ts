@@ -4,6 +4,7 @@ import { runTool } from "./composio/client";
 import type { ReadRecord, SourceId } from "./connection-rows";
 import { getFatSecretDay } from "./fatsecret/data";
 import { googleFetch } from "./google/tokens";
+import { icalLinks, readIcalLink } from "./ical/feed";
 import { classifyError, type IssueService } from "./source-issues";
 import { isoDateInZone } from "./time";
 
@@ -29,6 +30,14 @@ async function google(url: string, name: string): Promise<void> {
 
 const CHECKS: Record<SourceId, { service: IssueService; run: (timezone: string) => Promise<unknown> }> = {
   calendar: { service: "google", run: () => google("https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=1&fields=kind", "Google CalendarList") },
+  // Every link, read fresh for today; a failure names no address.
+  ical: {
+    service: "ical",
+    run: (tz) => {
+      const today = isoDateInZone(new Date(), tz);
+      return Promise.all(icalLinks().map((url) => readIcalLink(url, today, today, tz, true)));
+    },
+  },
   gmail: { service: "google", run: () => google("https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX?fields=id", "Gmail") },
   todoist: { service: "todoist", run: () => status("https://api.todoist.com/api/v1/projects?limit=1", { Authorization: `Bearer ${config.todoist.token}` }, "Todoist") },
   notion: {

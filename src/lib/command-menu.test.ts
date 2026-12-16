@@ -6,9 +6,9 @@ import { SETTINGS } from "./settings-registry";
 const all = buildCommands(DEFAULT_SETTINGS, {}, "day");
 const titles = (q: string) => searchCommands(all, q).map((c) => c.title);
 
-test("nothing typed lists pages and sections only", () => {
+test("nothing typed lists pages, actions and sections only", () => {
   const r = searchCommands(all, "");
-  expect(r.every((c) => c.kind === "page" || c.kind === "section")).toBe(true);
+  expect(r.every((c) => c.kind === "page" || c.kind === "action" || c.kind === "section")).toBe(true);
   expect(r[0].title).toBe("My day");
 });
 
@@ -57,8 +57,25 @@ test("the Health page entry is left out where Health isn't set up", () => {
     expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true).some((c) => c.id === "page:health")).toBe(true);
 });
 
+test("keyboard shortcuts are found and open the overlay", () => {
+  const r = searchCommands(all, "keyboard");
+  expect(r[0]).toMatchObject({ id: "shortcuts", event: "dashboard:shortcuts" });
+  expect(titles("next week")).toContain("W — Next week");
+  expect(searchCommands(all, "").some((c) => c.kind === "shortcut")).toBe(false);
+});
+
+test("the weekly review opens in place on My day and by link elsewhere", () => {
+  expect(titles("weekly")[0]).toBe("Weekly review");
+  const here = all.find((c) => c.id === "action:weekly-review");
+  expect(here).toMatchObject({ event: "dashboard:weekly-review" });
+  expect(here?.href).toBeUndefined();
+  const away = buildCommands(DEFAULT_SETTINGS, { theme: "dark" }, "health").find((c) => c.id === "action:weekly-review");
+  expect(away?.href).toBe("/?theme=dark&review=week");
+  expect(away?.event).toBeUndefined();
+});
+
 test("Add a task is listed only where Quick Add works, and found by its words", () => {
-  expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true, false).some((c) => c.kind === "action")).toBe(false);
+  expect(buildCommands(DEFAULT_SETTINGS, {}, "day", true, false).some((c) => c.id === "action:quick-add")).toBe(false);
   const withQuick = buildCommands(DEFAULT_SETTINGS, {}, "day", true, true);
   const add = withQuick.find((c) => c.id === "action:quick-add");
   expect(add).toMatchObject({ kind: "action", action: "quick-add", hint: "Q" });

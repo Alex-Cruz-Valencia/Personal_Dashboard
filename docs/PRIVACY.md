@@ -11,6 +11,7 @@ Only the services you connect, using keys you add to your own deployment:
 | Service | What it reads | What it can change |
 |---|---|---|
 | Google Calendar | Events on every calendar your account can see | Events you edit, move, delete or answer from the page (one occurrence at a time) |
+| Calendar link (`ICAL_URLS`) | The events in the iCal feed you give it, from today through the next six days | Nothing: read-only. The address is kept server-side, never logged or shown |
 | Gmail | Inbox messages, sent threads waiting on a reply, your labels | Labels, archive, read state, and drafts. **Never sends, trashes or deletes.** |
 | Todoist | Your tasks and projects | Tasks you add, edit or complete |
 | Open-Meteo | Weather for your location (no account) | Nothing |

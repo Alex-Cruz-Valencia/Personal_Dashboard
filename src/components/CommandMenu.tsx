@@ -89,6 +89,12 @@ function Menu({ settings, page, healthPage, quickAdd, onClose }: { settings: Das
   const run = (c: Command | undefined) => {
     if (!c) return;
     onClose();
+    if (c.event) {
+      // After the menu has closed, so whatever opens (the weekly review, the shortcuts list) gets focus from the page.
+      const name = c.event;
+      window.setTimeout(() => window.dispatchEvent(new Event(name)), 0);
+      return;
+    }
     if (c.action === "quick-add") {
       // After this dialog has closed and handed focus back, so Quick Add's own dialog can open.
       window.setTimeout(openQuickAdd, 0);

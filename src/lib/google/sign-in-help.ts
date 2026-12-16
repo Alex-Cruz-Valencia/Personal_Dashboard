@@ -20,9 +20,9 @@ export type GoogleErrorCode =
 
 /** Anchors in docs/SETUP.md. Renaming one of its headings means updating these. */
 export const SETUP_ANCHORS = {
-  google: "5-google-calendar-and-gmail",
-  expiry: "56-stop-the-weekly-sign-in",
-  troubleshooting: "8-troubleshooting",
+  google: "7-google-calendar-and-gmail",
+  expiry: "76-stop-the-weekly-sign-in",
+  troubleshooting: "9-troubleshooting",
 } as const;
 
 export const setupLink = (anchor: keyof typeof SETUP_ANCHORS) => `${SETUP_GUIDE}#${SETUP_ANCHORS[anchor]}`;

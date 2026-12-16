@@ -2866,6 +2866,29 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .review__choices, .review__pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .review__pick .taskedit__text { width: auto; }
 .review__rest { justify-self: start; }
+/* Deferral count, tomorrow's load and the closed day (2026-12-16). Neutral on purpose: a fact, never a scolding,
+   so no red; the "heavy" note borrows the warning mark as a bar, like the week strip. */
+.task__moved { font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
+.review__moved { color: var(--ink-faint); }
+.review__stuck, .review__planned { margin: 0; font-size: 13.5px; color: var(--ink-soft); }
+.review__choices--later { padding-top: 8px; border-top: 1px solid var(--line); }
+.review__or { font-size: 12.5px; color: var(--ink-faint); margin-right: 2px; }
+.review__step input[type="text"] { flex: 1 1 260px; min-width: 0; }
+.review__steps { display: grid; gap: 8px; }
+.review__step-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; color: var(--ink); }
+.review__step-list label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.review__step-list input { margin-top: 3px; accent-color: var(--accent); }
+.review__fine { margin: 0; font-size: 11.5px; color: var(--ink-faint); }
+.review__held { color: var(--ink-faint); font-weight: 400; }
+.review__load { margin: 0 0 12px; padding: 6px 0 6px 10px; border-left: 3px solid var(--line); font-size: 13px; color: var(--ink-soft); }
+.review__load--heavy { border-left-color: var(--mark-warning); }
+.review__load-label { font-weight: 600; color: var(--ink); }
+.review__load-heavy { color: var(--warning); font-weight: 600; }
+.taskmenu__stuck { margin: 2px 12px 4px; font-size: 11.5px; color: var(--ink-faint); }
+.taskmenu__result .taskmenu__step { width: 100%; margin: 0 0 6px; }
+.dayclosed__body { display: grid; align-content: start; justify-items: start; gap: 12px; }
+.dayclosed__lead { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.dayclosed__glance { margin: 0; }
 
 .review-prompt {
   --bar: var(--mark-negative);
@@ -4082,12 +4105,13 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .firstrun__step.is-done .firstrun__mark { border-color: var(--accent); background: var(--accent-tint); }
 .firstrun__label { font-weight: 600; color: var(--ink); }
 .firstrun__step.is-done .firstrun__label { color: var(--ink-soft); font-weight: 500; }
+.firstrun__time { font-weight: 500; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.firstrun__opt { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--ink-soft); vertical-align: 1px; }
 .firstrun__todo { color: var(--ink-soft); }
 .firstrun__todo a { color: var(--accent); font-weight: 600; }
 .firstrun__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ==============================================
-   MEETING PREP, BACK-TO-BACK RUNS, DEADLINES AT RISK (2026-12-16)
+/* =======================================   MEETING PREP, BACK-TO-BACK RUNS, DEADLINES AT RISK (2026-12-16)
    Tokens only. Prep sits in the event card under the guests, indented like a row body.
    The run bracket and "at risk" are marks, so they use --mark-* hues (text stays readable ink).
    ============================================================ */
@@ -4119,6 +4143,42 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
   display: inline-flex; align-items: center; gap: 4px; font-size: inherit; font-weight: 500; color: var(--ink-soft);
 }
 .tasks .task__risk::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--mark-warning); }
+=======
+/* ==========================================================================
+   WEEKLY REVIEW (2026-12-16, `WeeklyReview.tsx`): four steps in the task card, like the day review.
+   Token-only; the prompt reuses `.review-prompt` with the accent bar.
+   ========================================================================== */
+.review-prompt--week { --bar: var(--accent); }
+.weekly__steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0 24px 10px; list-style: none; border-bottom: 1px solid var(--line); }
+.weekly__step {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px;
+  border: 1px solid transparent; border-radius: 6px; background: none; color: var(--ink-soft);
+  font: inherit; font-size: 13.5px; cursor: pointer;
+}
+.weekly__step:hover { background: var(--row-hover); }
+.weekly__step[aria-current="step"] { border-color: var(--line); color: var(--ink); font-weight: 700; }
+.weekly__num { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.weekly__count { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.weekly__panel { display: grid; gap: 10px; padding-top: 12px; }
+.weekly__list, .weekly__days, .weekly__done, .weekly__projects { margin: 0; padding: 0; list-style: none; }
+.weekly__row { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.weekly__row:first-child { border-top: 0; }
+.weekly__what { display: grid; gap: 2px; }
+.weekly__name { font-weight: 600; }
+.weekly__projects { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+.weekly__hash { font-weight: 700; margin-right: 2px; color: var(--ink-soft); }
+.weekly__n { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.weekly__done li { padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.weekly__done li:first-child { border-top: 0; }
+.weekly__day { display: grid; grid-template-columns: 64px 1fr auto auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.weekly__dayname { font-weight: 600; }
+.weekly__bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.weekly__bar > span { display: block; height: 100%; background: var(--mark-neutral); }
+.weekly__day--heavy .weekly__bar > span { background: var(--mark-warning); }
+.weekly__load { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.weekly__heavy { font-size: 12px; font-weight: 700; color: var(--ink); padding-left: 8px; border-left: 3px solid var(--mark-warning); }
+.weekly__go { justify-self: start; }
+.weekly__nav { margin-top: 14px; justify-content: flex-end; }
 
 /* ===== READY-TO-RESUME NOTE + DONE TODAY (2026-12-16) — tokens only ===== */
 .task__resume { margin-top: 2px; font-size: 12.5px; line-height: 1.35; color: var(--ink-soft); overflow-wrap: anywhere; }
@@ -4227,6 +4287,25 @@ button.hl__name:hover { text-decoration: underline; text-underline-offset: 3px; 
 .vcal__join { min-width: 0; max-width: 45%; white-space: nowrap; overflow: hidden; }
 .vcal__join-name { overflow: hidden; text-overflow: ellipsis; margin-left: 0.3em; }
 .resolve__why { white-space: normal; }
+
+/* ============================================================================
+   KEYBOARD-FIRST (2026-12-16, C16): the `?` overlay (`ShortcutsOverlay`, on the shared .cdialog)
+   and the one-line key hints under the day review and the open Messages card. Tokens only; the
+   hints hide on touch screens, where there's no keyboard to use them.
+   ============================================================================ */
+.keys { width: min(560px, calc(100% - 32px)); }
+.keys__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.keys__group { display: grid; gap: 6px; }
+.keys__title { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+.keys__when { margin-left: 6px; font-weight: 400; color: var(--ink-soft); }
+.keys__list { margin: 0; display: grid; gap: 2px; }
+.keys__row { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 12px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.keys__row dt { display: flex; flex-wrap: wrap; gap: 4px; }
+.keys__row dd { margin: 0; color: var(--ink-soft); }
+.keys kbd { min-width: 20px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface-2); font: 500 11.5px/1.5 var(--font-body); color: var(--ink); text-align: center; }
+.review__keys { flex: none; margin: 10px 0 0; text-align: left; }
+.msgs__keys { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-faint); }
+@media (hover: none) { .msgs__keys, .review__keys { display: none; } }
 /* SINCE YOU LAST LOOKED (C42): one dismissible line on return after half an hour away. Token-only. */
 .since {
   display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 6px 6px 6px 12px;

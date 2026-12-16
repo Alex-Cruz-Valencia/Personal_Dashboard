@@ -72,6 +72,20 @@ export function sameClockOnDay(timestamp: string, isoDate: string, timeZone: str
 }
 
 /**
+ * The instant (epoch ms) that reads as `isoDate` at `hh:mm:ss` in `timeZone`. A wall time that a
+ * clock change skips lands just after the gap, like most calendars do.
+ */
+export function instantForWallClock(isoDate: string, hour: number, minute: number, second: number, timeZone: string): number {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const wall = Date.UTC(y, m - 1, d, hour, minute, second);
+  const offsetAt = (ms: number) => {
+    const q = partsInZone(new Date(ms), timeZone);
+    return Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second) - ms;
+  };
+  return wall - offsetAt(wall - offsetAt(wall));
+}
+
+/**
  * Decimal hour for an absolute timestamp, relative to `referenceDay` in the
  * given zone. Events before the reference day clamp to 0, after clamp to 24 —
  * the arc only shows a single day.
