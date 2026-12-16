@@ -115,7 +115,7 @@ async function discoverCalendars(): Promise<
 /**
  * A short name for the legend: the viewer's own rename if any; the primary
  * calendar is "Personal"; another account's calendar is named by its domain
- * ("dartmouth.edu" → "Dartmouth", "dali.dartmouth.edu" → "DALI"); a shared
+ * ("example.edu" → "Example", "lab.example.edu" → "Lab"); a shared
  * calendar by its title without "[TEAM]"-style tags.
  */
 function calendarLabel(c: GCalListEntry): string {

@@ -1,3 +1,4 @@
+import { OWNER_NUTRITION_GOALS } from "./owner-prefs";
 /** Shared view model: absent diary data is unknown, never zero intake. */
 export interface NutritionTotals { calories: number; protein: number; carbohydrate: number; fat: number }
 export interface NutritionMeal { id: string; name: string; meal: string; description: string; totals: NutritionTotals }
@@ -7,8 +8,8 @@ export interface NutritionData {
   days: Record<string, NutritionDay>;
 }
 export interface NutritionGoals { protein: number | null; calories: number | null; carbohydrate?: number | null; fat?: number | null }
-/** User-provided goals, not inferred dietary recommendations. */
-export const PERSONAL_NUTRITION_GOALS: NutritionGoals = { protein: 200, calories: 2600 };
+/** User-provided goals (NEXT_PUBLIC_NUTRITION_GOALS), never inferred recommendations; none by default. */
+export const PERSONAL_NUTRITION_GOALS: NutritionGoals = OWNER_NUTRITION_GOALS ?? { protein: null, calories: null };
 export const EMPTY_NUTRITION_GOALS: NutritionGoals = { protein: null, calories: null };
 export function validNutritionGoals(value: unknown): value is NutritionGoals {
   if (!value || typeof value !== 'object') return false;

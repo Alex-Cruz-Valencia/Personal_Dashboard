@@ -9,6 +9,29 @@ for retrospectives, write-ups, and interview prep.
 Newest first. Each entry:
 
 ```
+## 2026-12-16 — Going public, step 1: MIT license and no personal defaults in the code
+
+**Problem / trigger** — The repo is public, but with no license nobody could legally reuse it, and the owner's own
+life was built in: nutrition targets and rest days as code defaults, school and lab names in comments and examples,
+home towns in docs. A fresh copy would have greeted a stranger with someone else's diet and training week.
+
+**Decision** —
+- MIT license (simplest to adopt, and fine for a portfolio piece).
+- Rest days and nutrition goals move to `NEXT_PUBLIC_HEALTH_REST_DAYS` and `NEXT_PUBLIC_NUTRITION_GOALS`
+  (`lib/owner-prefs.ts`); both start empty. They're `NEXT_PUBLIC_` because the browser needs them and they aren't
+  secrets. The journal migration only applies goals a deployment sets, so an unset one never wipes saved goals.
+- Personal names and places in code comments, tests, `.env.example`, README, CLAUDE.md and this log become
+  generic ("the backup model", "example.edu").
+- Git history was scanned for key-shaped strings and committed env/token files: none (one hit was an npm
+  checksum). History is not rewritten: nothing secret is in it, and rewriting a public repo breaks forks and links.
+
+**Alternatives considered** — Keep the defaults and document them (a newcomer still inherits them); a
+`CLAUDE.local.md` split (gitignored files don't reach worktrees, so the project's own sessions would lose
+context); rewriting history (no gain without a leaked secret).
+
+**Tradeoffs / open questions** — The owner's deployment must now set the two variables to keep its rest days
+and preset goals. Goals already saved in a browser are unaffected.
+
 ## 2026-12-15 — iPad upright: side by side, not stacked; "All clear" without logos
 
 **Problem / trigger** — On an upright iPad the owner wants calendar and tasks next to each other, like reading
@@ -400,7 +423,7 @@ works, since it needs only the id. The Dashboard MCP isn't affected: it's for Cl
 **Decision**
 - **A learning loop.** Acting on any suggestion (Clarify or Messages) records whether it was kept or changed.
   - A change is kept as a correction in my own words: "suggested File under Jobs → chose Task in Life Admin".
-  - The newest corrections of each kind go into every following prompt, Claude's and Dartmouth's.
+  - The newest corrections of each kind go into every following prompt, Claude's and the backup model's.
   - The weekly re-learn folds the lasting ones into the task and email rules.
   - A pill shows "AI right N of M this week". It opens the list of lessons, and any lesson can be forgotten.
 - **An "Or" row on the suggestion card.** Every other choice is one click away, with a letter key for each.
@@ -437,20 +460,20 @@ works, since it needs only the id. The Dashboard MCP isn't affected: it's for Cl
 - The reply queue (shown only without Composio) doesn't report verdicts yet.
 - Showing the suggested task in Todoist's own task layout is next, once I've shared Todoist's flow.
 
-## 2026-12-10 — Claude is the main AI, Dartmouth the backup
+## 2026-12-10 — Claude is the main AI, the `LLM_*` model the backup
 
 **Problem** — Claude fills suggestions through the MCP a few times a day, but the page filled any gap with
-Dartmouth on the next render. Whenever Dartmouth was up, it answered nearly everything first, and Claude only
+the backup model on the next render. Whenever the backup model was up, it answered nearly everything first, and Claude only
 saw what was still empty: the backup had become the main AI.
 
-**Decision** — Suggestions record who made them. Dartmouth still fills anything new at once, but can never
-overwrite one of Claude's, and Claude's next run treats Dartmouth's answers as pending and replaces them.
+**Decision** — Suggestions record who made them. The backup model still fills anything new at once, but can never
+overwrite one of Claude's, and Claude's next run treats the backup model's answers as pending and replaces them.
 
 **Reasoning** — Nothing waits hours for a scheduled run, and every suggestion ends up Claude's within a run.
-If Claude's run doesn't happen (computer asleep, dev server off), Dartmouth's answers simply stay.
+If Claude's run doesn't happen (computer asleep, dev server off), the backup model's answers simply stay.
 
-**Alternatives considered** — Hold Dartmouth back for a few hours so Claude goes first: items would sit empty
-between runs. Turn Dartmouth off: nothing when the scheduled run can't reach the dashboard. Call Claude from the
+**Alternatives considered** — Hold the backup model back for a few hours so Claude goes first: items would sit empty
+between runs. Turn the backup model off: nothing when the scheduled run can't reach the dashboard. Call Claude from the
 page through the API: a separate key and bill, still open as a later option.
 
 **Tradeoffs / open questions** — Claude can redo a suggestion you already saw, so a Clarify item may read
@@ -552,7 +575,7 @@ corrections only come from Clarify for now.
 ## 2026-12-09 — Claude makes the AI suggestions, through the dashboard's MCP
 
 **Problem / trigger** — Every AI suggestion (Clarify, email triage, Waiting on nudges) came from
-Dartmouth Chat. When it went down, Clarify had no suggestions and the reply queue no "AI" lines.
+a campus chat API. When it went down, Clarify had no suggestions and the reply queue no "AI" lines.
 Claude already reads the dashboard through its MCP, so it could do this work instead.
 
 **Decision**
@@ -958,7 +981,7 @@ turned back on; the window makes that visible.
 
 ## 2026-12-03 — Every message row says what it's about, and the AI reads all channels
 
-**Problem.** Personal rows in Messages showed only the inbox's label ("Action needed", "FYI"), not what the email said, and no row showed the AI's read even though background triage existed: it only ran on the personal inbox and its results never reached Messages. Separately, the AI had been failing on every refresh with "returned nothing", which hid the real cause: Dartmouth Chat was down and redirecting to its outage page.
+**Problem.** Personal rows in Messages showed only the inbox's label ("Action needed", "FYI"), not what the email said, and no row showed the AI's read even though background triage existed: it only ran on the personal inbox and its results never reached Messages. Separately, the AI had been failing on every refresh with "returned nothing", which hid the real cause: a campus chat API was down and redirecting to its outage page.
 
 **Decision.** Each row's text is the message's own opening lines (Gmail's preview for personal mail, as work and school already had). Under it, an **AI** line gives a one-line summary of what it's about and the suggested step with its reason ("AI Wants the onboarding flow reviewed · Suggested Reply: asks for a review by tomorrow"). Background triage now also covers Slack, work and school, using only the preview text the row already shows, keyed by the row; its actions map onto each row's buttons (file and trash become Archive on email, Mark read on Slack). A redirect or web page from the AI service is reported as "unavailable: it redirects to outage.dartmouth.edu".
 
@@ -1269,7 +1292,7 @@ counted from the real sunrise and sunset, under ⚙ **Sky** (Time of day, on by 
 Each part has one palette per theme. Weather doesn't get its own palettes: it veils the part's
 colors toward a grey and dims the horizon glow. The sun also walks its real arc across the card.
 
-**Reasoning** — Sun-based parts stay true in a Hanover November, when 5pm is already dusk; clock
+**Reasoning** — Sun-based parts stay true in a northern November, when 5pm is already dusk; clock
 hours wouldn't. Part × weather would be 56 combinations in each of three palettes; seven palettes
 each with one veil rule cover them all, and a new weather needs one line.
 
@@ -1718,7 +1741,7 @@ when you want to read); fetching all details with the agenda (simpler, but puts
 every guest list on the page and adds a call per recurring series).
 
 **Read-only calendars** — The dashboard signs in as one Google account. An invite
-sitting on a calendar that account can only read (Dartmouth's) can't be answered
+sitting on a calendar that account can only read (the school's) can't be answered
 from here: Google refused the first real try. Those events show your answer with
 a "Change in Google Calendar" link, not buttons that can't work. Connecting that
 account too would fix it, if the school allows it.
@@ -1874,7 +1897,7 @@ only smeared the faint stars behind it.
 
 **Problem** — Todoist's menu has "Task Assist", its AI helper for a stuck task.
 Todoist doesn't expose it to other apps, but the dashboard already has an AI
-model set up (Dartmouth Chat) for reply drafts.
+model set up (a campus chat API) for reply drafts.
 
 **Decision** — The menu's Task Assist (marked Beta) offers three asks about the
 task, each with a one-click way to apply the answer:
@@ -2038,11 +2061,11 @@ palettes and needs per-color contrast work. *Keep kind colors*: loses informatio
 deliberately curates.
 
 **Follow-up: a legend.** In use, a day where every event came from one account
-(Dartmouth) read as "all the same color". The colors were right, just unexplained.
+(the school account) read as "all the same color". The colors were right, just unexplained.
 The calendar now has a one-line legend under its header naming each connected
 calendar with its dot:
 - **Personal:** the primary Gmail calendar.
-- **Dartmouth and DALI:** the other accounts, named by their domain.
+- **School and lab:** the other accounts, named by their domain.
 - **Evergreen 26F:** a shared team calendar, by title.
 - **Left out:** Google's holiday calendars.
 
@@ -3414,7 +3437,7 @@ not help write the answer, which is the slow part.
 It takes an optional one-line steer ("say yes, suggest Thursday"), writes a
 short first-person reply, and shows it in an editable box. "Save to Gmail
 drafts" creates a threaded draft; nothing is ever sent from the dashboard. The
-model is any OpenAI-compatible chat API, so it works with Dartmouth Chat.
+model is any OpenAI-compatible chat API, so it works with a campus chat API.
 
 **Safety** — The key is read only in server code and never reaches the
 browser; it lives in gitignored `.env.local` (and, if deployed, only in the
@@ -4558,14 +4581,14 @@ Tradeoffs: consumer-key rotation requires reconnection, and local fallback crede
 
 The owner needs daily intake relative to goals and a workout that belongs to
 today, rather than a generic routine picker. Today’s nutrition now compares
-logged intake against the owner’s stated 2,600 kcal and 200 g protein goals
+logged intake against the owner’s stated calorie and protein goals
 with bars, percentages, and remaining amounts. Carbs and fat remain supporting
 totals with optional editable targets. These are user-provided goals, not
 health recommendations; versioned local migrations apply them once and preserve
 later edits, including clearing a target.
 
 Saved Hevy routine names determine the weekday plan, with full weekday names
-and common abbreviations accepted. Wednesday and Friday are explicit rest days.
+and common abbreviations accepted. Rest days are explicit (configured, not inferred).
 Without a matching routine or actual session today the workout card is hidden,
 allowing nutrition and hydration more room. Multiple weekday matches can be
 selected locally; completed workouts always remain visible even on rest days.

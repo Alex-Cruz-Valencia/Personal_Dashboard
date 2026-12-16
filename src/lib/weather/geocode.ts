@@ -17,7 +17,7 @@ interface BdcResponse {
   countryName?: string;
 }
 
-/** e.g. (43.70, -72.29) → "Hanover, NH"; (64.13, -21.9) → "Reykjavík, IS". */
+/** e.g. (40.71, -74.01) → "New York, NY"; (64.13, -21.9) → "Reykjavík, IS". */
 export function formatPlace(d: BdcResponse): string | null {
   const place = d.city?.trim() || d.locality?.trim();
   if (!place) return d.principalSubdivision || d.countryName || null;

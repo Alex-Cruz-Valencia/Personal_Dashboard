@@ -133,7 +133,7 @@ export const MCP_TOOLS: McpTool[] = [
     name: "get_health",
     title: "Training",
     description:
-      "Training from Hevy: today's planned routine (only a saved routine named for this weekday counts; Wednesday and Friday are rest days), sessions completed today, training days in the last 7 days against a target of 5, recent sessions, and strength change over 12 weeks comparing the same exercise at the same rep count. Sleep, energy, water and nutrition are not available here.",
+      "Training from Hevy: today's planned routine (only a saved routine named for this weekday counts; rest days are the ones the owner configured), sessions completed today, training days in the last 7 days against a target of 5, recent sessions, and strength change over 12 weeks comparing the same exercise at the same rep count. Sleep, energy, water and nutrition are not available here.",
     inputSchema: noArgs,
     annotations: { ...readOnly, title: "Training" },
     run: async () => {

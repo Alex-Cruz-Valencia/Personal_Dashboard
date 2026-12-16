@@ -68,7 +68,7 @@ export async function writeTriage(entries: Map<string, StoredTriage>): Promise<v
 }
 
 /**
- * The dashboard's own model (Dartmouth) saving its results: anything Claude has already answered
+ * The dashboard's own model (`LLM_*`) saving its results: anything Claude has already answered
  * is left as it is, so a gap-filling answer never replaces Claude's.
  */
 export async function writeFallback(entries: Map<string, StoredTriage>): Promise<void> {

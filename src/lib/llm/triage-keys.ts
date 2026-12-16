@@ -15,7 +15,7 @@ export const KEEP_MS = 3 * 86_400_000;
 
 /**
  * Who made a suggestion. Claude (through the MCP) is the main AI; the dashboard's own model
- * (Dartmouth) fills gaps at once so nothing waits, and Claude replaces those on its next run.
+ * (`LLM_*`) fills gaps at once so nothing waits, and Claude replaces those on its next run.
  * Unset means the dashboard's own model.
  */
 export type TriageSource = { by?: "claude" };
