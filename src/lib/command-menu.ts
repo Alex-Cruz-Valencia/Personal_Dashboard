@@ -1,4 +1,5 @@
 import type { DashboardSettings } from "./settings";
+import { shortcutEntries } from "./shortcuts";
 import { WEEKLY_EVENT } from "./weekly-review";
 import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId, type Query } from "./settings-registry";
 
@@ -8,7 +9,7 @@ import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId
  * a new setting shows up here on its own. Pure; the menu (`CommandMenu.tsx`) renders and runs it.
  */
 
-export type CommandKind = "action" | "page" | "section" | "setting" | "option";
+export type CommandKind = "action" | "page" | "section" | "setting" | "option" | "shortcut";
 
 export interface Command {
   id: string;
@@ -20,7 +21,7 @@ export interface Command {
   keywords: string;
   /** Navigation target, or… */
   href?: string;
-  /** …a window event to dispatch on this page (an action like the weekly review), or… */
+  /** …a window event to dispatch on this page (the weekly review, the shortcuts overlay), or… */
   event?: string;
   /** …a cookie change to apply in place. */
   patch?: Partial<DashboardSettings>;
@@ -29,6 +30,9 @@ export interface Command {
   /** …or something to open on this page ("quick-add"). */
   action?: "quick-add";
 }
+
+/** The `?` overlay's open event, fired by the menu's shortcut entries. */
+export const SHORTCUTS_EVENT = "dashboard:shortcuts";
 
 /** The page a menu is opened on, for "from" links and which page entries to list. */
 export type MenuPage = PageId | "settings";
@@ -50,6 +54,8 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
       ...(from === "day" ? { event: WEEKLY_EVENT } : { href: `/${carriedQuery(query, { review: "week" })}` }),
     },
   ];
+  out.push({ id: "shortcuts", kind: "shortcut", title: "Keyboard shortcuts", hint: "?", keywords: "keys hotkeys keyboard help", event: SHORTCUTS_EVENT });
+  for (const s of shortcutEntries()) out.push({ id: s.id, kind: "shortcut", title: s.title, hint: "Shortcut", keywords: s.keywords, event: SHORTCUTS_EVENT });
   for (const s of SECTIONS) {
     out.push({ id: `section:${s.id}`, kind: "section", title: s.title, hint: "Settings", keywords: s.blurb, href: settingsHref(s.id, query, from) });
   }
@@ -84,7 +90,7 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-const RANK: Record<CommandKind, number> = { action: 0, page: 1, section: 2, setting: 3, option: 4 };
+const RANK: Record<CommandKind, number> = { action: 0, page: 1, section: 2, setting: 3, option: 4, shortcut: 5 };
 
 function score(c: Command, tokens: string[]): number {
   const title = norm(c.title);
@@ -98,7 +104,8 @@ function score(c: Command, tokens: string[]): number {
     else if (extra.includes(t)) total += 0.5;
     else return 0;
   }
-  return total;
+  // A shortcut line is reference ("Q — Quick add a task"): it shows, but below the thing it names.
+  return c.kind === "shortcut" ? total / 2 : total;
 }
 
 /**

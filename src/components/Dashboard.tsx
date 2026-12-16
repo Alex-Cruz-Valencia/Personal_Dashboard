@@ -125,7 +125,12 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
       theme={settings.theme}
       todayIso={data.today.iso}
     >
-      <TaskDetailProvider theme={settings.theme} todayIso={data.today.iso} ai={data.ai}>
+      <TaskDetailProvider
+        theme={settings.theme}
+        todayIso={data.today.iso}
+        ai={data.ai}
+        planning={data.sources.calendar === "live" && !privacy ? { agenda: data.agenda, nowHour: data.today.nowHour, windDown: settings.windDown, use24 } : null}
+      >
         {/* "system" leaves the attribute off so globals.css can fall through
             to prefers-color-scheme (see the effective-theme block there). */}
         <div

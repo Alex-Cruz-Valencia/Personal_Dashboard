@@ -13,6 +13,8 @@ import { addSubtasks } from "@/lib/task-steps";
 import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
 import type { Task, WeekDay } from "@/lib/types";
 import { offerUndo, write } from "@/lib/undo";
+import { hintLine, plainKey, reviewKeyAction } from "@/lib/shortcuts";
+import { useTaskDetail } from "./TaskDetail";
 import { quickDates } from "./TaskMenu";
 import { HighlightPick } from "./Highlight";
 import { highlightChoices, nextDay } from "@/lib/highlight";
@@ -56,7 +58,10 @@ export function DayReview({
   onExit: () => void;
 }) {
   const router = useRouter();
+  const { open: openEditor } = useTaskDetail();
   const root = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  const pickRef = useRef<HTMLInputElement>(null);
   // A snapshot: the page refreshing behind this mustn't reshuffle the list mid-decision.
   const [queue, setQueue] = useState(tasks);
   const [counts, setCounts] = useState({ finished: 0, moved: 0, removed: 0 });
@@ -102,16 +107,6 @@ export function DayReview({
   const dates = quickDates(todayIso);
   const tomorrowIso = dates.find((d) => d.key === "tomorrow")?.date as string;
   const nextWeek = dates.find((d) => d.key === "nextweek");
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (!root.current?.contains(el) || el.matches("input") || e.metaKey || e.ctrlKey) return;
-      if (e.key === "Escape") onExit();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onExit]);
 
   const resetCard = () => {
     setPicking(false);
@@ -226,6 +221,60 @@ export function DayReview({
     setBusy(false);
   };
 
+  const skip = (task: Task) => {
+    resetCard();
+    setSkipped((s) => new Set(s).add(task.id as string));
+  };
+  /** K: the last task skipped comes back to the front. */
+  const unskip = () => {
+    const last = queue.filter((t) => skipped.has(t.id as string)).at(-1);
+    if (!last) return;
+    resetCard();
+    setSkipped((s) => {
+      const next = new Set(s);
+      next.delete(last.id as string);
+      return next;
+    });
+    setQueue((q) => [last, ...q.filter((t) => t.id !== last.id)]);
+  };
+
+  // Keys carry on after the button that had focus is gone (a cleared confirm, the next task).
+  const currentId = current?.id;
+  useEffect(() => {
+    if (document.activeElement === document.body) root.current?.focus({ preventScroll: true });
+  }, [currentId, confirming, picking]);
+
+  // One key per choice (lib/shortcuts.ts), only while focus is in the review and not in a field.
+  // Re-registered each render so it always acts on the task on screen.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (!root.current?.contains(el)) return;
+      const key = plainKey(e, el);
+      const action = key ? reviewKeyAction(key, mode) : null;
+      if (!action) return;
+      if (action === "exit") return onExit();
+      // With no task on screen (the end, with its one-thing pick), only K and Esc mean anything here.
+      if (action !== "back" && (!current || busy)) return;
+      e.preventDefault(); // the calendar's page-wide J (Join) checks this
+      if (action === "back") return unskip();
+      if (!current) return;
+      if (action === "next") skip(current);
+      else if (action === "today") moveTo(current, todayIso, "today");
+      else if (action === "tomorrow") moveTo(current, tomorrowIso, "tomorrow");
+      else if (action === "nextweek" && nextWeek) moveTo(current, nextWeek.date, "next week");
+      else if (action === "pick") {
+        setPicking(true);
+        window.setTimeout(() => pickRef.current?.focus(), 0);
+      } else if (action === "someday") park(current);
+      else if (action === "done") finish(current);
+      else if (action === "edit" && nameRef.current) openEditor(current, nameRef.current);
+      else if (action === "delete") setConfirming(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   /** Tired-night button: everything left goes to tomorrow, and one undo brings it all back. Stuck tasks are held back. */
   const moveRest = async () => {
     const rest = splitStuck(queue).movable;
@@ -281,19 +330,19 @@ export function DayReview({
         <button type="button" className="rq__btn rq__btn--danger" disabled={busy} onClick={() => settle(current, "removed", () => send(`/api/tasks/${current.id}`, "DELETE"))}>
           Delete it
         </button>
-        <button type="button" className="rq__btn" onClick={() => setConfirming(false)}>
+        <button type="button" className="rq__btn" autoFocus onClick={() => setConfirming(false)}>
           Cancel
         </button>
       </>
     ) : (
-      <button type="button" className="rq__btn" disabled={busy} onClick={() => setConfirming(true)}>
+      <button type="button" className="rq__btn" disabled={busy} onClick={() => setConfirming(true)} aria-keyshortcuts="X" title="Delete, after you confirm (X)">
         Delete
       </button>
     )
   ) : null;
 
   return (
-    <div ref={root} className="clarify review" tabIndex={-1} role="region" aria-label={title}>
+    <div ref={root} className="clarify review" tabIndex={-1} role="region" aria-label={title} data-keyscope="review">
       <div className="card__head">
         <h2 className="card__title">{title}</h2>
         <div className="card__count">{waiting.length} left</div>
@@ -328,7 +377,7 @@ export function DayReview({
         ) : null}
         {current ? (
           <article className="review__card">
-            <h3 className="clarify__raw">{current.name}</h3>
+            <h3 ref={nameRef} className="clarify__raw">{current.name}</h3>
             <p className="clarify__from">
               {current.meta}
               {current.overdueDays ? ` · ${current.overdueDays} ${current.overdueDays === 1 ? "day" : "days"} late` : ""}
@@ -363,23 +412,23 @@ export function DayReview({
             <div className={`review__choices${stuck ? " review__choices--later" : ""}`}>
               {stuck ? <span className="review__or">Or move it:</span> : null}
               {mode === "morning" ? (
-                <button type="button" className={`rq__btn${stuck ? "" : " rq__btn--primary"}`} disabled={busy} onClick={() => moveTo(current, todayIso, "today")}>
+                <button type="button" className={`rq__btn${stuck ? "" : " rq__btn--primary"}`} disabled={busy} onClick={() => moveTo(current, todayIso, "today")} aria-keyshortcuts="N" title="Today (N)">
                   Today
                 </button>
               ) : null}
-              <button type="button" className={`rq__btn${tomorrowFirst ? " rq__btn--primary" : ""}`} disabled={busy} onClick={() => moveTo(current, tomorrowIso, "tomorrow")}>
+              <button type="button" className={`rq__btn${tomorrowFirst ? " rq__btn--primary" : ""}`} disabled={busy} onClick={() => moveTo(current, tomorrowIso, "tomorrow")} aria-keyshortcuts="T" title="Tomorrow (T)">
                 Tomorrow
               </button>
               {nextWeek ? (
-                <button type="button" className={`rq__btn${mode === "night" && load?.heavy && !stuck ? " rq__btn--primary" : ""}`} disabled={busy} onClick={() => moveTo(current, nextWeek.date, "next week")}>
+                <button type="button" className={`rq__btn${mode === "night" && load?.heavy && !stuck ? " rq__btn--primary" : ""}`} disabled={busy} onClick={() => moveTo(current, nextWeek.date, "next week")} aria-keyshortcuts="W" title="Next week (W)">
                   Next week
                 </button>
               ) : null}
-              <button type="button" className="rq__btn" disabled={busy} aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
+              <button type="button" className="rq__btn" disabled={busy} aria-expanded={picking} onClick={() => setPicking((p) => !p)} aria-keyshortcuts="P" title="Pick a day (P)">
                 Pick a day
               </button>
               {stuck ? null : (
-                <button type="button" className="rq__btn" disabled={busy} title={somedayHint} onClick={() => park(current)}>
+                <button type="button" className="rq__btn" disabled={busy} title={`${somedayHint} (S)`} aria-keyshortcuts="S" onClick={() => park(current)}>
                   Someday
                 </button>
               )}
@@ -387,7 +436,7 @@ export function DayReview({
 
             {picking ? (
               <div className="review__pick">
-                <input type="date" className="taskedit__text" aria-label="Move to this day" value={day} min={todayIso} disabled={busy} onChange={(e) => setDay(e.target.value)} />
+                <input ref={pickRef} type="date" className="taskedit__text" aria-label="Move to this day" value={day} min={todayIso} disabled={busy} onChange={(e) => setDay(e.target.value)} />
                 <button type="button" className="rq__btn" disabled={busy || !day || day < todayIso} onClick={() => moveTo(current, day, day)}>
                   Move
                 </button>
@@ -397,7 +446,7 @@ export function DayReview({
             {error ? <p className="taskedit__error">{error}</p> : null}
 
             <div className="clarify__others">
-              <button type="button" className="rq__btn" disabled={busy} onClick={() => finish(current)}>
+              <button type="button" className="rq__btn" disabled={busy} onClick={() => finish(current)} aria-keyshortcuts="D" title="Done (D)">
                 Done
               </button>
               {stuck ? null : deleteControl}
@@ -405,14 +454,17 @@ export function DayReview({
                 type="button"
                 className="rq__btn clarify__skip"
                 disabled={busy}
-                onClick={() => {
-                  resetCard();
-                  setSkipped((s) => new Set(s).add(current.id as string));
-                }}
+                aria-keyshortcuts="J"
+                title="Skip for now (J; K brings it back)"
+                onClick={() => skip(current)}
               >
                 Skip
               </button>
             </div>
+
+            <p className="clarify__keys review__keys" aria-hidden="true">
+              {hintLine("review")}
+            </p>
 
             {movable.length > 1 ? (
               <button type="button" className="tasks__add review__rest" disabled={busy} onClick={moveRest}>

@@ -144,7 +144,8 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== "j" || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey || ev.defaultPrevented || ev.repeat) return;
       const target = ev.target as HTMLElement | null;
-      if (isTypingTarget(target) || target?.closest?.("dialog, [role='dialog']")) return;
+      // Inside a panel with its own keys (the day review, Clarify, Messages), J means "next" there.
+      if (isTypingTarget(target) || target?.closest?.("dialog, [role='dialog'], [data-keyscope]")) return;
       ev.preventDefault();
       window.open(join, "_blank", "noopener,noreferrer");
     };

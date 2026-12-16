@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { isStuck, movedLabel, somedayChange, somedayTarget } from "@/lib/deferrals";
-import { formatHour } from "@/lib/format";
+import { calendarSlots, slotWindowEnd } from "@/lib/calendar-slots";
+import { decimalHourToTimeInput, formatHour } from "@/lib/format";
+import { blockedTasks, minutesLabel, taskMinutes } from "@/lib/plan";
 import { loadTaskMeta, type TaskMeta } from "@/lib/task-meta";
 import { addSubtasks } from "@/lib/task-steps";
 import { changeText, revertPatch } from "@/lib/task-undo";
 import { offerUndo, write } from "@/lib/undo";
 import { askResume } from "@/lib/resume-prompt";
 import type { Theme } from "@/lib/settings";
-import type { Project, Section, Task } from "@/lib/types";
+import type { AgendaEvent, Project, Section, Task } from "@/lib/types";
 import { Popover } from "./Popover";
 import { saveHighlight, useHighlight } from "./Highlight";
 
@@ -23,7 +25,15 @@ import { saveHighlight, useHighlight } from "./Highlight";
 
 const TODOIST = "https://app.todoist.com/app";
 
-type View = "main" | "date" | "deadline" | "move" | "assist" | "step" | "delete";
+type View = "main" | "date" | "deadline" | "move" | "calendar" | "assist" | "step" | "delete";
+
+/** What "Put on calendar…" needs: today's events and the hour. Null when the calendar isn't live. */
+export interface Planning {
+  agenda: AgendaEvent[];
+  nowHour: number;
+  windDown: number;
+  use24: boolean;
+}
 export type TodoistP = 1 | 2 | 3 | 4;
 
 interface Meta {
@@ -64,10 +74,13 @@ export function TaskMenu({
   todayIso,
   meta,
   ai,
+  planning = null,
   onEdit,
   onClose,
 }: {
   task: Task;
+  /** The calendar is live: "Put on calendar…" is offered. */
+  planning?: Planning | null;
   /** Where the pointer was. */
   at: DOMRect;
   theme: Theme;
@@ -159,6 +172,28 @@ export function TaskMenu({
     offerUndo(change.text, () => write(`/api/tasks/${id}`, "PATCH", change.undo));
     onClose();
   };
+
+  /** The same event a drop on the calendar makes (tagged with the task), then Undo takes it off. */
+  const putOnCalendar = async (start: number, end: number) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/events", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: task.name, date: todayIso, startTime: decimalHourToTimeInput(start), endTime: decimalHourToTimeInput(end), taskId: id }),
+      });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || "Couldn't add that to the calendar.");
+      const { id: eventId } = (await res.json()) as { id: string };
+      router.refresh();
+      offerUndo("Added to your calendar", () => write(`/api/events/${encodeURIComponent(eventId)}`, "DELETE"));
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const setP = (p: TodoistP) => {
     setPriority(p);
     void patch({ todoistPriority: p });
@@ -211,6 +246,7 @@ export function TaskMenu({
     else if (["1", "2", "3", "4"].includes(k) && !mod) run(() => setP(Number(k) as TodoistP));
     else if (k === "d" && !mod) run(() => setView("deadline"));
     else if (k === "v" && !mod) run(() => setView("move"));
+    else if (k === "c" && !mod && !e.shiftKey && planning) run(() => setView("calendar"));
     else if (k === "c" && mod && e.shiftKey) run(() => void copyLink());
     else if ((k === "backspace" && mod) || k === "delete") run(() => setView("delete"));
   };
@@ -288,6 +324,7 @@ export function TaskMenu({
                 }}
               />
               <Item icon={<IconAlarm />} label="Reminders" keys="↗" title="Reminders are set in Todoist" onClick={() => openTodoist(`task/${id}`)} />
+              {planning ? <Item icon={<IconCalendar />} label="Put on calendar…" keys="C" onClick={() => setView("calendar")} /> : null}
             </Group>
             <Group>
               <Item icon={<IconMove />} label="Move to…" keys="V" onClick={() => setView("move")} />
@@ -327,6 +364,8 @@ export function TaskMenu({
           />
         ) : view === "move" ? (
           <MovePanel current={task} meta={meta} query={query} setQuery={setQuery} onBack={() => setView("main")} onMove={(to) => patch(to)} />
+        ) : view === "calendar" && planning ? (
+          <CalendarPanel task={task} planning={planning} todayIso={todayIso} busy={busy} onBack={() => setView("main")} onPick={(start, end) => void putOnCalendar(start, end)} />
         ) : view === "assist" ? (
           <AssistPanel task={task} busy={busy} start={assistStart} onBack={() => setView("main")} send={send} onDone={onClose} />
         ) : view === "step" ? (
@@ -640,6 +679,53 @@ function DatePanel({
             <span className="taskmenu__label">Set to {dayLabel(ready, todayIso)}</span>
           </button>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "Put on calendar…": today's free stretches this task fits in, soonest first. A list to choose
+ * from, not a suggestion: nothing is placed until a slot is clicked.
+ */
+function CalendarPanel({
+  task,
+  planning,
+  todayIso,
+  busy,
+  onBack,
+  onPick,
+}: {
+  task: Task;
+  planning: Planning;
+  todayIso: string;
+  busy: boolean;
+  onBack: () => void;
+  onPick: (start: number, end: number) => void;
+}) {
+  const { agenda, nowHour, windDown, use24 } = planning;
+  const minutes = taskMinutes(task);
+  const slots = calendarSlots(agenda, nowHour, minutes, slotWindowEnd(nowHour, windDown));
+  const already = task.id ? blockedTasks(agenda).get(task.id) : undefined;
+  const fmt = (h: number) => formatHour(h, use24);
+  return (
+    <div className="taskmenu__panel">
+      <PanelHead title="Put on calendar" onBack={onBack} />
+      <p className="taskmenu__note">
+        Today, {minutesLabel(minutes)}
+        {task.durationMinutes ? "" : " (no duration set)"}.{" "}
+        {already ? `Already on at ${fmt(already.start)}.` : ""}
+      </p>
+      <div className="taskmenu__list" role="group" aria-label={`Free times today on ${todayIso}`}>
+        {slots.length === 0 ? <p className="taskmenu__note">No free stretch long enough is left today.</p> : null}
+        {slots.map((s) => (
+          <button key={s.start} type="button" data-mi className="taskmenu__row" disabled={busy} onClick={() => onPick(s.start, s.end)}>
+            <span className="taskmenu__label">
+              {fmt(s.start)} – {fmt(s.end)}
+            </span>
+            <span className="taskmenu__keys">{s.freeMinutes >= 120 ? "free for hours" : `${minutesLabel(s.freeMinutes)} free`}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -978,12 +1064,17 @@ function IconBtn({ label, className, onClick, children }: { label: string; class
 
 const S = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 
+const IconCalendar = () => (
+  <svg {...S}><rect x="4" y="5.5" width="16" height="14" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /><path d="M12 13v3.5M10.25 14.75h3.5" /></svg>
+);
+
 const IconResume = () => (
   <svg {...S}>
     <path d="M9 7l-4 4 4 4" />
     <path d="M5 11h9a5 5 0 0 1 5 5v1" />
   </svg>
 );
+
 const IconEdit = () => (
   <svg {...S}><path d="M4 20h16" /><path d="M14.5 5.5l3 3L8 18H5v-3z" /></svg>
 );
