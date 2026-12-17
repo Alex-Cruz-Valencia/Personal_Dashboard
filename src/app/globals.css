@@ -4325,3 +4325,21 @@ button.hl__name:hover { text-decoration: underline; text-underline-offset: 3px; 
 }
 .since__x:hover { background: var(--row-hover); color: var(--ink); }
 @media (pointer: coarse) { .since__x { width: 44px; height: 44px; } }
+
+/* ── ONE PROMPT SLOT (2026-12-16) ──────────────────────────────────────────
+   Above the calendar, one prompt at a time (`PromptSlot.tsx`, `lib/prompt-slot.ts`); the rest wait
+   behind a quiet "n more" link beside it. Layout only: each prompt keeps its own styles and tokens.
+   "Next up" and the resume note were drawn inside the task card, so here they sit on a plain surface. */
+.pslot { display: grid; gap: 8px; }
+.pslot__lead { display: flex; align-items: flex-start; gap: 8px; }
+.pslot__winner { flex: 1; min-width: 0; }
+.pslot__rest { display: grid; gap: 8px; }
+.pslot .since, .pslot .hl { margin: 0; }
+.pslot__panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 4px; }
+.pslot__panel .resume { padding: 6px 10px 8px; border-bottom: 0; }
+.pslot__more {
+  flex: none; align-self: center; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-soft); cursor: pointer; white-space: nowrap;
+}
+.pslot__more:hover { background: color-mix(in srgb, var(--surface) 86%, var(--ink)); color: var(--ink); }
+@media (pointer: coarse) { .pslot__more { min-height: 44px; } }

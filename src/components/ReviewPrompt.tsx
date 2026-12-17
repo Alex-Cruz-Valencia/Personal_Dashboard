@@ -3,15 +3,21 @@
 import { isDayClosed } from "@/lib/day-closed";
 import { useClosedDay } from "@/lib/day-closed-state";
 import { promptText, type ReviewMode } from "@/lib/day-review";
+import { reviewWants } from "@/lib/prompt-slot";
 import { hideReviewPrompt, setReviewOpen, useReviewLater, useReviewOpen } from "@/lib/review-state";
 
-/** The banner that offers the day review, once for each review, until it's done or put off. */
-export function ReviewPrompt({
+/**
+ * Whether the day review banner has something to offer: once for each review, until it's done or
+ * put off. A closed day asks nothing more of you until morning, and in the morning the Overdue
+ * group already shows the same tasks (`overdueShown`), so overdue is said in one place.
+ */
+export function useReviewPrompt({
   count,
   mode,
   todayIso,
   nowHour,
   morningHour,
+  overdueShown,
 }: {
   count: number;
   mode: ReviewMode;
@@ -19,13 +25,17 @@ export function ReviewPrompt({
   nowHour: number;
   /** When a closed day opens again (⚙ day start). */
   morningHour: number;
-}) {
-  const slot = `${todayIso}:${mode}`;
+  overdueShown: boolean;
+}): boolean {
   const later = useReviewLater();
   const open = useReviewOpen();
   const closedOn = useClosedDay();
-  // A closed day asks nothing more of you until morning.
-  if (count === 0 || open || later === slot || isDayClosed(closedOn, todayIso, nowHour, morningHour)) return null;
+  return reviewWants({ count, mode, open, later, slot: `${todayIso}:${mode}`, closed: isDayClosed(closedOn, todayIso, nowHour, morningHour), overdueShown });
+}
+
+/** The banner that offers the day review (shown by the prompt slot when `useReviewPrompt` says so). */
+export function ReviewPrompt({ count, mode, todayIso }: { count: number; mode: ReviewMode; todayIso: string }) {
+  const slot = `${todayIso}:${mode}`;
   return (
     <section className={`attn review-prompt review-prompt--${mode}`} aria-label="Day review">
       <span>{promptText(count, mode)}</span>

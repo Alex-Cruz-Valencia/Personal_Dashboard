@@ -183,10 +183,18 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   a "← My day" back link (`PageBack.tsx`). **One footer everywhere:** `Footline` (`left`, `page`, optional `health` dot
   and `stamp`); only My day has the Connections dot and "Refreshed". `Footline` also mounts ⌘K, the `?` shortcuts
   overlay and Quick Add.
-- **My day (classic layout):** top card (`settings.topRow`), `SourceNotice` + `SinceLastLook`, then the messages bar:
+- **My day (classic layout):** top card (`settings.topRow`), the prompt slot (below), then the messages bar:
   `MessagesStrip` when `features.composio`, else `AttentionStrip`; then `DayCalendar` beside `TaskList` in `.twocol`
   (`SplitColumns`), then `WeekStrip`. **Widgets** (`settings.layout = "widgets"`) swaps the bar, `SplitColumns` and
   `WeekStrip` for `WidgetGrid` (below).
+- **One prompt slot** (`PromptSlot.tsx`, pure `lib/prompt-slot.ts` `pickPrompt`): above the messages bar, one prompt
+  at a time, in `PROMPT_ORDER`: source (`SourceNotice`) → resume (`ResumePrompt`) → review (`ReviewPrompt`) → weekly
+  (`WeeklyPrompt`) → highlight ("Next up", `NextUpPin`) → since (`SinceLastLook`). The rest wait behind a quiet "n more"
+  that opens them in place. Each prompt is a `use…` hook saying whether it has something (so its state keeps running
+  while hidden) plus a plain view. A broken source is first, so it is never behind "n more". A new banner that wants
+  the first screen joins `PROMPT_ORDER` (with a DESIGN_LOG entry), never mounts beside the slot.
+- **Overdue in one place:** while the task card's Overdue group shows (`overdueInList`), `OverdueChip` and the morning
+  `ReviewPrompt` stand down.
 - **Archived components (kept in the repo, not rendered):** `DashboardNav`, `DayArc` (and its `.dayarc*` CSS),
   `PlanCard` (so "Plan with AI" has no UI; `/api/plan/suggest` still exists) and `EmailList` (replies are reachable via
   the reply queue). To bring one back, render it in `Dashboard.tsx`.
@@ -364,7 +372,7 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
 - **`MessagesStrip`** (when `features.composio`, `COMPOSIO_API_KEY`) replaces it: Slack + work/school Gmail
   (`lib/composio/`) + personal `replies`, one list (`lib/messages.ts`), opening in place into a card. Conflicts/tight
   move to `DayCalendar`'s header (`CalendarAlerts`), overdue and at-risk to `TaskList`'s `.card__alerts`
-  (`OverdueChip`, `AtRiskChip`). `?comms=preview` = sample rows, `?comms=clear` previews All clear.
+  (`OverdueChip`, only when the Overdue group doesn't show; `AtRiskChip`). `?comms=preview` = sample rows, `?comms=clear` previews All clear.
 - **Inbox is unfiltered:** every inbox conversation shows (read or unread), newest first (`sortMessages` by `Message.at`;
   `sortByUrgency` only for the MCP's focus), one row per thread. Personal leaves out Gmail's Promotions and Social tabs
   (`in:inbox -category:promotions -category:social newer_than:14d`; `GMAIL_QUERY` overrides); work/school take all of
@@ -466,7 +474,8 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   review's end asks for today's (morning) or tomorrow's (night) one thing (`highlightChoices`, `HighlightPick`). Stored
   per date for every device (Redis `dashboard:highlight:<date>`, 3 days, or `.data/highlights.json`): task id + name only,
   never written to Todoist; Undo on every change. `DashboardData.highlights` {today, tomorrow} (privacy keeps ids, not
-  names). `HighlightPin` sits above the list; the task menu has Make it / Clear. No pick → "Next up": `pickNextUp`/
+  names). `HighlightPin` (picked only) sits above the list; the task menu has Make it / Clear. No pick → "Next up" in
+  the prompt slot (`NextUpPin`, `useNextUp`): `pickNextUp`/
   `nextUpReason` beside `rankTasks` in `lib/mcp/focus.ts` (gaps over `MAX_NAMED_GAP` aren't named), hidden after
   wind-down. It names a gap, never books one.
 - **Resume note** (`lib/resume-prompt.ts`, `ResumePrompt.tsx`, `lib/resume-note.ts`): stopping a Focus session started

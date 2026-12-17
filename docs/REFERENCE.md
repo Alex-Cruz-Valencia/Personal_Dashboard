@@ -146,7 +146,7 @@ Only **demo mode** (nothing configured, or `DASHBOARD_FORCE_MOCK=true`) shows th
 | Component | What it shows |
 |---|---|
 | `TopUnified` / `HelloCard` + `WeatherCard` | greeting, clock, weather and the day note (the top row's four looks) |
-| `SourceNotice`, `SinceLastLook` | failed reads with their fix; what changed since you last looked |
+| `PromptSlot` | one prompt at a time, with "n more": a failed read and its fix, the resume note, the day or weekly review, "Next up", or what changed since you last looked |
 | `MessagesStrip` | Slack, work, school and personal mail as one list (with Composio); otherwise `AttentionStrip`, a line of counts |
 | `DayCalendar` | today as a Google-Calendar-style day view, with the Now/Next readout, conflicts and Join |
 | `TaskList` | today's Todoist tasks, the Overdue group, Clarify and the reviews |
