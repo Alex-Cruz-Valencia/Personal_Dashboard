@@ -1,0 +1,21 @@
+name: Idea
+description: Suggest a change or a new feature.
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's the problem?
+      description: What gets in the way of seeing what needs you today, or dealing with it on the dashboard?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How it could work. Rough is fine.
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+      description: Other tools that do it well, or what you do today instead.

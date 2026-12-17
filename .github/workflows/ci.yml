@@ -1,0 +1,42 @@
+# Checks every pull request and every push to main: the never-send guard, lint, types and tests.
+# No secrets and no deploy: tests make no network calls, so this runs the same on forks.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # The hard guardrail: refuses Gmail send endpoints and send/post/draft/delete tool names.
+      - name: Never-send check
+        run: node scripts/check-no-send.mjs
+
+      - name: Lint
+        run: npx eslint
+
+      - name: Types
+        run: npx next typegen && npx tsc --noEmit
+
+      - name: Tests
+        run: npm test
