@@ -379,6 +379,12 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   `in:inbox`. Caps are volume only (personal newest 100 via `MAX_REPLIES`, metadata read 10 at a time; Composio 50 per
   inbox). `looksLikeBulk`/`looksBulk` only set `bulk`, which keeps a row out of background AI triage. Never add a filter
   beyond those tabs that hides inbox mail.
+- **People, then Updates** (pure `lib/message-class.ts`): `classifyMessage(headers, labels, source)` sets
+  `Message.group`/`Reply.group` in each reader (personal: `List-Unsubscribe`/`Precedence` + labels; Composio
+  mail: labels + sender only, its fast fetch has no headers; Slack: bot fields). Updates = Gmail's
+  Updates/Forums/Promotions/Social, automated senders, a list header unless Important, Slack bots; unclear is
+  People. The open card and `ReplyQueue` list People first, then Updates, each headed with its count
+  (`groupByClass`; headings only when Updates exist). A grouping only: every row shows. Separate from `bulk`.
 - **Composio** calls all pass `assertAllowed` (`composio/allowlist.ts`) and go through Composio Connect's MCP endpoint
   (`composio/client.ts`, `x-consumer-api-key` = the `ck_` key; `mcp.ts` unwraps; a `data_preview` answer is an error,
   so keep reads small): reads, the Slack read cursor, Gmail INBOX/UNREAD only (per message, or per thread via
