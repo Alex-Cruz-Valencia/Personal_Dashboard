@@ -18,6 +18,35 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-17 — Vercel builds main only
+
+**Problem / trigger** — Round 2 hit Vercel's Hobby limit (100 deployments a day) twice. Every push to any pull
+request branch built both projects (the private dashboard and the demo), and ten parallel sessions pushing 4–8
+times each used all 100 in about eight hours: 80 of the last 100 were previews nobody opened, since every
+session tests on its local dev server. The real merges then failed with "Deployment rate limited", so three
+merged PRs sat undeployed.
+
+**Decision** — `vercel.json` sets `git.deploymentEnabled` to `{ "**": false, "main": true }`, so only `main`
+deploys, on both projects. Its `ignoreCommand` skips a `main` build when the commit changes nothing outside
+`*.md`, `docs/`, `.github/` and `.claude/`. Session briefs also ask for few pushes and one PR per batch.
+
+**Reasoning** — The checks that matter on a PR (never-send guard, lint, types, tests) already run in GitHub
+Actions, which doesn't count against Vercel. Previews were the bulk of the spend and added nothing. Skipping
+docs-only merges is free: run against recent history, it would have skipped #169, #172 and the Docker
+workflow commit. Fewer previews is also a small privacy win: a preview of the private project runs with real
+keys behind the same protection as production, and one fewer copy is one fewer thing to protect.
+
+**Alternatives considered** — Paying for Pro (more deploys, but money for builds nobody looks at); turning
+previews off in each project's settings (works, but invisible in the repo and easy to lose on a new project);
+holding merges and deploying `main` once per batch (fewer production builds, but slower and manual; with
+previews gone it isn't needed).
+
+**Tradeoffs / open questions** — No preview URL on a PR; `vercel deploy` from a branch makes one when it's
+wanted. The file is in the public repo, so self-hosted copies get the same behavior; their production branch
+has to be called `main`. The owner also retired the public demo project, which halves every remaining build;
+demo mode itself stays, since it's what a fresh self-hosted copy shows before it has keys. If Vercel's clone lacks the parent commit, `git diff` fails and the build runs, so the
+skip can only fail toward building.
+
 ## 2026-12-16 — Today's capacity line, from one shared duration rule
 
 **Problem / trigger** — Round 1 shipped tomorrow's load in the night review, but nothing said whether
