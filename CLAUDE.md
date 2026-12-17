@@ -472,9 +472,15 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   `POST /api/replies/[id]/restore`, `POST /api/clarify/thread/[id]` (`restore`), `POST /api/clarify/note/[id]`
   (`restore`, `untrash`), PATCH `/api/events/[id]` `{ restore: true }`.
 - **Overdue group** (`splitOverdue`, `lib/overdue-group.ts`, oldest first; open state in localStorage
-  `dashboard_overdue_open`): a foldable "Overdue N" above today's rows, with "Reschedule all to today" (PATCH `date` per
-  task, one `offerUndo` via `revertPatch`) and "One by one" (the morning Day review); hidden in privacy mode or when tasks
-  aren't live.
+  `dashboard_overdue_open`): a foldable "Overdue N" above today's rows, with "Reschedule all to today" (▾ for another
+  day) and "One by one" (the morning Day review); hidden in privacy mode or when tasks aren't live. Reschedule all
+  holds stuck tasks back (`planRescheduleAll` → `splitStuck`) under "Decide these" (Break down opens the task menu /
+  Someday / Do now) and says how many in its toast (`rescheduleText`).
+- **Bulk moves are one batch:** Reschedule all and the night review's "move the rest" go through `moveTasks`
+  (`lib/task-batch.ts`) → `POST /api/tasks/reschedule` → `rescheduleTasks` (one read, one Sync request of `item_update`s,
+  pure plan in `lib/tasks/batch-reschedule.ts`), mapped back per task (`readBatchStatus`), each landed move counted like
+  a single PATCH (`noteMove`). Undo is the reverse batch (`unmoveTasks`/`undoMoves`). Never loop single PATCHes for a
+  bulk move.
 - **Moved 3×** (`lib/deferrals.ts` pure, `deferral-store.ts`): `applyTaskEdit` counts each move to a later day
   (`rescheduleTask` returns the old date; earlier takes one off) in Redis `dashboard:deferrals` or `.data/deferrals.json`
   (ids + counts, 60 days, 500 max), fail-soft. `Task.deferrals` via `attachDeferrals`. `isStuck` (≥3): row marker; Day

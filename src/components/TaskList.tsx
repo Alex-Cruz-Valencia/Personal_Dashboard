@@ -8,19 +8,22 @@ import { buildTasks, taskCountLabel } from "@/lib/format";
 import { closedDayFor, isDayClosed } from "@/lib/day-closed";
 import { useClosedDay } from "@/lib/day-closed-state";
 import { reviewMode, reviewTasks } from "@/lib/day-review";
-import { isStuck, movedLabel } from "@/lib/deferrals";
+import { isStuck, movedLabel, somedayChange, somedayTarget, STUCK_AT } from "@/lib/deferrals";
 import { setReviewOpen, useReviewOpen } from "@/lib/review-state";
 import { setWeeklyOpen, useWeeklyOpen } from "@/lib/weekly-review-state";
 import { formatHour } from "@/lib/format";
 import { blockedTasks } from "@/lib/plan";
 import { setDraggedTask } from "@/lib/task-drag";
 import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
-import { OVERDUE_OPEN_KEY, readOverdueOpen, reschedulable, rescheduleText, splitOverdue, storedOverdueOpen } from "@/lib/overdue-group";
+import { OVERDUE_OPEN_KEY, planRescheduleAll, readOverdueOpen, rescheduleLabel, rescheduleText, splitOverdue, storedOverdueOpen } from "@/lib/overdue-group";
+import { moveTasks, unmoveTasks } from "@/lib/task-batch";
+import { loadTaskMeta, type TaskMeta } from "@/lib/task-meta";
 import { offerUndo, write } from "@/lib/undo";
 import { use24Hour, type ShownSettings, type Theme } from "@/lib/settings";
 import type { DeadlineRisk } from "@/lib/deadline-risk";
 import type { AgendaEvent, SliceSource, Task, Weather, WeekDay } from "@/lib/types";
 import { NewTaskForm } from "./NewTaskForm";
+import { quickDates } from "./TaskMenu";
 import { Popover } from "./Popover";
 import { RambleButton } from "./Ramble";
 import { StaleTag } from "./StaleTag";
@@ -115,29 +118,58 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
     } catch {}
   };
 
-  /** One click moves every late task to today (time and repeat kept), and one undo takes them all back. */
-  const rescheduleAll = async () => {
-    const late = reschedulable(tasks.filter((t) => (t.overdueDays ?? 0) > 0));
-    if (!late.length) return;
+  const lateTasks = tasks.filter((t) => (t.overdueDays ?? 0) > 0);
+  const lateHeld = new Set(planRescheduleAll(lateTasks, todayIso).held.map((t) => t.id));
+  const lateMovableCount = lateTasks.filter((t) => t.id && !lateHeld.has(t.id)).length;
+  const [choosingDay, setChoosingDay] = useState(false);
+
+  /**
+   * One click moves every late task to a day (time and repeat kept) in one Todoist batch, and one
+   * undo sends the same batch back. Tasks moved 3+ times are held back under "Decide these".
+   */
+  const rescheduleAll = async (date: string, day: string) => {
+    const { moves, held } = planRescheduleAll(lateTasks, date);
+    setChoosingDay(false);
+    if (!moves.length) return;
     setMoving(true);
     setError(null);
-    const moved: Task[] = [];
-    for (const task of late) {
-      try {
-        await write(`/api/tasks/${task.id}`, "PATCH", { date: todayIso });
-        moved.push(task);
-      } catch {
-        break; // the rest stay overdue, so nothing is moved twice
-      }
-    }
-    const { toast, error: partial } = rescheduleText(moved.length, late.length);
-    if (partial) setError(moved.length ? partial : "Couldn't reschedule those tasks — try again.");
+    const { moved, failed } = await moveTasks(moves);
+    const { toast, error: partial } = rescheduleText(moved.length, moves.length, held.length, day);
+    if (failed.length) setError(moved.length ? partial : "Couldn't reschedule those tasks — try again.");
     setMoving(false);
     router.refresh();
     if (moved.length) {
       offerUndo(toast, async () => {
-        for (const task of moved) await write(`/api/tasks/${task.id}`, "PATCH", revertPatch(task, { date: todayIso }));
+        await unmoveTasks(moved);
         router.refresh();
+      });
+    }
+  };
+
+  /** A held-back task's own choices, each one write with its undo, like the task menu's. */
+  const decide = async (task: Task, how: "someday" | "today") => {
+    const id = task.id as string;
+    setBusy((s) => new Set(s).add(id));
+    setError(null);
+    try {
+      if (how === "today") {
+        await write(`/api/tasks/${id}`, "PATCH", { date: todayIso });
+        const back = revertPatch(task, { date: todayIso });
+        if (back) offerUndo("Moved to today", () => write(`/api/tasks/${id}`, "PATCH", back).then(() => router.refresh()));
+      } else {
+        const m = await loadTaskMeta().catch(() => ({ projects: [], labels: [] }) as TaskMeta);
+        const change = somedayChange(task, somedayTarget(m.projects, m.labels));
+        await write(`/api/tasks/${id}`, "PATCH", change.patch);
+        offerUndo(change.text, () => write(`/api/tasks/${id}`, "PATCH", change.undo).then(() => router.refresh()));
+      }
+      router.refresh();
+    } catch {
+      setError("Couldn't change that task — try again.");
+    } finally {
+      setBusy((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
       });
     }
   };
@@ -186,7 +218,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
     );
   }
 
-  const row = (t: (typeof rows)[number], i: number) => {
+  const row = (t: (typeof rows)[number], i: number, extra?: ReactNode) => {
     const id = t.id ?? "";
     const isDone = id ? doneVisible.has(id) : false;
     const isBusy = id ? busy.has(id) : false;
@@ -284,9 +316,37 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
             ) : null}
           </div>
         </div>
+        {extra}
       </li>
     );
   };
+
+  /** "Decide these": a held-back row's three ways forward. Break down opens the task menu, which leads with them. */
+  const decideActs = (task: Task | undefined) =>
+    task && source === "live" && !privacy ? (
+      <div className="task__decide" role="group" aria-label={`Decide: ${task.name}`}>
+        <button
+          type="button"
+          className="tasks__late-act"
+          disabled={busy.has(task.id as string)}
+          title="Break it down or write the first step"
+          onClick={(e) => {
+            const body = e.currentTarget.closest("li")?.querySelector<HTMLElement>(".task__body");
+            if (!body) return;
+            const r = body.getBoundingClientRect();
+            openMenu(task, r.left + 12, r.bottom, body);
+          }}
+        >
+          Break down
+        </button>
+        <button type="button" className="tasks__late-act" disabled={busy.has(task.id as string)} title="A Someday project or label if you have one, else no date" onClick={() => void decide(task, "someday")}>
+          Someday
+        </button>
+        <button type="button" className="tasks__late-act" disabled={busy.has(task.id as string)} title="Move it to today" onClick={() => void decide(task, "today")}>
+          Do now
+        </button>
+      </div>
+    ) : null;
 
   if (reviewing && !privacy) {
     const mode = reviewMode(nowHour, settings.windDown);
@@ -365,20 +425,69 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
                   <button type="button" className="tasks__late-act" disabled={moving} onClick={() => setReviewOpen(true)}>
                     One by one
                   </button>
-                  <button type="button" className="tasks__late-act tasks__late-act--main" disabled={moving} onClick={rescheduleAll}>
-                    {moving ? "Moving…" : "Reschedule all to today"}
-                  </button>
+                  {lateMovableCount ? (
+                    <span className="tasks__late-split">
+                      <button type="button" className="tasks__late-act tasks__late-act--main" disabled={moving} onClick={() => void rescheduleAll(todayIso, "today")}>
+                        {moving ? "Moving…" : rescheduleLabel(lateMovableCount, lateHeld.size)}
+                      </button>
+                      <button
+                        type="button"
+                        className="tasks__late-act tasks__late-more"
+                        disabled={moving}
+                        aria-expanded={choosingDay}
+                        aria-controls="tasks-late-days"
+                        aria-label="Reschedule to another day"
+                        title="Another day"
+                        onClick={() => setChoosingDay((c) => !c)}
+                      >
+                        ▾
+                      </button>
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
             </div>
+            {choosingDay && lateMovableCount ? (
+              <div className="tasks__late-days" id="tasks-late-days" role="group" aria-label="Reschedule to">
+                {quickDates(todayIso)
+                  .filter((d) => d.key !== "today")
+                  .map((d) => (
+                    <button key={d.key} type="button" className="tasks__late-act" disabled={moving} onClick={() => void rescheduleAll(d.date, d.label.toLowerCase())}>
+                      {d.label}
+                    </button>
+                  ))}
+                <label className="tasks__late-pick">
+                  Pick a day
+                  <input
+                    type="date"
+                    min={todayIso}
+                    disabled={moving}
+                    onChange={(e) => {
+                      const v = e.currentTarget.value;
+                      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) void rescheduleAll(v, new Date(`${v}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }));
+                    }}
+                  />
+                </label>
+              </div>
+            ) : null}
             <ul className={`tasks${stale ? " tasks--stale" : ""}`} id="tasks-late" hidden={!lateOpen} inert={stale || undefined}>
-              {lateRows.map(row)}
+              {lateRows.filter((t) => !lateHeld.has(t.id ?? "")).map((t, i) => row(t, i))}
             </ul>
+            {lateHeld.size && lateOpen ? (
+              <div className="tasks__decide">
+                <p className="tasks__decide-head">
+                  Decide these <span className="tasks__decide-why">· moved {STUCK_AT}+ times, so Reschedule leaves them</span>
+                </p>
+                <ul className={`tasks${stale ? " tasks--stale" : ""}`} inert={stale || undefined}>
+                  {lateRows.filter((t) => lateHeld.has(t.id ?? "")).map((t, i) => row(t, i, decideActs(tasks.find((x) => x.id === t.id))))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         ) : null}
         {/* Last good rows are for reading: no checking, menus or dragging until Todoist answers. */}
         <ul className={`tasks${stale ? " tasks--stale" : ""}`} inert={stale || undefined}>
-          {todayRows.map(row)}
+          {todayRows.map((t, i) => row(t, i))}
         </ul>
         {error ? <p className="tasks__error">{error}</p> : null}
         {showDone && doneLabel && doneToday ? (

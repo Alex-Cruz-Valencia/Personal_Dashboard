@@ -1,5 +1,7 @@
 /** The task card's "Overdue" group: which rows go in it and whether it's open. Pure, so it can be tested without a page. */
 
+import { splitStuck } from "./deferrals";
+
 /** localStorage key for the group's open state, per browser. */
 export const OVERDUE_OPEN_KEY = "dashboard_overdue_open";
 
@@ -29,8 +31,26 @@ export function reschedulable<T extends { id?: string }>(tasks: T[]): (T & { id:
   return tasks.filter((t): t is T & { id: string } => typeof t.id === "string" && t.id.length > 0);
 }
 
-/** The undo toast and the partial-failure line after "Reschedule all to today". */
-export function rescheduleText(moved: number, of: number): { toast: string; error: string | null } {
-  const toast = `Moved ${moved} ${moved === 1 ? "task" : "tasks"} to today`;
+/**
+ * What "Reschedule all" does with the late tasks: stuck ones (moved `STUCK_AT`+ times) are held back
+ * for a real decision; the rest go to `date` in one batch.
+ */
+export function planRescheduleAll<T extends { id?: string; deferrals?: number }>(
+  late: T[],
+  date: string,
+): { moves: { id: string; date: string }[]; held: (T & { id: string })[] } {
+  const { movable, held } = splitStuck(reschedulable(late));
+  return { moves: movable.map((t) => ({ id: t.id, date })), held };
+}
+
+/** The main button: "Reschedule all to today", or how many when some are held back. */
+export function rescheduleLabel(movable: number, held: number, day = "today"): string {
+  return held ? `Reschedule ${movable} to ${day}` : `Reschedule all to ${day}`;
+}
+
+/** The undo toast and the partial-failure line after "Reschedule all". `day` reads "today", "tomorrow", "Mon"… */
+export function rescheduleText(moved: number, of: number, held = 0, day = "today"): { toast: string; error: string | null } {
+  const heldPart = held ? ` · ${held} held back to decide` : "";
+  const toast = `Moved ${moved} ${moved === 1 ? "task" : "tasks"} to ${day}${heldPart}`;
   return { toast, error: moved < of ? `Moved ${moved} of ${of}. The rest are still overdue.` : null };
 }

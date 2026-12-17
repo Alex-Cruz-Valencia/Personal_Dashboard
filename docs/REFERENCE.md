@@ -399,6 +399,7 @@ every route also needs the session cookie except `/api/login*`, `/api/protection
 | `GET /api/tasks/meta` | projects, sections and labels for the editors | todoist |
 | `POST /api/tasks` | create `{ content, projectId?, sectionId?, parentId?, priority?, due?, labels?, … }` | site, todoist |
 | `POST /api/tasks/quick` | Quick Add: one line, parsed by Todoist | site, todoist |
+| `POST /api/tasks/reschedule` | move up to 100 tasks in one Todoist Sync batch `{ moves: [{ id, date }] }` (time and repeat kept); answers `{ moved, failed }` | site, todoist |
 | `PATCH /api/tasks/[id]` | edit `{ content?, priority?, todoistPriority?, date?, due?, labels?, description?, deadline?, durationMinutes?, projectId?, sectionId? }` | site, todoist |
 | `DELETE /api/tasks/[id]` | delete a task (asks first; can't be undone) | site, todoist |
 | `POST /api/tasks/[id]/complete` · `.../reopen` | mark done / undo | site, todoist |
