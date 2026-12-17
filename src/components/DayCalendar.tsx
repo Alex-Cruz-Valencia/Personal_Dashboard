@@ -924,7 +924,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
                 >
                   <div className="vcal__event-title">
                     {e.name}
-                    {/* Google's short block: "Alex/Tim Check-in, 9:15am" on one line. */}
+                    {/* Google's short block: "Sam/Tim Check-in, 9:15am" on one line. */}
                     {gcal && h < TWO_LINE_PX && !use24 ? `, ${shortTime(start)}` : ""}
                   </div>
                   {h >= TWO_LINE_PX ? (

@@ -66,8 +66,8 @@ describe("parseNudge, screened", () => {
 
 describe("parseNudge", () => {
   it("reads a nudge with its draft", () => {
-    const text = 'Sure: {"action": "nudge", "reason": "They owe a date.", "draft": "Hi Sam,\\n\\n\\n\\nAny update?\\n\\nAlex"}';
-    expect(parseNudge(text)).toEqual({ action: "nudge", reason: "They owe a date.", draft: "Hi Sam,\n\nAny update?\n\nAlex" });
+    const text = 'Sure: {"action": "nudge", "reason": "They owe a date.", "draft": "Hi Sam,\\n\\n\\n\\nAny update?\\n\\nJordan"}';
+    expect(parseNudge(text)).toEqual({ action: "nudge", reason: "They owe a date.", draft: "Hi Sam,\n\nAny update?\n\nJordan" });
   });
 
   it("drops the draft when it says let it go", () => {

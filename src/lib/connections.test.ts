@@ -92,6 +92,11 @@ describe("versionInfo", () => {
     expect(versionInfo({}).env).toBe("local");
     expect(
       versionInfo({ VERCEL_GIT_COMMIT_SHA: "82dd89fb5fff82b0", VERCEL_ENV: "production", VERCEL_GIT_REPO_OWNER: "o", VERCEL_GIT_REPO_SLUG: "r", VERCEL_GIT_COMMIT_MESSAGE: "Clarify asks (#104)\n\nbody" }),
-    ).toEqual({ commit: "82dd89f", env: "production", message: "Clarify asks (#104)", url: "https://github.com/o/r/commit/82dd89fb5fff82b0" });
+    ).toEqual({ app: null, commit: "82dd89f", env: "production", message: "Clarify asks (#104)", url: "https://github.com/o/r/commit/82dd89fb5fff82b0" });
+  });
+
+  it("carries the release version when given, deployed or not", () => {
+    expect(versionInfo({}, "0.1.0")).toMatchObject({ app: "0.1.0", commit: null });
+    expect(versionInfo({ VERCEL_GIT_COMMIT_SHA: "82dd89fb5fff82b0" }, "0.1.0")).toMatchObject({ app: "0.1.0", commit: "82dd89f" });
   });
 });

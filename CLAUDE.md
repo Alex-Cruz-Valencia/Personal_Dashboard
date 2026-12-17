@@ -6,7 +6,8 @@ Current rules and invariants only. History and the reasons behind choices are in
 [`DESIGN_LOG.md`](DESIGN_LOG.md) (newest first); open work is in [`BACKLOG.md`](BACKLOG.md).
 Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) (walkthrough),
 [`docs/REFERENCE.md`](docs/REFERENCE.md) (env vars, endpoints, settings, MCP), [`docs/PRIVACY.md`](docs/PRIVACY.md)
-(kept in step with `src/app/privacy/page.tsx`), [`CONTRIBUTING.md`](CONTRIBUTING.md).
+(kept in step with `src/app/privacy/page.tsx`), [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CHANGELOG.md`](CHANGELOG.md)
+(Keep a Changelog; user-visible changes go under Unreleased), [`SECURITY.md`](SECURITY.md).
 
 ## Working rules
 
@@ -14,7 +15,9 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   security or architecture decision with user-facing consequences) gets a `DESIGN_LOG.md` entry at the top (problem,
   decision, reasoning, alternatives, tradeoffs). Routine bug fixes with no real alternative don't. Deferred work goes in
   `BACKLOG.md`; decided work moves to `DESIGN_LOG.md`.
-- **Tests:** `npm test` (vitest, `src/**/*.test.ts`). Pure logic in `src/lib` gets a test with any change.
+- **Tests:** `npm test` (vitest, `src/**/*.test.ts`). Pure logic in `src/lib` gets a test with any change. CI
+  (`.github/workflows/ci.yml`, every PR and push to main) runs the never-send check, ESLint, `next typegen` +
+  `tsc --noEmit` and `npm test`, with no secrets: tests never call the network.
 - **Docs move with the code.** A new env var goes in `docs/REFERENCE.md` (or SETUP.md) and `.env.example`; a new route
   gets a row in REFERENCE's endpoints table; a new MCP tool goes in REFERENCE's Claude section; a new setting goes in
   `lib/settings-registry.ts` and `npm run docs:settings` regenerates REFERENCE's table (`settings-table.test.ts` fails
@@ -129,7 +132,8 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   hosted-only, Weather, Todoist, "Add your calendar" = a working `ical` row or Google, Google optional);
   `firstRunProgress`/`showFirstRun` count required steps only. Steps link to `docs/SETUP.md` anchors, as do
   `SETUP_ANCHORS` in `lib/google/sign-in-help.ts`: renaming a SETUP heading means updating both.
-- **About & advanced** (`AdvancedSection.tsx`): commit (`versionInfo`), storage, MCP and its last call
+- **About & advanced** (`AdvancedSection.tsx`): version (`APP_VERSION` from package.json via `lib/app-version.ts`,
+  server imports only) and commit (`versionInfo`), storage, MCP and its last call
   (`lib/mcp/last-call.ts`), the MCP call log, Claude chat's Disconnect, login Sign out, export/import.
 - **Keys in Settings** (`lib/keys/`): Todoist, Hevy, Notion, the AI model and Composio keys can be entered in Connections
   (`KeyForm.tsx`, `POST /api/settings/keys`). Only `KEY_VARS` (`fields.ts`); the environment always wins
