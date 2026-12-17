@@ -418,7 +418,8 @@ git push
 ```
 
 Later updates are just `git fetch upstream`, `git merge upstream/main`, `git push`. Vercel redeploys on
-the push. If you changed files yourself, Git may ask you to resolve conflicts first.
+the push to `main`. Other branches don't deploy, and docs-only changes are skipped (`vercel.json`), so keep
+your production branch named `main`. If you changed files yourself, Git may ask you to resolve conflicts first.
 
 **On your computer:** `git pull` (or the three commands above), then `npm install` and restart
 `npm run dev`. **With Docker:** see [Run with Docker](#run-with-docker) for pulling a new image or
