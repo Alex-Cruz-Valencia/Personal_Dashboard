@@ -9,6 +9,7 @@
  */
 
 import type { Reply, TriageSuggestion, Urgency } from "./types";
+import type { MessageClass } from "./message-class";
 import { screenAiLine, screenSummary } from "./llm/summary-guard";
 
 export type Channel = "slack" | "work" | "school" | "personal";
@@ -49,6 +50,11 @@ export interface Message {
    * only means the background AI triage skips it, to keep model calls in budget.
    */
   bulk?: boolean;
+  /**
+   * People or Updates (`classifyMessage`, `lib/message-class.ts`): the open card lists People
+   * first, then Updates, each with a count. A grouping only; unset reads as People.
+   */
+  group?: MessageClass;
   /**
    * The AI's read of it, written ahead of time: what it's about and one suggested next step.
    * "leave" means no step to suggest; the summary still shows.
@@ -97,6 +103,7 @@ export function fromReplies(replies: Reply[]): Message[] {
           ...(r.at !== undefined ? { at: r.at } : {}),
           urgency: r.urgency,
           ...(r.bulk ? { bulk: true } : {}),
+          ...(r.group ? { group: r.group } : {}),
         }]
       : [],
   );
@@ -215,7 +222,16 @@ export function previewMessages(): Message[] {
       text: "This week in the studio: three new projects and a recap.",
       age: "2d",
       urgency: 3,
+      group: "updates",
       suggestion: { action: "archive", reason: "no reply needed" },
+    }),
+    m("slack", "s3", {
+      from: "Deploy Bot",
+      where: "#releases",
+      text: "Production deploy finished: 14 changes, all checks passed.",
+      age: "4h",
+      urgency: 3,
+      group: "updates",
     }),
     m("school", "c1", {
       from: "Course staff",
