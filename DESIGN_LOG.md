@@ -18,6 +18,41 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-16 — Reschedule all holds stuck tasks back, and moves the rest in one batch
+
+**Problem / trigger** — The overdue group's "Reschedule all to today" moved every late task, including ones
+already pushed three or more times. That undid the point of deferral counts: round 1's spec said a bulk move
+skips stuck tasks and says how many it held back, and the night review's "move the rest" already did, but the
+overdue button didn't. It also sent one PATCH per task in sequence and stopped at the first failure.
+
+**Decision**
+- Reschedule all moves only tasks below `STUCK_AT`. The held-back ones stay in the overdue group under
+  "Decide these · moved 3+ times, so Reschedule leaves them", each with Break down (opens the task menu, which
+  already leads with Break it down / Write the first step for stuck tasks), Someday (the same `somedayChange`
+  as the menu and Day review) and Do now (today, one PATCH with undo). The button says how many it will move
+  ("Reschedule 4 to today") when some are held, and the toast says "· 2 held back to decide".
+- The move is one Todoist Sync request of `item_update` commands through `POST /api/tasks/reschedule`. Todoist
+  answers per command, so each task is reported as moved or not; a partial batch says "Moved 3 of 5" and the rest
+  stay overdue. Each landed move is counted in the deferral store exactly like a single PATCH. Undo is the same
+  batch in reverse, each task back to the day the server says it was on. The night review's "move the rest"
+  uses the same path.
+- A small ▾ beside the button offers Tomorrow / This weekend / Next week / a picked day (the task menu's
+  `quickDates`), since "today" is often the wrong answer for a backlog.
+
+**Reasoning** — Sending a task back to today for the fourth time is the loop the counts were built to break;
+a deliberate decision beats a blanket move (fresh-start research favors a reset over another push). Holding
+back rather than refusing keeps the one-click clear-out for the ordinary case. One batch is faster, can't leave
+a half-moved list because one call failed mid-loop, and makes undo symmetric.
+
+**Alternatives considered** — A confirm dialog listing stuck tasks before moving (an extra step every morning,
+and confirms train people to click through). Moving everything but tagging stuck ones (no decision forced).
+Running the per-task PATCHes in parallel (still N calls, N chances to fail, and racing writes to the deferral
+file store). A full date-picker popover for the ▾ (the shortcuts plus a native date input cover it).
+
+**Tradeoffs / open questions** — Sync's `due.string` is stored as sent, so the batch names one-off dates itself
+("Dec 17 3:00 PM"); zoned times are left for Todoist to name, as a single move does. "Decide these" adds a few
+lines to the card when stuck tasks are overdue; that's the point, but it competes with the one-prompt-slot work.
+
 ## 2026-12-16 — Docs pass: CLAUDE.md keeps rules, the history moves here
 
 **Problem.** About twenty pull requests landed in one afternoon from parallel sessions, each adding its own

@@ -12,9 +12,10 @@
 import "server-only";
 import { config } from "@/lib/config";
 import { noteMove } from "@/lib/deferral-store";
+import { dueDayOf, hasExplicitZone, isTimed, movedDue, planBatch, readBatchStatus, type BatchResult, type Move } from "@/lib/tasks/batch-reschedule";
 import { formatHour } from "@/lib/format";
 import { pickDoneToday, type CompletedItem, type DoneTask } from "@/lib/done-today";
-import { dayBoundsUtc, decimalHourForTimestamp, isoDateInZone, sameClockOnDay } from "@/lib/time";
+import { dayBoundsUtc, decimalHourForTimestamp, isoDateInZone } from "@/lib/time";
 import type { CompletedTask } from "@/lib/weekly-review";
 import type { ClarifyItem, Priority, Project, Section, Task, WeekTask } from "@/lib/types";
 
@@ -97,26 +98,11 @@ function mapPriority(p: TodoistTask["priority"]): Priority {
   }
 }
 
-function isTimed(due: TodoistDue): boolean {
-  return due.date.includes("T");
-}
-
 function durationToMinutes(
   d: { amount: number; unit: string } | null,
 ): number | null {
   if (!d) return null;
   return d.unit === "day" ? d.amount * 24 * 60 : d.amount;
-}
-
-function hasExplicitZone(value: string): boolean {
-  return /[zZ]$|[+-]\d\d:?\d\d$/.test(value);
-}
-
-/** The local date a due falls on: a zoned timestamp is read in the viewer's zone, not as UTC. */
-function dueDayOf(due: TodoistDue, timezone: string): string {
-  return isTimed(due) && hasExplicitZone(due.date)
-    ? isoDateInZone(new Date(due.date), timezone)
-    : due.date.slice(0, 10);
 }
 
 /** Due time as a decimal hour, only when it falls on `todayIso` (an overdue 3pm isn't "3pm today"). */
@@ -502,21 +488,6 @@ async function syncCommand(type: string, args: Record<string, unknown>): Promise
   if (out.sync_status?.[uuid] !== "ok") throw new Error(`Todoist couldn't ${type.replace("item_", "")} that task`);
 }
 
-/** A due moved to `isoDate`, keeping its time of day and its repeat rule. */
-function movedDue(due: TodoistDue, isoDate: string, timezone: string): Record<string, unknown> {
-  let date = isoDate;
-  if (isTimed(due)) {
-    if (hasExplicitZone(due.date)) {
-      date = sameClockOnDay(due.date, isoDate, due.timezone ?? timezone);
-    } else {
-      date = isoDate + due.date.slice(10);
-    }
-  }
-  return due.is_recurring
-    ? { date, string: due.string, is_recurring: true, timezone: due.timezone, lang: "en" }
-    : { date, timezone: due.timezone };
-}
-
 /**
  * Move a task to another day, like Todoist's date shortcuts: the time of day stays, and a
  * repeating task keeps repeating (only this occurrence moves). null clears the date.
@@ -537,6 +508,43 @@ export async function rescheduleTask(id: string, isoDate: string | null, timezon
   }
   await syncCommand("item_update", { id, due: movedDue(t.due, isoDate, timezone) });
   return from;
+}
+
+/**
+ * Move several tasks at once (Reschedule all, the night review's "move the rest"): one read of
+ * the tasks, then one Sync request with an `item_update` each, keeping times and repeats like
+ * `rescheduleTask`. Todoist answers per command, so some can move while others don't; each move
+ * that landed is counted like a single one (`applyTaskEdit`).
+ */
+export async function rescheduleTasks(moves: Move[], timezone: string): Promise<BatchResult> {
+  if (!config.todoist.token) throw new Error("Todoist not configured");
+  const todayIso = isoDateInZone(new Date(), timezone);
+  // One read for all of them; Todoist refuses the whole read for one malformed id, so then one each.
+  const found = await todoistGet<TodoistTask>(`/tasks?ids=${moves.map((m) => m.id).join(",")}&limit=200`)
+    .then((page) => page.results)
+    .catch(async () => (await Promise.allSettled(moves.map((m) => getTask(m.id)))).flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])));
+  const plan = planBatch(moves, found, timezone, todayIso, () => crypto.randomUUID());
+  let result: BatchResult = { moved: [], failed: [] };
+  if (plan.commands.length) {
+    const res = await fetch(`${API}/sync`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.todoist.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ commands: plan.commands }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`Todoist sync responded ${res.status}`);
+    const out = (await res.json()) as { sync_status?: Record<string, unknown> };
+    result = readBatchStatus(out.sync_status, plan.byUuid);
+  }
+  result.failed.push(...plan.missing);
+  // One at a time: the local file store is read-modify-write.
+  for (const m of result.moved) {
+    await noteMove(m.id, m.from, m.to, todayIso).catch((e: unknown) =>
+      console.error(`[deferrals] couldn't count a move: ${(e as Error).message}`),
+    );
+  }
+  return result;
 }
 
 /** A copy of a task in the same project and section, with its date (and repeat), labels, priority, deadline and notes. */

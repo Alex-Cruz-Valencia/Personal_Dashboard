@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readOverdueOpen, reschedulable, rescheduleText, splitOverdue, storedOverdueOpen } from "./overdue-group";
+import { planRescheduleAll, readOverdueOpen, reschedulable, rescheduleLabel, rescheduleText, splitOverdue, storedOverdueOpen } from "./overdue-group";
 
 describe("splitOverdue", () => {
   const rows = [
@@ -51,5 +51,27 @@ describe("reschedule all", () => {
     expect(rescheduleText(1, 1)).toEqual({ toast: "Moved 1 task to today", error: null });
     expect(rescheduleText(3, 3).toast).toBe("Moved 3 tasks to today");
     expect(rescheduleText(2, 4).error).toBe("Moved 2 of 4. The rest are still overdue.");
+  });
+
+  it("says how many were held back, and where the rest went", () => {
+    expect(rescheduleText(3, 3, 2).toast).toBe("Moved 3 tasks to today · 2 held back to decide");
+    expect(rescheduleText(1, 1, 1, "tomorrow").toast).toBe("Moved 1 task to tomorrow · 1 held back to decide");
+    expect(rescheduleText(1, 2, 1).error).toBe("Moved 1 of 2. The rest are still overdue.");
+  });
+
+  it("holds stuck tasks back and moves the rest", () => {
+    const late = [{ id: "a" }, { id: "b", deferrals: 3 }, { id: "c", deferrals: 2 }, {}, { id: "d", deferrals: 7 }];
+    const { moves, held } = planRescheduleAll(late, "2026-12-16");
+    expect(moves).toEqual([
+      { id: "a", date: "2026-12-16" },
+      { id: "c", date: "2026-12-16" },
+    ]);
+    expect(held.map((t) => t.id)).toEqual(["b", "d"]);
+  });
+
+  it("names the button by what it will move", () => {
+    expect(rescheduleLabel(4, 0)).toBe("Reschedule all to today");
+    expect(rescheduleLabel(2, 1)).toBe("Reschedule 2 to today");
+    expect(rescheduleLabel(2, 0, "tomorrow")).toBe("Reschedule all to tomorrow");
   });
 });

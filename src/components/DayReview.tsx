@@ -11,6 +11,7 @@ import { doneTodayShown, todayInReviewLine, type DoneTask } from "@/lib/done-tod
 import { loadTaskMeta } from "@/lib/task-meta";
 import { addSubtasks } from "@/lib/task-steps";
 import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
+import { moveTasks, unmoveTasks } from "@/lib/task-batch";
 import type { Task, WeekDay } from "@/lib/types";
 import { offerUndo, write } from "@/lib/undo";
 import { hintLine, plainKey, reviewKeyAction } from "@/lib/shortcuts";
@@ -280,17 +281,11 @@ export function DayReview({
     const rest = splitStuck(queue).movable;
     setBusy(true);
     setError(null);
-    const moved: Task[] = [];
-    for (const task of rest) {
-      try {
-        await send(`/api/tasks/${task.id}`, "PATCH", { date: tomorrowIso });
-        moved.push(task);
-      } catch {
-        break; // the rest stay in the queue, so nothing is lost or moved twice
-      }
-    }
-    const ids = new Set(moved.map((t) => t.id));
-    setQueue((q) => q.filter((t) => !ids.has(t.id)));
+    // One Todoist batch; whatever it refused stays in the queue, so nothing is lost or moved twice.
+    const result = await moveTasks(rest.map((t) => ({ id: t.id as string, date: tomorrowIso })));
+    const ids = new Set(result.moved.map((m) => m.id));
+    const moved = rest.filter((t) => ids.has(t.id as string));
+    setQueue((q) => q.filter((t) => !ids.has(t.id as string)));
     tally("moved", moved.length);
     tonight(moved.map((t) => t.id as string), true);
     track(moved, tomorrowIso);
@@ -299,7 +294,7 @@ export function DayReview({
     router.refresh();
     if (moved.length) {
       offerUndo(`Moved ${moved.length} to tomorrow`, async () => {
-        for (const task of moved) await write(`/api/tasks/${task.id}`, "PATCH", revertPatch(task, { date: tomorrowIso }));
+        await unmoveTasks(result.moved);
         tonight(moved.map((t) => t.id as string), false);
         setQueue((q) => [...moved, ...q]);
         tally("moved", -moved.length);
