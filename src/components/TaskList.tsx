@@ -33,10 +33,8 @@ import { DayClosed } from "./DayClosed";
 import { DayReview } from "./DayReview";
 import { WeeklyReview } from "./WeeklyReview";
 import { HighlightPin } from "./Highlight";
-import { freeSpans } from "@/lib/attention";
 import { SourceMark } from "./SourceMark";
 import { usePrivacy } from "./Privacy";
-import { ResumePrompt } from "./ResumePrompt";
 import { resumeNoteOf } from "@/lib/resume-note";
 import { doneTodayLabel, type DoneTask } from "@/lib/done-today";
 import { capacityLine } from "@/lib/capacity";
@@ -396,7 +394,6 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
         <StaleTag source={source} asOf={asOf} timezone={timezone} use24={use24} />
       </div>
       <div className="card__body">
-        {privacy || source === "mock" ? null : <ResumePrompt tasks={tasks} />}
         {failed ? (
           <p className="card__error" role="alert">
             Couldn&rsquo;t load your tasks from Todoist. {loadError ?? "See the notice above."}
@@ -415,10 +412,6 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
         {source === "live" && !privacy ? (
           <HighlightPin
             tasks={tasks}
-            nowHour={nowHour}
-            windDown={settings.windDown}
-            gap={canPlan ? freeSpans(agenda, Math.max(nowHour, settings.dayStart), Math.min(settings.dayEnd, settings.windDown), 15)[0] ?? null : null}
-            use24={use24}
             onOpen={(task, el) => {
               const r = el.getBoundingClientRect();
               openMenu(task, r.left + 12, r.bottom, el);

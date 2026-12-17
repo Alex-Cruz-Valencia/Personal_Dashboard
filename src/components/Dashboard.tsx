@@ -5,8 +5,7 @@ import { shownTheme, use24Hour, type DashboardSettings, type ShownSettings } fro
 import { footLeft, footRight } from "@/lib/format";
 import { sceneSky, skyHour } from "@/lib/day-part";
 import type { DashboardData } from "@/lib/types";
-import { reviewMode, reviewTasks } from "@/lib/day-review";
-import { slippedTasks } from "@/lib/weekly-review";
+import { overdueInList } from "@/lib/prompt-slot";
 import { MOCK_TODAY } from "@/lib/mock-data";
 import { AttentionStrip } from "./AttentionStrip";
 import { AtRiskChip } from "./AtRisk";
@@ -26,12 +25,10 @@ import { EventDetailProvider } from "./EventDetail";
 import { Footline } from "./Footline";
 import { AmbientClock } from "./Ambient";
 import { glanceSource } from "@/lib/ambient-glance";
-import { SinceLastLook } from "./SinceLastLook";
+import { PromptSlot } from "./PromptSlot";
 import { HelloCard } from "./HelloCard";
 import { TaskDetailProvider } from "./TaskDetail";
-import { ReviewPrompt } from "./ReviewPrompt";
-import { WeeklyPrompt } from "./WeeklyPrompt";
-import { cardError, SourceNotice } from "./SourceNotice";
+import { cardError } from "./SourceNotice";
 import type { GoogleErrorHelp } from "@/lib/google/sign-in-help";
 import { TaskList } from "./TaskList";
 import { HighlightProvider } from "./Highlight";
@@ -77,7 +74,6 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
   const use24 = use24Hour(settings);
   // The weather scene across the whole page (cards turn frosted so it shows through).
   const scene = sceneSky(data.today.nowHour, data.weather, settings);
-  const review = reviewMode(data.today.nowHour, settings.windDown);
   const tomorrow = data.week?.find((d) => d.iso > data.today.iso) ?? null;
   const pageScene = settings.motion === "on" && settings.background === "scene";
   // Privacy mode: `data` is already redacted on the server (page.tsx); here nothing opens details or writes a placeholder back.
@@ -137,7 +133,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
     />
   );
   const taskCard = (
-    <TaskList headExtra={comms && data.sources.tasks === "live" ? <span className="card__alerts"><OverdueChip tasks={data.tasks} /><AtRiskChip risks={risks} theme={settings.theme} /></span> : null} risks={risks} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} forecast={data.weather.tomorrow} week={data.week} agenda={data.agenda} canPlan={calendarWritable && !privacy} doneToday={data.doneToday} calendarLive={data.sources.calendar === "live"} />
+    <TaskList headExtra={comms && data.sources.tasks === "live" ? <span className="card__alerts">{overdueInList(data.tasks, settings.density) ? null : <OverdueChip tasks={data.tasks} />}<AtRiskChip risks={risks} theme={settings.theme} /></span> : null} risks={risks} tasks={tasksShown} error={data.sources.tasks === "mock" ? cardError(data.issues, "Today's tasks") : null} asOf={tasksAsOf} timezone={data.today.timezone} settings={settings} source={data.sources.tasks} ai={data.ai && !privacy} clarifyCount={privacy ? null : data.clarifyCount} todayIso={data.today.iso} nowHour={data.today.nowHour} tomorrow={tomorrow} forecast={data.weather.tomorrow} week={data.week} agenda={data.agenda} canPlan={calendarWritable && !privacy} doneToday={data.doneToday} calendarLive={data.sources.calendar === "live"} />
   );
   return (
     <PrivacyProvider on={privacy}>
@@ -217,36 +213,40 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
           )}
 
           {data.demo ? <DemoBanner kind={data.demo} /> : null}
-          <SourceNotice issues={data.issues} connectError={connectError} googleEnding={data.googleEnding ?? null} />
-          {/* Ids and times only, from live slices; previews and the demo aren't real rows to compare. */}
-          <SinceLastLook
+          {/* One prompt at a time (lib/prompt-slot.ts): a broken source, resume, review, weekly, Next up, since you last looked. */}
+          <PromptSlot
+            issues={data.issues}
+            connectError={connectError}
+            googleEnding={data.googleEnding ?? null}
+            tasks={data.tasks}
+            tasksLive={data.sources.tasks === "live"}
+            agenda={data.agenda}
+            calendarLive={calendarWritable && !privacy}
+            settings={settings}
             todayIso={data.today.iso}
             timeZone={data.today.timezone}
+            nowHour={data.today.nowHour}
             use24={use24}
-            off={privacy || Boolean(data.demo)}
-            messages={
-              commsPreview || commsClear
-                ? null
-                : comms
-                  ? messageList.map((m) => m.key)
-                  : data.sources.email === "live"
-                    ? data.replies.map((r) => r.id ?? r.subject)
-                    : null
-            }
-            events={
-              data.sources.calendar === "live"
-                ? data.agenda.filter((e) => e.end - e.start < 12).map((e) => ({ key: e.id ?? `n:${e.name}`, start: e.start, end: e.end }))
-                : null
-            }
-            tasks={data.sources.tasks === "live" ? data.tasks.map((t) => t.id ?? `n:${t.name}`) : null}
+            privacy={privacy}
+            demo={Boolean(data.demo)}
+            clarifyCount={data.clarifyCount}
+            since={{
+              // Ids and times only, from live slices; previews and the demo aren't real rows to compare.
+              messages:
+                commsPreview || commsClear
+                  ? null
+                  : comms
+                    ? messageList.map((m) => m.key)
+                    : data.sources.email === "live"
+                      ? data.replies.map((r) => r.id ?? r.subject)
+                      : null,
+              events:
+                data.sources.calendar === "live"
+                  ? data.agenda.filter((e) => e.end - e.start < 12).map((e) => ({ key: e.id ?? `n:${e.name}`, start: e.start, end: e.end }))
+                  : null,
+              tasks: data.sources.tasks === "live" ? data.tasks.map((t) => t.id ?? `n:${t.name}`) : null,
+            }}
           />
-
-          {data.sources.tasks === "live" && !privacy ? (
-            <ReviewPrompt count={reviewTasks(data.tasks, review).length} mode={review} todayIso={data.today.iso} nowHour={data.today.nowHour} morningHour={settings.dayStart} />
-          ) : null}
-          {data.sources.tasks === "live" && !privacy ? (
-            <WeeklyPrompt day={settings.weeklyReview} todayIso={data.today.iso} nowHour={data.today.nowHour} slipped={slippedTasks(data.tasks).length} clarify={data.clarifyCount} />
-          ) : null}
 
           {/* Sample rows never count as things that need you; the notice above says what's missing. */}
           {settings.layout === "widgets" && comms ? null : !comms && !data.demo && stage.missing.length === 2 && data.sources.email === "off" ? null : comms ? (

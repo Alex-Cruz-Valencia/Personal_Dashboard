@@ -15,23 +15,28 @@ export function openWeeklyReview() {
 }
 
 /**
- * The quiet once-a-week line that offers the weekly review, on the chosen afternoon until it's done
- * or put off. Also listens for ⌘K's "Weekly review" and `?review=week`, so it's mounted whenever
- * tasks are live, prompt or not.
+ * Whether the once-a-week line has something to offer: the chosen afternoon, until the review is
+ * done or put off. Also listens for ⌘K's "Weekly review" and `?review=week`, so the prompt slot
+ * calls it always; `enabled` (tasks live, privacy off) decides whether it does anything.
  */
-export function WeeklyPrompt({ day, todayIso, nowHour, slipped, clarify }: { day: WeeklyReviewDay; todayIso: string; nowHour: number; slipped: number; clarify: number | null }) {
+export function useWeeklyPrompt({ enabled, day, todayIso, nowHour }: { enabled: boolean; day: WeeklyReviewDay; todayIso: string; nowHour: number }): boolean {
   const hidden = useWeeklyHidden();
   const open = useWeeklyOpen();
   const asked = useSearchParams().get("review") === "week";
-  const slot = weeklySlot(todayIso);
 
   useEffect(() => {
+    if (!enabled) return;
     if (asked) openWeeklyReview();
     window.addEventListener(WEEKLY_EVENT, openWeeklyReview);
     return () => window.removeEventListener(WEEKLY_EVENT, openWeeklyReview);
-  }, [asked]);
+  }, [enabled, asked]);
 
-  if (open || hidden === slot || !weeklyReviewDue(day, todayIso, nowHour)) return null;
+  return enabled && !open && hidden !== weeklySlot(todayIso) && weeklyReviewDue(day, todayIso, nowHour);
+}
+
+/** The quiet once-a-week line that offers the weekly review (shown by the prompt slot when it's due). */
+export function WeeklyPrompt({ todayIso, slipped, clarify }: { todayIso: string; slipped: number; clarify: number | null }) {
+  const slot = weeklySlot(todayIso);
   return (
     <section className="attn review-prompt review-prompt--week" aria-label="Weekly review">
       <span>{weeklyPromptText(slipped, clarify)}</span>

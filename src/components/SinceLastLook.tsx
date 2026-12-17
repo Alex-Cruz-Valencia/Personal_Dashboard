@@ -38,13 +38,19 @@ function sinceLabel(at: number, sameDay: boolean, timeZone: string, use24: boole
   }
 }
 
+export interface SinceLook {
+  text: string;
+  dismiss: () => void;
+}
+
 /**
  * One dismissible line on return after half an hour or more away: "Since 2:10pm: 2 new messages,
  * 1 event moved." It compares this browser's last snapshot of ids and times (lib/since-last-look.ts)
  * with what's on the page now; no content is stored. Off in privacy mode and the demo, whose ids
- * aren't the real ones.
+ * aren't the real ones. A hook, so the snapshot keeps saving while the prompt slot shows something
+ * else; `SinceLine` draws it.
  */
-export function SinceLastLook({
+export function useSinceLastLook({
   todayIso,
   timeZone,
   use24,
@@ -60,7 +66,7 @@ export function SinceLastLook({
   events: LookInput["events"];
   tasks: LookInput["tasks"];
   off: boolean;
-}) {
+}): SinceLook | null {
   const current = useMemo(() => takeSnapshot({ at: 0, day: todayIso, messages, events, tasks }), [todayIso, messages, events, tasks]);
   const fingerprint = JSON.stringify(current);
   const [pending, setPending] = useState<{ before: LookSnapshot; ready: boolean; fingerprint: string } | null>(null);
@@ -119,11 +125,14 @@ export function SinceLastLook({
   // Ready once the refresh after a return has landed (the data changed), or the wait ran out.
   if (off || !pending || !(pending.ready || pending.fingerprint !== fingerprint)) return null;
   const text = sinceLine(diffSnapshots(pending.before, current), sinceLabel(pending.before.at, pending.before.day === todayIso, timeZone, use24));
-  if (!text) return null;
+  return text ? { text, dismiss: () => setPending(null) } : null;
+}
+
+export function SinceLine({ look }: { look: SinceLook }) {
   return (
     <div className="since" role="status">
-      <span className="since__text">{text}</span>
-      <button type="button" className="since__x" aria-label="Dismiss" title="Dismiss" onClick={() => setPending(null)}>
+      <span className="since__text">{look.text}</span>
+      <button type="button" className="since__x" aria-label="Dismiss" title="Dismiss" onClick={look.dismiss}>
         ×
       </button>
     </div>
