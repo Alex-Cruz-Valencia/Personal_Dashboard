@@ -1499,6 +1499,7 @@ a:hover { color: var(--ink); text-decoration: underline; }
 }
 .rq__title { font-family: var(--font-display); font-size: 16px; font-weight: 600; margin-bottom: 10px; color: var(--ink); }
 .rq__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: min(60vh, 520px); overflow-y: auto; }
+.rq__group-head h3 { margin: 4px 0 -4px; display: flex; align-items: baseline; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
 .rq__row { display: grid; gap: 5px; padding: 11px 12px; border-radius: var(--radius); background: var(--surface-2); }
 .rq__top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
 .rq__from { font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
@@ -3108,6 +3109,11 @@ a:hover { color: var(--ink); text-decoration: underline; }
 .msgs__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding-top: 2px; }
 .msgs__acts .rq__btn { padding: 5px 10px; }
 .msgs__foot { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }
+/* People, then Updates (R39): a quiet heading with its count over each group; rows unchanged. */
+.msgs__group + .msgs__group { border-top: 1px solid var(--line); }
+.msgs__group-head { margin: 0; padding: 12px 0 2px; display: flex; align-items: baseline; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.msgs__group-n { font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.widget[data-form~="compact"] .msgs__group-head { padding-top: 8px; }
 @media (max-width: 760px) {
   .msgs__row { grid-template-columns: minmax(0, 1fr); }
   .msgs__acts { justify-content: flex-start; }

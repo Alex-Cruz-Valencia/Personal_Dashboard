@@ -13,6 +13,7 @@ import "server-only";
 import { config } from "@/lib/config";
 import { gmailConversation, type FullMessage, type GmailApiMessage } from "@/lib/full-message";
 import { relativeAge } from "@/lib/time";
+import { classifyMessage } from "@/lib/message-class";
 import type { ClarifyItem, Reply, Urgency, Waiting } from "@/lib/types";
 import { pickWaiting, WAIT_MAX_DAYS, WAIT_MIN_DAYS, type ThreadLite } from "@/lib/waiting";
 import { cleanSnippet, encodeAddresses, mimeHeader, newestPerThread, partsToText, replyRecipient } from "./mail-text";
@@ -197,6 +198,11 @@ export async function getReplies(): Promise<Reply[]> {
         unread: msg.labelIds?.includes("UNREAD") ?? false,
         ...(Number.isFinite(at) ? { at } : {}),
         ...(looksLikeBulk(msg) ? { bulk: true } : {}),
+        group: classifyMessage(
+          { from: header(msg, "From"), "list-unsubscribe": header(msg, "List-Unsubscribe"), precedence: header(msg, "Precedence") },
+          msg.labelIds ?? [],
+          "gmail",
+        ),
       };
     })
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0));

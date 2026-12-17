@@ -49,6 +49,41 @@ time-blocking); counting tasks already on the calendar (double-counts their time
 is mostly "count × 30 min". Gaps under a few minutes still count as free, matching deadlines-at-risk's
 `freeMinutesByDay`. Shown in privacy mode too (it carries no names).
 
+
+## 2026-12-16 — Messages: People above Updates, with counts (R39)
+
+**Problem.** Messages shows every inbox conversation, newest first, by rule: nothing is curated away. With
+work and school taking their whole inbox, the few rows from people sat between receipts, digests and bot
+posts. All four email reviewers in research round 2 asked for the same thing; round 1's C32 never shipped.
+
+**Decision.** One pure `classifyMessage(headers, labels, source)` (`lib/message-class.ts`) sorts each row into
+**People** or **Updates**, and the open Messages card lists People first, then Updates, each under a quiet
+heading with its count ("PEOPLE 4", "UPDATES 2"). Inside a group the order is unchanged (newest first, Back
+from Later leading). The personal reply queue (`ReplyQueue`, shown when Composio isn't set up) groups the same
+way. Signals: Gmail's Updates/Forums/Promotions/Social categories; automated senders (no-reply,
+notifications, mailer-daemon, "[bot]"); an RFC 2369 `List-Unsubscribe` or `Precedence: bulk|list` header,
+unless Gmail marked the message Important; Slack bots (`bot_id`, `bot_message`, Slackbot). Anything else or
+unclear is People.
+
+**Reasoning.**
+- A grouping, not a filter: every row still shows, in one group or the other, which keeps the "never curate
+  rows away" rule. HEY's people/bulk split is the product precedent; the list header is the standard signal.
+- Ambiguous → People: a person's mail lost among newsletters costs more than a newsletter among people.
+- No new reads. The personal inbox already asked Gmail for `List-Unsubscribe` and `Precedence` (for the
+  triage `bulk` flag). Composio's fast inbox fetch (`verbose: false`) carries labels and sender but no headers;
+  asking for headers there means the verbose answer for 50 messages, which risks Composio's `data_preview`
+  (an error). Labels and sender are enough for work/school, where Gmail's categories do most of the work.
+- Headings show only when an Updates group exists, so an all-people list looks as before.
+
+**Alternatives considered.** Folding Updates shut by default (one click away, but it hides mail and breaks
+the rule); reusing the `bulk` flag (it's tuned for skipping AI triage, e.g. it lets Important override
+categories, and changing it would change triage); a count in the collapsed bar (the bar already carries a chip
+per channel and Waiting on; the open card is where the split helps).
+
+**Tradeoffs / open questions.** Gmail's Important mark is noisy, so some list mail stays with People; Slack's
+search matches may not always carry `bot_id`, and then a bot reads as People. Sets up R40 (archive all of
+Updates in one go), which comes later. The MCP's `get_messages` doesn't report the group yet.
+
 ## 2026-12-16 — Docs pass: CLAUDE.md keeps rules, the history moves here
 
 **Problem.** About twenty pull requests landed in one afternoon from parallel sessions, each adding its own

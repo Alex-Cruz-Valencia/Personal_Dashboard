@@ -4,6 +4,7 @@ import type { Channel, Message } from "./messages";
 import type { SourceIssue } from "./source-issues";
 import type { EventColor } from "./event-colors";
 import type { Highlights } from "./highlight";
+import type { MessageClass } from "./message-class";
 /**
  * Domain model for the Morning Dashboard.
  *
@@ -242,6 +243,8 @@ export interface Reply {
   at?: number;
   /** Newsletter, promotion, social or automated mail: still shown, but background AI triage skips it. */
   bulk?: boolean;
+  /** From a person or from a list/service (`classifyMessage`): Messages groups by it, never hides. */
+  group?: MessageClass;
 }
 
 /** An email I sent that nobody has answered yet ("Waiting on others"). */
