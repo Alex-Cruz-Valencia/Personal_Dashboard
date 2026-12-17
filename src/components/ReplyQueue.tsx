@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   gmailLink,
@@ -13,6 +13,7 @@ import {
   type LabelInfo,
   type TriageSuggestion,
 } from "@/lib/reply-actions";
+import { CLASS_LABEL, groupByClass } from "@/lib/message-class";
 import { referenceLabel } from "@/lib/quick-file";
 import { SNOOZE_HOURS, snoozeReply } from "@/lib/reply-state";
 import { oneClickAllowed } from "@/lib/triage-safety";
@@ -109,11 +110,23 @@ export function ReplyQueue({
     else waitReply(id);
   };
 
+  // People first, then Updates, as in Messages (R39); headings only when both kinds are here.
+  const heads = groupByClass(replies).some((g) => g.group === "updates");
+
   return (
     <Popover anchor={anchor} theme={theme} onClose={onClose} ariaLabel={title} className="rq">
       <div className="rq__title">{title}</div>
       <ul className="rq__list">
-        {replies.map((r) => {
+        {groupByClass(replies).map((g) => (
+        <Fragment key={g.group}>
+        {heads ? (
+          <li className="rq__group-head">
+            <h3>
+              {CLASS_LABEL[g.group]} <span className="msgs__group-n">{g.rows.length}</span>
+            </h3>
+          </li>
+        ) : null}
+        {g.rows.map((r) => {
           const id = r.id as string;
           return (
             <li key={id} className="rq__row">
@@ -223,6 +236,8 @@ export function ReplyQueue({
             </li>
           );
         })}
+        </Fragment>
+        ))}
       </ul>
       {error ? <p className="rq__error">{error}</p> : null}
       {triageError ? <p className="rq__hint rq__ai-note">Couldn&apos;t get AI suggestions right now.</p> : null}

@@ -6,6 +6,8 @@
  *
  * - `MessagesStrip`: the line under the header, one chip per channel plus Waiting on. A chip or
  *   "Show all" opens it in place into a full card of every message; the chips then filter it.
+ *   The card lists People first, then Updates (lists, services, bots), each under its count
+ *   (`lib/message-class.ts`). Every row shows in one group or the other.
  * - `CalendarAlerts`: conflicts and tight turnarounds, moved into the calendar's own header.
  * - `OverdueChip`: overdue tasks, moved into the task card's header (opens the day review).
  *
@@ -47,6 +49,7 @@ import type { AgendaEvent, Nudge, Task, Waiting } from "@/lib/types";
 import { ChipItems, ConflictCard, WaitingList } from "./AttentionStrip";
 import { usePrivacy } from "./Privacy";
 import { AI_LINE_NOTE } from "@/lib/llm/summary-guard";
+import { CLASS_LABEL, groupByClass } from "@/lib/message-class";
 
 const DONE_WORD: Record<MessageAction, string> = {
   reply: "Replied",
@@ -382,7 +385,7 @@ export function MessagesStrip({
       )}
       {open ? (
         <MessageList
-          messages={live.filter((m) => shownFilter === "all" || m.channel === shownFilter)}
+          messages={groupByClass(live.filter((m) => shownFilter === "all" || m.channel === shownFilter)).flatMap((g) => g.rows)}
           ai={aiDraft}
           onAction={act}
           canTask={canTask}
@@ -537,6 +540,10 @@ function MessageList({
       return next;
     });
   const available = (m: Message) => actionsFor(m.channel).filter((a) => a !== "task" || canTask || m.preview);
+  // People first, then Updates (R39). `messages` arrives in this order already, so J/K and the
+  // row index below follow what's on screen. Headings only once there is something to tell apart.
+  const groups = groupByClass(messages);
+  const heads = groups.some((g) => g.group === "updates");
 
   // Keys (lib/shortcuts.ts) count only inside the open card: J / K walk the rows, a letter acts on
   // the row with focus through the same handlers as its buttons. Rows are found in the DOM so the
@@ -609,8 +616,15 @@ function MessageList({
       );
   return (
     <div className="msgs__body" id="msgs-list" ref={body} data-keyscope="messages" onKeyDown={onKeyDown}>
-      <ul className="msgs__rows">
-        {messages.map((m) => {
+      {groups.map((g) => (
+      <div key={g.group} className={`msgs__group msgs__group--${g.group}`}>
+      {heads ? (
+        <h3 className="msgs__group-head">
+          {CLASS_LABEL[g.group]} <span className="msgs__group-n">{g.rows.length}</span>
+        </h3>
+      ) : null}
+      <ul className="msgs__rows" aria-label={heads ? `${CLASS_LABEL[g.group]}, ${g.rows.length}` : undefined}>
+        {g.rows.map((m) => {
           const isOpen = read.has(m.key);
           return (
           <li key={m.key} data-key={m.key} className={`msgs__row msgs__row--${m.channel}${isOpen ? " msgs__row--read" : ""}`}>
@@ -704,6 +718,8 @@ function MessageList({
           );
         })}
       </ul>
+      </div>
+      ))}
       <p className="msgs__keys" aria-hidden="true">
         {hintLine("messages")}
       </p>

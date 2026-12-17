@@ -131,6 +131,36 @@ describe("mail", () => {
   });
 });
 
+describe("People or Updates on Composio rows", () => {
+  it("Slack: a person is People, a bot is Updates", () => {
+    const out = slackWaiting({
+      incoming: [
+        msg({ ts: ts("2026-12-03T19:00:00Z"), channel: dm("D1") }),
+        msg({ ts: ts("2026-12-03T19:10:00Z"), channel: dm("D2"), user: "", username: "Deploy Bot", bot_id: "B1" }),
+      ],
+      mentions: [],
+      outgoing: [],
+      selfId: "U_ME",
+      now,
+    });
+    expect(Object.fromEntries(out.map((m) => [m.sourceId.split(":")[0], m.group]))).toEqual({ D1: "people", D2: "updates" });
+  });
+
+  it("work/school mail: labels and sender decide, and every row stays", () => {
+    const out = mailWaiting(
+      [
+        { messageId: "m1", sender: "Sam <sam@x.com>", subject: "Lunch?", labelIds: ["INBOX"] },
+        { messageId: "m2", sender: "Staff <staff@school.example>", subject: "Grades posted", labelIds: ["INBOX", "CATEGORY_UPDATES"] },
+        { messageId: "m3", sender: "GitHub <notifications@github.com>", subject: "PR merged", labelIds: ["INBOX", "IMPORTANT"] },
+      ],
+      "school",
+      undefined,
+      now,
+    );
+    expect(out.map((m) => m.group)).toEqual(["people", "updates", "updates"]);
+  });
+});
+
 describe("Clarify: to-do mail in another account", () => {
   it("finds the label's id by name, in any case", () => {
     const data = { labels: [{ id: "INBOX", name: "INBOX" }, { id: "Label_7", name: "@@TO-DO" }] };
