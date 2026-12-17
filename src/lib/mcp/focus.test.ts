@@ -26,7 +26,7 @@ function data(over: Partial<DashboardData> = {}): DashboardData {
     ai: false,
     canAddTasks: true,
     clarifyCount: null,
-    connections: { list: [], health: "ok", mcp: { state: "off", writes: false, last: null, detail: "", chat: null }, storage: { kind: "file", problem: null }, version: { commit: null, env: "local", message: null, url: null } },
+    connections: { list: [], health: "ok", mcp: { state: "off", writes: false, last: null, detail: "", chat: null }, storage: { kind: "file", problem: null }, version: { app: null, commit: null, env: "local", message: null, url: null } },
     allDay: [],
     triage: {},
     nudges: {},

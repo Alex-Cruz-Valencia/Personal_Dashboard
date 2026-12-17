@@ -70,7 +70,7 @@ describe("looksLikeHtml", () => {
 
 describe("partsToText", () => {
   it("uses the plain part when it's really text", () => {
-    expect(partsToText("Hi Alex,\n\nSee you Friday.", "<p>ignored</p>")).toBe("Hi Alex,\n\nSee you Friday.");
+    expect(partsToText("Hi Jordan,\n\nSee you Friday.", "<p>ignored</p>")).toBe("Hi Jordan,\n\nSee you Friday.");
   });
 
   it("uses the HTML part when the plain one is markup", () => {
