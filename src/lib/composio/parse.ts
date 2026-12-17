@@ -6,6 +6,7 @@
 import { threadFromPermalink } from "@/lib/full-message";
 import { stripInvisible } from "@/lib/google/mail-text";
 import type { Channel, Message } from "@/lib/messages";
+import { classifyMessage } from "@/lib/message-class";
 import type { ClarifyItem, Urgency } from "@/lib/types";
 
 /* ---------- shared ---------- */
@@ -36,6 +37,9 @@ export interface SlackMatch {
   text: string;
   user?: string;
   username?: string;
+  /** Set on a bot's message (an app or integration), as is `subtype: "bot_message"`. */
+  bot_id?: string;
+  subtype?: string;
   permalink?: string;
   channel: { id: string; name?: string; is_im?: boolean; is_mpim?: boolean };
 }
@@ -119,6 +123,7 @@ export function slackWaiting(input: {
       age: relativeAge(new Date(tsNum(m.ts) * 1000), now),
       at: tsNum(m.ts) * 1000,
       urgency,
+      group: classifyMessage({ user: m.user, username: m.username, bot_id: m.bot_id, subtype: m.subtype }, [], "slack"),
       url: m.permalink,
     };
   });
@@ -207,6 +212,8 @@ export function mailWaiting(fetched: GmailFetched[], channel: Exclude<Channel, "
         ...(Number.isFinite(when.getTime()) ? { at: when.getTime() } : {}),
         urgency,
         ...(looksBulk(m) ? { bulk: true } : {}),
+        // Composio's fast fetch carries no headers, so labels and sender decide.
+        group: classifyMessage({ from: m.sender }, m.labelIds ?? [], "gmail"),
         url: gmailUrl(m.messageId, account),
       };
     });
