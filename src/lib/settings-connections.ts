@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_VERSION } from "./app-version";
 import { config, features, forceMock, inEnvironment, isDemoMode } from "./config";
 import { keySources, type KeysAvailability, type KeyVar } from "./keys/fields";
 import { keysStatus, savedTimes, syncKeys } from "./keys/store";
@@ -128,7 +129,7 @@ export async function loadAdvancedSettings(): Promise<AdvancedSettings> {
     }),
     storage: { kind: storeKind(), problem },
     login: loginMode(),
-    version: versionInfo(process.env),
+    version: versionInfo(process.env, APP_VERSION),
   };
 }
 

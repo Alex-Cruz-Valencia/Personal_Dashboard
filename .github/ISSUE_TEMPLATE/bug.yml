@@ -1,0 +1,48 @@
+name: Bug
+description: Something doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please leave out real names, mail, events, tokens and screenshots with personal
+        content; invented examples or privacy mode (⇧P) are enough. Security problems go to SECURITY.md instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open My day
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings → About & advanced → Version (or the image tag, or the commit).
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it runs
+      options:
+        - Locally (npm run dev / start)
+        - Docker
+        - Vercel
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages or logs
+      description: The notice on the page, or the server log line. Remove anything personal first.
+      render: text

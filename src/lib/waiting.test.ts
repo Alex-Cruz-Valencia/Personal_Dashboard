@@ -5,7 +5,7 @@ const ME = "me@x.com";
 const NOW = Date.parse("2026-11-07T12:00:00Z");
 const daysAgo = (d: number) => NOW - d * 86_400_000;
 const mail = (over: Partial<MailLite>): MailLite => ({
-  from: `Alex <${ME}>`, to: '"Priya Raman" <priya@y.com>', subject: "Lab schedule", snippet: "Could you send the slots?", at: daysAgo(4), ...over,
+  from: `Jordan <${ME}>`, to: '"Priya Raman" <priya@y.com>', subject: "Lab schedule", snippet: "Could you send the slots?", at: daysAgo(4), ...over,
 });
 
 describe("pickWaiting", () => {

@@ -14,6 +14,9 @@ npm run lint       # eslint, then the never-send check
 npm run build      # also runs the never-send check first
 ```
 
+CI (`.github/workflows/ci.yml`) runs the same checks, except the build, on every pull request; it needs no
+secrets.
+
 - **Tests.** Pure logic in `src/lib` gets a test with any change. Keep it pure where you can, so it's testable.
 - **The never-send check.** `scripts/check-no-send.mjs` refuses any code that names a Gmail send or delete
   endpoint, or a Composio tool that sends, posts, drafts or deletes. Don't work around it: the dashboard writes
@@ -53,6 +56,10 @@ committed.
 - Title in plain words, saying what changes for the user ("Quick Add: press Q, type one line").
 - The description says what changed, why, how you checked it, and anything not verified. Screenshots for
   visual changes (with sample data).
-- Keep the Vercel preview green where you can; say so if a check fails for a reason outside the change.
+- If people running their own copy would notice the change, add a line under **Unreleased** in
+  [`CHANGELOG.md`](CHANGELOG.md).
+- Keep CI and the Vercel preview green where you can; say so if a check fails for a reason outside the change.
+
+Security problems go through GitHub's private reporting, never a public issue: see [SECURITY.md](SECURITY.md).
 
 By contributing you agree your work is released under the [MIT License](LICENSE).

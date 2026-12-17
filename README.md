@@ -73,7 +73,8 @@ Open <http://localhost:3000>. With nothing configured you'll see the demo.
 
 Next.js 16 (App Router), React 19, TypeScript and Tailwind 4. Tests run with `npm test` (Vitest).
 Design decisions and their tradeoffs are logged in [DESIGN_LOG.md](DESIGN_LOG.md); open ideas are in
-[BACKLOG.md](BACKLOG.md). Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
+[BACKLOG.md](BACKLOG.md); what changed in each release is in [CHANGELOG.md](CHANGELOG.md). Want to help? See
+[CONTRIBUTING.md](CONTRIBUTING.md). Found a security problem? Report it privately ([SECURITY.md](SECURITY.md)).
 
 ## License
 

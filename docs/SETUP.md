@@ -103,7 +103,9 @@ optional `redis` profile with instructions.
 **Releases (for maintainers).** Pushing a version tag builds the image for amd64 and arm64 and
 publish it to GitHub's registry; nothing else does.
 
-The workflow is [`.github/workflows/release-image.yml`](../.github/workflows/release-image.yml). To cut a release:
+The workflow is [`.github/workflows/release-image.yml`](../.github/workflows/release-image.yml). To cut a release,
+first merge a pull request that sets `version` in `package.json` (Settings → About & advanced shows it) and
+moves [`CHANGELOG.md`](../CHANGELOG.md)'s **Unreleased** lines under the new version. Then:
 
 ```bash
 git checkout main && git pull
@@ -111,8 +113,8 @@ git tag -a v1.2.0 -m "v1.2.0"
 git push origin v1.2.0
 ```
 
-Then write the release notes on GitHub (**Releases → Draft a new release**, pick the tag), starting
-with anything a self-hoster must do: new settings, or reconnecting Google. The package is public
+Then write the release notes on GitHub (**Releases → Draft a new release**, pick the tag) from that changelog
+section, starting with anything a self-hoster must do: new settings, or reconnecting Google. The package is public
 (it follows the repository), so anyone can pull it without signing in; a fork's first release may
 need **your profile → Packages → personal_dashboard → Package settings → Change visibility**. A tag with a hyphen (`v1.3.0-rc.1`) is published without moving `latest`.
 

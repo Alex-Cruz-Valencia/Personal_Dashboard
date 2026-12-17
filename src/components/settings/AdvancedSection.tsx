@@ -34,6 +34,7 @@ export function AdvancedSection({ data }: { data: AdvancedSettings }) {
   return (
     <div className="setp__rows">
       <Line title="Version" state="on">
+        {version.app ? <>v{version.app} · </> : null}
         {version.commit ? (
           <>
             {version.url ? (

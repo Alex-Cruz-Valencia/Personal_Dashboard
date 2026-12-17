@@ -91,7 +91,7 @@ describe("cleanAnswers", () => {
 });
 
 describe("buildClarifyPrompt", () => {
-  const build = (items: ClarifyInput[]) => buildClarifyPrompt({ items, projects, labels, todayIso: TODAY, me: "Alex" });
+  const build = (items: ClarifyInput[]) => buildClarifyPrompt({ items, projects, labels, todayIso: TODAY, me: "Jordan" });
 
   it("puts my answers after the item, never inside it", () => {
     const { user } = build([{ ...task, answers: [{ q: "Which project?", a: "Evergreen" }] }]);
@@ -183,7 +183,7 @@ describe("phase 2 fields", () => {
   });
 
   it("lists sections, labels and calendars in the prompt", () => {
-    const { system } = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex", choices });
+    const { system } = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Jordan", choices });
     expect(system).toContain('"Evergreen" → "Ops"');
     expect(system).toContain('"computer"');
     expect(system).toContain('"Lab"');
@@ -240,7 +240,7 @@ describe("work and school mail", () => {
     expect(parse([{ n: 1, outcome: "task", title: "Do PS6", project: "School" }], [school])[0]).toMatchObject({ outcome: "task", projectId: "p-sc" });
   });
   it("tells the model which inbox it's in", () => {
-    const { user } = buildClarifyPrompt({ items: [school], projects, labels, todayIso: TODAY, me: "Alex" });
+    const { user } = buildClarifyPrompt({ items: [school], projects, labels, todayIso: TODAY, me: "Jordan" });
     expect(user).toContain('kind="email" inbox="school"');
   });
 });
@@ -270,12 +270,12 @@ describe("Notion notes", () => {
     expect(parseNote({ outcome: "task", project: "School", type: "Idea" })[0]).toMatchObject({ outcome: "task", projectId: "p-sc", notion: null });
   });
   it("lists Notion's types and projects only when a note is in the batch", () => {
-    const withNote = buildClarifyPrompt({ items: [note], projects, labels, todayIso: TODAY, me: "Alex", choices });
+    const withNote = buildClarifyPrompt({ items: [note], projects, labels, todayIso: TODAY, me: "Jordan", choices });
     expect(withNote.system).toContain('"Idea", "Reference"');
     expect(withNote.system).toContain('"Evergreen"');
     expect(withNote.system).toContain('"notion_project"');
     expect(withNote.user).toContain('kind="note"');
-    const without = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex", choices });
+    const without = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Jordan", choices });
     expect(without.system).not.toContain("notion_project");
   });
 });
@@ -304,8 +304,8 @@ describe("clarifyEntries / parseStoredClarify", () => {
 
 describe("buildClarifyPrompt style", () => {
   it("adds the learned task style after the general rules", () => {
-    const { system } = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex", style: "How I write and file tasks:\n- Start with a verb." });
+    const { system } = buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Jordan", style: "How I write and file tasks:\n- Start with a verb." });
     expect(system.endsWith("How I write and file tasks:\n- Start with a verb.")).toBe(true);
-    expect(buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Alex" }).system).not.toContain("How I write");
+    expect(buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Jordan" }).system).not.toContain("How I write");
   });
 });
