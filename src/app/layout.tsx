@@ -17,8 +17,8 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Morning Dashboard",
-  description: "A personal morning dashboard — weather, tasks, agenda and mail at a glance.",
+  title: "Personal Dashboard",
+  description: "A personal dashboard — weather, tasks, agenda and mail at a glance.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

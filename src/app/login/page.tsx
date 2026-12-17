@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginConfig, safeNext, SESSION_COOKIE, validSession } from "@/lib/login";
 
-export const metadata: Metadata = { title: "Sign in · Morning Dashboard", robots: { index: false } };
+export const metadata: Metadata = { title: "Sign in · Personal Dashboard", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
