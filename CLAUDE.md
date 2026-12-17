@@ -177,8 +177,9 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   `v*.*.*` tags only (never on PRs or main); cutting a release is in SETUP.md → Run with Docker → Releases.
 - **Deploy button** (README) prompts only `DASHBOARD_TIMEZONE` (never keys: the deployment isn't locked yet) and
   provisions Upstash via `stores`.
-- **Two deployments** from one repo: the private one (all env, behind protection or the login) and the public demo (no
-  integration env). Never put `LLM_*` keys on the demo.
+- **One deployment** since 2026-12-17: the private one (all env, behind protection or the login). The public demo project
+  was retired to save Vercel deploys; demo mode (no keys) still works locally and for self-hosters. Never put `LLM_*` keys
+  on a demo. `vercel.json` deploys only `main` and skips docs-only commits.
 
 ## Pages and layout
 

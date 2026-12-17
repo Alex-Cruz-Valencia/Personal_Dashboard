@@ -76,7 +76,7 @@ them, send anything or book calendar time. A second, read-only token can't write
   environment.
 - **Everything:** delete your deployment and its Redis database, or the `.data/` folder locally.
 
-## The public demo
+## Demo mode
 
-The demo runs with no keys at all. It shows built-in sample data, can't connect to anything, and
+With no keys at all, the dashboard runs as a demo. It shows built-in sample data, can't connect to anything, and
 every write is refused.

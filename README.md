@@ -3,8 +3,7 @@
 One page for the day: your calendar beside your tasks, the weather, and the messages that need you.
 Built to be glanced at over coffee and acted on without opening five apps.
 
-**[Try the demo](https://personal-dashboard-demo-phi.vercel.app)** (sample data, nothing to sign in to) ·
-**[Set up your own](docs/SETUP.md)** · [Reference](docs/REFERENCE.md)
+**[Set up your own](docs/SETUP.md)** (with no keys it runs on sample data, so `npm run dev` is the demo) · [Reference](docs/REFERENCE.md)
 
 ![The dashboard in demo mode: greeting, weather curve, today's calendar beside today's tasks](docs/images/demo-light.png)
 
@@ -40,7 +39,7 @@ Each service is independent: connect only what you use, and the rest stays out o
 - **It never sends email.** Replies are saved as Gmail drafts. The code refuses Gmail's send, trash
   and delete calls, and the build fails if anyone adds one.
 - **Nothing to leak by default.** With nothing configured it shows sample data, and every write route
-  refuses to run. That's exactly what the public demo is.
+  refuses to run. That's demo mode.
 - **Lock it before you connect it.** On a hosted address, Connect Google stays locked until the
   dashboard checks that a sign-in stands in front of it: your host's (Vercel Authentication), an auth
   proxy, or the optional built-in password login.

@@ -22,6 +22,10 @@ When you open a pull request, add a line under **Unreleased** if people running 
 
 ### Changed
 
+- Vercel builds only `main` (`vercel.json`): pull request branches no longer make preview deployments, and a
+  push to `main` that changes only docs (`*.md`, `docs/`, `.github/`) is skipped. This keeps a busy day under
+  Vercel's daily deployment limit. To preview a branch, run `vercel deploy` yourself.
+- The hosted public demo is retired; the README points to running it locally with no keys, which is the same demo.
 - My day shows one prompt at a time above the messages bar (a failed source, the resume note, the day or weekly
   review, "Do next", or what changed since you last looked), with a quiet "n more" for the rest. The task
   suggestion is now called "Do next" (the calendar keeps "Next up" for the next event), moves there from the task

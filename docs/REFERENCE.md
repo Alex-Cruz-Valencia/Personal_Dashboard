@@ -672,11 +672,13 @@ Setup:
    default, protecting only preview deployments — widen it in the dashboard
    dropdown to include Production too, or the URL you actually visit stays
    open.
-2. **Add a second project** from the *same* repo, name it e.g.
+2. **Optional: add a public demo** as a second project from the *same* repo, name it e.g.
    `morning-dashboard-demo`. Add no integration env vars at all. Leave
    protection off.
-3. Every `git push` to the branch both projects track redeploys both —
-   there's no separate "publish to demo" step.
+3. Every push to `main` redeploys both — there's no separate "publish to
+   demo" step. Other branches don't deploy (`vercel.json`), and each project
+   counts against Vercel's daily deployment limit, so skip the demo unless
+   you want one.
 4. **Google token storage on a serverless host:** the private project's
    filesystem doesn't persist between invocations, so the default
    `.data/google-tokens.json` file store won't hold a connection. Add Redis
