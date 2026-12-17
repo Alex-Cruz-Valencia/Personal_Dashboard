@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { opensQuickAdd, previewQuickAdd, QUICK_ADD_MAX } from "@/lib/quick-add";
 import { offerUndo, write } from "@/lib/undo";
+import { characterKeyAllowed } from "@/lib/shortcuts";
 
 /** The ⌘K menu's "Add a task" opens it without a ref. */
 export const QUICK_ADD_EVENT = "dashboard:quick-add";
@@ -47,6 +48,7 @@ export function QuickAdd() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!characterKeyAllowed(e)) return;
       if (!opensQuickAdd({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, repeat: e.repeat, typing: typing(e.target), dialogOpen: dialogOpen() })) return;
       e.preventDefault();
       setOpen(true);

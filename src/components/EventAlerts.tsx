@@ -127,7 +127,7 @@ export function EventAlertsField({ bare = false }: { bare?: boolean }) {
             Off
           </button>
           <button type="button" className={`settings__seg-btn${on ? " is-on" : ""}`} aria-pressed={on} onClick={turnOn}>
-            {ALERT_MINUTES} min before
+            Before events
           </button>
           {on ? (
             <button type="button" className="settings__seg-btn" onClick={() => show("Test alert", "Alerts are working.", "dashboard-test")}>
@@ -138,7 +138,7 @@ export function EventAlertsField({ bare = false }: { bare?: boolean }) {
       ) : (
         <p className="settings__hint">This browser can&apos;t show notifications.</p>
       )}
-      {note ? <p className="settings__hint" role="status">{note}</p> : bare ? null : <p className="settings__hint">Only while this tab is open.</p>}
+      {note ? <p className="settings__hint" role="status">{note}</p> : bare ? null : <p className="settings__hint">At the event&apos;s Google reminder, else {ALERT_MINUTES} min before. Only while this tab is open.</p>}
     </div>
   );
 }

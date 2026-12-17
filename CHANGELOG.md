@@ -16,6 +16,9 @@ When you open a pull request, add a line under **Unreleased** if people running 
   (`.github/workflows/ci.yml`). No secrets, no network.
 - This changelog, a security policy (`SECURITY.md`, private reports through GitHub) and issue forms for bugs and ideas.
 - Settings → About & advanced shows the app version next to the commit.
+- Settings → General → Single-key shortcuts (`?keys=off`) turns off every letter shortcut (J, Q, ?, ⇧P and the
+  letters in the reviews, Clarify, Messages and the task menu); ⌘K, ⌘Z, Esc and the arrows keep working
+  (WCAG 2.1.4).
 
 ### Changed
 
@@ -24,10 +27,13 @@ When you open a pull request, add a line under **Unreleased** if people running 
   Vercel's daily deployment limit. To preview a branch, run `vercel deploy` yourself.
 - The hosted public demo is retired; the README points to running it locally with no keys, which is the same demo.
 - My day shows one prompt at a time above the messages bar (a failed source, the resume note, the day or weekly
-  review, "Next up", or what changed since you last looked), with a quiet "n more" for the rest. "Next up" moves
-  there from the task card. While the Overdue group shows, the overdue chip and the morning review banner stand down.
+  review, "Do next", or what changed since you last looked), with a quiet "n more" for the rest. The task
+  suggestion is now called "Do next" (the calendar keeps "Next up" for the next event), moves there from the task
+  card, and picks the same task as the MCP's `get_focus`. While the Overdue group shows, the overdue chip and the morning review banner stand down.
 - The dashboard MCP's instructions and tool descriptions say "the user" instead of a hard-coded name, so a
   self-hosted copy doesn't tell Claude someone else's name.
+- Event alerts skip events you declined or haven't answered, and go out at the event's own Google reminder
+  (within the hour) instead of always 10 minutes before.
 - Every doc brought in line with the code; the settings table in `docs/REFERENCE.md` is generated from the settings
   registry (`npm run docs:settings`), and a test fails while it's stale.
 

@@ -16,6 +16,7 @@ import type { Theme } from "@/lib/settings";
 import type { AgendaEvent, Project, Section, Task } from "@/lib/types";
 import { Popover } from "./Popover";
 import { saveHighlight, useHighlight } from "./Highlight";
+import { characterKeyAllowed } from "@/lib/shortcuts";
 
 /**
  * The right-click menu on a task, modelled on Todoist's own: Edit, Go to project, the date and
@@ -233,7 +234,7 @@ export function TaskMenu({
       items[i < 0 ? 0 : next].focus();
       return;
     }
-    if (inField || view !== "main" || busy) return;
+    if (inField || view !== "main" || busy || !characterKeyAllowed(e)) return;
     const k = e.key.toLowerCase();
     const mod = e.metaKey || e.ctrlKey;
     const run = (fn: () => void) => {
@@ -491,7 +492,7 @@ export function TaskFieldsMenu({
       items[i < 0 ? 0 : next].focus();
       return;
     }
-    if ((e.target as HTMLElement).matches("input, textarea") || view !== "main" || e.metaKey || e.ctrlKey) return;
+    if ((e.target as HTMLElement).matches("input, textarea") || view !== "main" || e.metaKey || e.ctrlKey || !characterKeyAllowed(e)) return;
     const k = e.key.toLowerCase();
     if (k === "t") setView("date");
     else if (k === "d") setView("deadline");

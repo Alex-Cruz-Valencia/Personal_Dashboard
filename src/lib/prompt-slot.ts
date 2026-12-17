@@ -10,7 +10,7 @@
  *                  own click (stopping Focus, or the task menu), so it answers that click.
  *   3. review    — the day review is due (`ReviewPrompt`).
  *   4. weekly    — the weekly review is due (`WeeklyPrompt`).
- *   5. highlight — no one thing picked today, so "Next up" suggests one (`NextUpPin`).
+ *   5. highlight — no one thing picked today, so "Do next" suggests one (`DoNextPin`).
  *   6. since     — what changed since you last looked (`SinceLastLook`).
  */
 

@@ -15,7 +15,7 @@ import type { SourceIssue } from "@/lib/source-issues";
 import type { AgendaEvent, Task } from "@/lib/types";
 import { slippedTasks } from "@/lib/weekly-review";
 import { useWeeklyOpen } from "@/lib/weekly-review-state";
-import { NextUpPin, useNextUp } from "./Highlight";
+import { DoNextPin, useDoNext } from "./Highlight";
 import { ResumePrompt } from "./ResumePrompt";
 import { ReviewPrompt, useReviewPrompt } from "./ReviewPrompt";
 import { SinceLine, useSinceLastLook } from "./SinceLastLook";
@@ -53,7 +53,7 @@ export function PromptSlot({
   tasks: Task[];
   tasksLive: boolean;
   agenda: AgendaEvent[];
-  /** The calendar is live and writable, so "Next up" may name the next free stretch. */
+  /** The calendar is live and writable, so "Do next" may name the next free stretch. */
   calendarLive: boolean;
   settings: ShownSettings;
   todayIso: string;
@@ -81,7 +81,7 @@ export function PromptSlot({
   const weekly = useWeeklyPrompt({ enabled: live, day: settings.weeklyReview, todayIso, nowHour });
 
   const gap = calendarLive ? freeSpans(agenda, Math.max(nowHour, settings.dayStart), Math.min(settings.dayEnd, settings.windDown), 15)[0] ?? null : null;
-  const nextUp = useNextUp({ tasks, nowHour, windDown: settings.windDown, gap, use24 });
+  const nextUp = useDoNext({ tasks, nowHour, windDown: settings.windDown, gap, use24 });
 
   const ask = useResumeAsk();
   const resumeWants = Boolean(ask && tasks.some((t) => t.id === ask.id)) && !privacy && tasksLive;
@@ -115,7 +115,7 @@ export function PromptSlot({
       case "highlight":
         return nextUp ? (
           <div className="pslot__panel">
-            <NextUpPin
+            <DoNextPin
               next={nextUp}
               onOpen={(task, el) => {
                 const r = el.getBoundingClientRect();

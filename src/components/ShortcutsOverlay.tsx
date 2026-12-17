@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SHORTCUTS_EVENT } from "@/lib/command-menu";
 import { isHelpKey, SHORTCUTS } from "@/lib/shortcuts";
+import { useCharacterKeys } from "./SingleKeys";
 
 /**
  * `?` on every page (mounted beside the ⌘K menu in `Footline`), or "Keyboard shortcuts" in ⌘K: a
@@ -32,6 +33,7 @@ export function ShortcutsOverlay() {
 }
 
 function Sheet({ onClose }: { onClose: () => void }) {
+  const keysOn = useCharacterKeys();
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
 
@@ -73,7 +75,11 @@ function Sheet({ onClose }: { onClose: () => void }) {
             Close
           </button>
         </div>
-        <p className="cdialog__body">Single keys work while their panel has focus, never inside a text field.</p>
+        <p className="cdialog__body">
+          {keysOn
+            ? "Single keys work while their panel has focus, never inside a text field. Settings → General can turn them off."
+            : "Single-key shortcuts are off (Settings → General). ⌘K, ⌘Z, Esc and the arrows still work."}
+        </p>
         {SHORTCUTS.map((g) => (
           <section key={g.scope} className="keys__group" aria-labelledby={`keys-${g.scope}`}>
             <h3 id={`keys-${g.scope}`} className="keys__title">

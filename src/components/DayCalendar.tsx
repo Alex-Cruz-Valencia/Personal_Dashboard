@@ -7,6 +7,7 @@ import { meetingRuns, upNext, upNextKey, upNextWhen } from "@/lib/attention";
 import { endOfDayShown } from "@/lib/day-part";
 import { unanswered } from "@/lib/event-status";
 import { isTypingTarget, joinTarget } from "@/lib/meeting-link";
+import { characterKeyAllowed } from "@/lib/shortcuts";
 import { hideBanner, showBanner, useHiddenBanners } from "@/lib/banner-state";
 import { hideUpNext, showUpNext, useHiddenUpNext } from "@/lib/upnext-state";
 import { decimalHourToTimeInput, formatHour, layoutOverlaps } from "@/lib/format";
@@ -146,7 +147,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   useEffect(() => {
     if (!join) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key !== "j" || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey || ev.defaultPrevented || ev.repeat) return;
+      if (ev.key !== "j" || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey || ev.defaultPrevented || ev.repeat || !characterKeyAllowed(ev)) return;
       const target = ev.target as HTMLElement | null;
       // Inside a panel with its own keys (the day review, Clarify, Messages), J means "next" there.
       if (isTypingTarget(target) || target?.closest?.("dialog, [role='dialog'], [data-keyscope]")) return;

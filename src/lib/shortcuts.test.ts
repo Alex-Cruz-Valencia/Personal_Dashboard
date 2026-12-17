@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hintLine, isHelpKey, messageKeyAction, plainKey, reviewKeyAction, SHORTCUTS, shortcutEntries, stepIndex } from "./shortcuts";
+import { characterKeyAllowed, hintLine, isCharacterKey, isHelpKey, setCharacterKeys, messageKeyAction, plainKey, reviewKeyAction, SHORTCUTS, shortcutEntries, stepIndex } from "./shortcuts";
 
 const div = { tagName: "DIV" };
 const key = (k: string, extra: Record<string, boolean> = {}) => ({ key: k, ...extra });
@@ -98,5 +98,45 @@ describe("the table", () => {
     const ids = shortcutEntries().map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(hintLine("review")).toContain("? all keys");
+  });
+});
+
+describe("single-key shortcuts off switch (WCAG 2.1.4)", () => {
+  const k = (key: string, mods: { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {}) => ({ key, ...mods });
+  const field = { tagName: "DIV" };
+
+  it("counts printable keys without ⌘/Ctrl/Alt as character keys", () => {
+    for (const key of ["j", "Q", "?", "P", "1", "/"]) expect(isCharacterKey(k(key))).toBe(true);
+    for (const key of ["Escape", "ArrowDown", "Enter", "Tab", " "]) expect(isCharacterKey(k(key))).toBe(false);
+    expect(isCharacterKey(k("k", { metaKey: true }))).toBe(false);
+    expect(isCharacterKey(k("z", { ctrlKey: true }))).toBe(false);
+  });
+
+  it("refuses only character keys while off", () => {
+    expect(characterKeyAllowed(k("q"), false)).toBe(false);
+    expect(characterKeyAllowed(k("P", { shiftKey: true }), false)).toBe(false);
+    expect(characterKeyAllowed(k("Escape"), false)).toBe(true);
+    expect(characterKeyAllowed(k("ArrowUp"), false)).toBe(true);
+    expect(characterKeyAllowed(k("k", { metaKey: true }), false)).toBe(true);
+    expect(characterKeyAllowed(k("q"), true)).toBe(true);
+  });
+
+  it("turns off panel letters and ? but keeps arrows and Esc", () => {
+    setCharacterKeys(false);
+    try {
+      expect(plainKey(k("j"), field)).toBeNull();
+      expect(plainKey(k("ArrowDown"), field)).toBe("j");
+      expect(plainKey(k("Escape"), field)).toBe("Escape");
+      expect(isHelpKey(k("?", { shiftKey: true }), field)).toBe(false);
+    } finally {
+      setCharacterKeys(true);
+    }
+    expect(plainKey(k("j"), field)).toBe("j");
+    expect(isHelpKey(k("?", { shiftKey: true }), field)).toBe(true);
+  });
+
+  it("names only the arrows in hints while off", () => {
+    expect(hintLine("messages", false)).not.toMatch(/\bR reply\b/);
+    expect(hintLine("review", false)).toContain("↑ / ↓");
   });
 });

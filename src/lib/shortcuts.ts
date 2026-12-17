@@ -91,8 +91,9 @@ export const SHORTCUTS: ShortcutGroup[] = [
   },
 ];
 
-/** The one-line hint a panel shows under its buttons. */
-export function hintLine(scope: "review" | "messages"): string {
+/** The one-line hint a panel shows under its buttons. With single keys off, only the arrows are left to name. */
+export function hintLine(scope: "review" | "messages", keysOn = true): string {
+  if (!keysOn) return scope === "review" ? "↑ / ↓ move · Esc back · single-key shortcuts are off" : "↑ / ↓ move · single-key shortcuts are off";
   return scope === "review"
     ? "J / K move · T tomorrow · W next week · P pick · S someday · D done · E edit · ? all keys"
     : "J / K move · E open · R reply · A archive · T task · L later · ? all keys";
@@ -106,13 +107,52 @@ interface KeyLike {
   defaultPrevented?: boolean;
 }
 
+/*
+ * Single-key shortcuts off switch (WCAG 2.1.4, R26): ⚙ General → Single-key shortcuts
+ * (`settings.singleKeys`). `SingleKeysSync` (mounted by `Footline` on every page) copies the setting
+ * here, and every listener that acts on a character key asks `characterKeyAllowed` first. Keys with
+ * ⌘/Ctrl/Alt, Escape, Enter, Tab and the arrows don't count as character keys, so ⌘K, ⌘Z, Esc and
+ * arrows in menus keep working with the switch off.
+ */
+let characterKeysOn = true;
+const keyListeners = new Set<() => void>();
+
+/** Called with the page's setting; the listeners read it at key time, so a change applies at once. */
+export function setCharacterKeys(on: boolean): void {
+  if (on === characterKeysOn) return;
+  characterKeysOn = on;
+  keyListeners.forEach((l) => l());
+}
+
+/** Whether single-key shortcuts are on in this page (for hints that name keys). */
+export const characterKeysEnabled = (): boolean => characterKeysOn;
+
+/** For `useSyncExternalStore`: hints re-render when the switch changes. */
+export function subscribeCharacterKeys(cb: () => void): () => void {
+  keyListeners.add(cb);
+  return () => {
+    keyListeners.delete(cb);
+  };
+}
+
+/** A printable key (letter, digit, punctuation, "?" and ⇧P too) with no ⌘/Ctrl/Alt: what 2.1.4 covers. */
+export function isCharacterKey(e: Pick<KeyLike, "key" | "metaKey" | "ctrlKey" | "altKey">): boolean {
+  return e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey;
+}
+
+/** False only for a character key while single-key shortcuts are off. */
+export function characterKeyAllowed(e: Pick<KeyLike, "key" | "metaKey" | "ctrlKey" | "altKey">, on: boolean = characterKeysOn): boolean {
+  return on || !isCharacterKey(e);
+}
+
 /**
  * The key a panel should act on, lowercased, or null when it isn't one: a modifier is held (⌘K,
- * ⌘Z, ⇧P stay theirs; Shift alone is allowed for "?"), someone else already handled it, or focus
- * is in a text field.
+ * ⌘Z, ⇧P stay theirs; Shift alone is allowed for "?"), someone else already handled it, focus
+ * is in a text field, or it's a character key while single-key shortcuts are off.
  */
 export function plainKey(e: KeyLike, target: { tagName?: string; isContentEditable?: boolean } | null): string | null {
   if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return null;
+  if (!characterKeyAllowed(e)) return null;
   if (isTypingTarget(target)) return null;
   if (e.key === "ArrowDown") return "j";
   if (e.key === "ArrowUp") return "k";
@@ -163,7 +203,7 @@ export function stepIndex(at: number, by: 1 | -1, length: number): number {
 
 /** "?" opens the overlay: Shift+/ on most layouts, so Shift is allowed here. */
 export function isHelpKey(e: KeyLike & { shiftKey?: boolean }, target: { tagName?: string; isContentEditable?: boolean } | null): boolean {
-  return e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented && !isTypingTarget(target);
+  return e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented && !isTypingTarget(target) && characterKeyAllowed(e);
 }
 
 /** Every shortcut as one searchable line for ⌘K: "J — Skip to the next task (Day review)". */

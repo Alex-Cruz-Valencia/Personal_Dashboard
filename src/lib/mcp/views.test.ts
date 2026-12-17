@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MOCK_AGENDA, MOCK_ARC, MOCK_DAY_NOTE, MOCK_REPLIES, MOCK_TASKS, MOCK_TODAY, MOCK_USER, MOCK_WEATHER } from "../mock-data";
 import type { TrainingData } from "../health";
 import type { DashboardData } from "../types";
+import { focusView, pickDoNext } from "./focus";
 import { clarifyQueueView, healthView, messagesView, THIRD_PARTY_NOTE, todayView, tomorrowView, weekView } from "./views";
 
 function data(over: Partial<DashboardData> = {}): DashboardData {
@@ -61,7 +62,7 @@ describe("todayView", () => {
     expect(v.notes.join(" ")).toContain("Weather: not connected");
   });
 
-  it("returns today's one thing, or a reasoned Next up without one", () => {
+  it("returns today's one thing, or a reasoned Do next without one", () => {
     const tasks = [
       { id: "a", name: "Write report", priority: 2 as const, meta: "Work", due: "Today", dueHour: null, overdueDays: 2 },
       { id: "b", name: "Call back", priority: 1 as const, meta: "Home", due: "Today", dueHour: null },
@@ -78,9 +79,25 @@ describe("todayView", () => {
     const gone = todayView(data({ tasks, today, highlights: { today: { taskId: "z", name: "Done already" }, tomorrow: null } }), 21);
     expect(gone.highlight).toEqual({ id: "z", name: "Done already", onTodaysList: false });
 
-    // After wind-down there's no Next up, and sample tasks never get one.
+    // After wind-down there's no Do next, and sample tasks never get one.
     expect(todayView(data({ tasks, today: { ...today, nowHour: 22 } }), 21).nextUp).toBeNull();
     expect(todayView(data({ tasks, today, sources: { weather: "live", tasks: "mock", calendar: "live", email: "live", summary: "live" } }), 21).nextUp).toBeNull();
+  });
+
+  it("names the same task as the page's Do next and get_focus's first pick", () => {
+    const tasks = [
+      { id: "p1", name: "Priority one", priority: 1 as const, todoistPriority: 1 as const, meta: "Work", due: "Today", dueHour: null },
+      { id: "dl", name: "Deadline today", priority: 3 as const, meta: "Work", due: "Today", dueHour: null, deadline: "2026-12-04" },
+      { id: "soon", name: "Due at 10", priority: 2 as const, meta: "Home", due: "Today", dueHour: 10 },
+      { id: "late", name: "Overdue", priority: 3 as const, meta: "Home", due: "Today", dueHour: null, overdueDays: 1 },
+    ];
+    const today = { ...MOCK_TODAY, iso: "2026-12-04", nowHour: 9 };
+    for (const list of [tasks, tasks.slice(0, 3), tasks.slice(0, 2), [tasks[0], tasks[2]]]) {
+      const d = data({ tasks: list, today, agenda: [] });
+      const page = pickDoNext(list, today.iso, today.nowHour);
+      expect(page?.task.id).toBe(focusView(d, 21).focusNext[0]?.id);
+      expect(todayView(d, 21).nextUp?.id).toBe(page?.task.id);
+    }
   });
 
   it("flags a conflict until it's marked fine", () => {

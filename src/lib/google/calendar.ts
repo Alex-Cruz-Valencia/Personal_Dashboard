@@ -10,6 +10,7 @@ import type { AgendaEvent, EventDetails, EventGuest, EventKind, RsvpStatus } fro
 import { googleFetch } from "./tokens";
 import { meetingLinkOf } from "@/lib/meeting-link";
 import { selfResponse } from "@/lib/event-status";
+import { eventReminders } from "@/lib/event-alerts";
 import { colorFromHex, colorFromId, isEventColor, type EventColor } from "@/lib/event-colors";
 
 const CAL_BASE = "https://www.googleapis.com/calendar/v3";
@@ -255,10 +256,10 @@ export async function getAgenda(
     calendarIds.map((id) => fetchCalendarEvents(id, timeMin, timeMax)),
   );
 
-  const events: { calendarId: string; calendarColor?: EventColor; event: GCalEvent }[] = [];
+  const events: SourcedEvent[] = [];
   results.forEach((result, i) => {
     if (result.status === "fulfilled") {
-      for (const event of result.value) events.push({ calendarId: calendarIds[i], calendarColor: calendars[i].color, event });
+      for (const event of result.value) events.push({ calendarId: calendarIds[i], calendarColor: calendars[i].color, defaultReminders: calendars[i].defaultReminders, event });
     } else if (process.env.NODE_ENV !== "production") {
       console.warn(`[calendar] ${calendarIds[i]} → skipped:`, (result.reason as Error).message);
     }
@@ -278,6 +279,8 @@ export async function getAgenda(
 export interface SourcedEvent {
   calendarId?: string;
   calendarColor?: EventColor;
+  /** The calendar's default reminders, for events that use them (own Google connection only). */
+  defaultReminders?: number[];
   event: GCalEvent;
 }
 
@@ -290,8 +293,9 @@ export function timedEvents(events: SourcedEvent[], todayIso: string, timezone: 
       ({ event: e }) => e.status !== "cancelled" && e.start?.dateTime && e.end?.dateTime && !isSkipped(e),
     ),
   )
-    .map<AgendaEvent>(({ calendarId, calendarColor, event: e }) => {
+    .map<AgendaEvent>(({ calendarId, calendarColor, defaultReminders, event: e }) => {
       const kind = classify(e);
+      const reminders = eventReminders(e.reminders, defaultReminders);
       return {
         // Event ids are only unique within their own calendar — the real
         // calendar id (not a positional index, which shifts if discovery
@@ -305,6 +309,7 @@ export function timedEvents(events: SourcedEvent[], todayIso: string, timezone: 
         kind,
         color: eventColor(e, calendarColor),
         ...cardFields(e, kind),
+        ...(reminders.length ? { reminders } : {}),
       };
     })
     .filter((e) => e.end > e.start)
@@ -492,14 +497,11 @@ export async function getEventDetails(id: string): Promise<EventDetails> {
     }))
     .sort((a, b) => Number(b.organizer) - Number(a.organizer));
 
-  const minutes = e.reminders?.useDefault
-    ? (cal?.defaultReminders ?? [])
-    : (e.reminders?.overrides ?? []).flatMap((r) => (r.minutes == null ? [] : [r.minutes]));
 
   return {
     recurrence: describeRecurrence(rule) ?? undefined,
     guests,
-    reminders: [...minutes].sort((a, b) => a - b).map(reminderLabel),
+    reminders: eventReminders(e.reminders, cal?.defaultReminders).map(reminderLabel),
     calendar: cal?.label ?? "Calendar",
     canWrite,
     // Write access isn't enough: Google keeps the details to the organizer unless guests may edit.

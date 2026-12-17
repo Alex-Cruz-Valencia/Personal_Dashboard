@@ -179,6 +179,8 @@ export interface AgendaEvent {
    * like `free`, takes no time: out of conflicts, free gaps and booked hours (`lib/event-status.ts`).
    */
   response?: RsvpStatus;
+  /** Google reminders in minutes before the start, nearest first (`eventReminders`); event alerts use the nearest. */
+  reminders?: number[];
 
   /* ---- detail (shown in the click-to-expand card; optional) ---- */
   /** Physical location or room. */

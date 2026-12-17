@@ -213,7 +213,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
           )}
 
           {data.demo ? <DemoBanner kind={data.demo} /> : null}
-          {/* One prompt at a time (lib/prompt-slot.ts): a broken source, resume, review, weekly, Next up, since you last looked. */}
+          {/* One prompt at a time (lib/prompt-slot.ts): a broken source, resume, review, weekly, Do next, since you last looked. */}
           <PromptSlot
             issues={data.issues}
             connectError={connectError}
