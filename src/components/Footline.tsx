@@ -8,6 +8,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { CommandMenu } from "./CommandMenu";
 import { ShortcutsOverlay } from "./ShortcutsOverlay";
 import { QuickAdd } from "./QuickAdd";
+import { SingleKeysSync } from "./SingleKeys";
 import { features } from "@/lib/config";
 import "./page-shell.css";
 
@@ -33,6 +34,7 @@ export function Footline({ left, page, here, settings, shownTheme, health, stamp
   const quickAdd = features.todoist && settings.privacy !== "on";
   return (
     <footer className="footline">
+      <SingleKeysSync on={settings.singleKeys !== "off"} />
       <div>{left}</div>
       <div className="footline__right">
         <nav className="footline__links" aria-label="Legal">

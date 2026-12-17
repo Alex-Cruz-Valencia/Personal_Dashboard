@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { writePrefs } from "@/lib/prefs-cookie";
+import { characterKeyAllowed } from "@/lib/shortcuts";
 
 /**
  * Privacy mode on the client. The server already redacted the data (`lib/privacy.ts`); this only
@@ -69,7 +70,7 @@ export function PrivacyControl({ on }: { on: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       // Some keyboards and automation report "p" with Shift held, so the letter is compared either case.
       if (e.key.toUpperCase() !== PRIVACY_KEY.key || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.repeat || typing(e.target)) return;
+      if (e.repeat || typing(e.target) || !characterKeyAllowed(e)) return;
       e.preventDefault();
       setPending(true);
       toggle();

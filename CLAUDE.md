@@ -193,7 +193,7 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   `WeekStrip` for `WidgetGrid` (below).
 - **One prompt slot** (`PromptSlot.tsx`, pure `lib/prompt-slot.ts` `pickPrompt`): above the messages bar, one prompt
   at a time, in `PROMPT_ORDER`: source (`SourceNotice`) → resume (`ResumePrompt`) → review (`ReviewPrompt`) → weekly
-  (`WeeklyPrompt`) → highlight ("Next up", `NextUpPin`) → since (`SinceLastLook`). The rest wait behind a quiet "n more"
+  (`WeeklyPrompt`) → highlight ("Do next", `DoNextPin`) → since (`SinceLastLook`). The rest wait behind a quiet "n more"
   that opens them in place. Each prompt is a `use…` hook saying whether it has something (so its state keeps running
   while hidden) plus a plain view. A broken source is first, so it is never behind "n more". A new banner that wants
   the first screen joins `PROMPT_ORDER` (with a DESIGN_LOG entry), never mounts beside the slot.
@@ -359,7 +359,8 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   the same `POST /api/events`, with Undo. `TaskDetailProvider`'s `planning` prop (null unless the calendar is live and
   privacy is off) gates it. User-initiated only.
 - **Event alerts** (`EventAlerts.tsx`, `lib/event-alerts.ts`): opt-in per browser (localStorage `dashboard_alerts`, sent
-  keys in `dashboard_alerted`). Runs off the real clock in `today.timezone`, not `today.nowHour`, so `?now=` can't fire
+  keys in `dashboard_alerted`). Never for declined or unanswered (`needsAction`) events; the lead is the event's
+  nearest Google reminder within the hour (`AgendaEvent.reminders`, `eventReminders`/`alertLead`), else 10 min. Runs off the real clock in `today.timezone`, not `today.nowHour`, so `?now=` can't fire
   one. Tab must be open; hidden tabs refresh every 5 min.
 - **Focus timer** (`Focus.tsx`): local only (localStorage `dashboard_focus`), started from a task's editor ("Focus on
   this"); shows in the calendar header, as a block, and in the tab title. Writes nothing to Google or Todoist.
@@ -490,9 +491,9 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   review's end asks for today's (morning) or tomorrow's (night) one thing (`highlightChoices`, `HighlightPick`). Stored
   per date for every device (Redis `dashboard:highlight:<date>`, 3 days, or `.data/highlights.json`): task id + name only,
   never written to Todoist; Undo on every change. `DashboardData.highlights` {today, tomorrow} (privacy keeps ids, not
-  names). `HighlightPin` (picked only) sits above the list; the task menu has Make it / Clear. No pick → "Next up" in
-  the prompt slot (`NextUpPin`, `useNextUp`): `pickNextUp`/
-  `nextUpReason` beside `rankTasks` in `lib/mcp/focus.ts` (gaps over `MAX_NAMED_GAP` aren't named), hidden after
+  names). `HighlightPin` (picked only) sits above the list; the task menu has Make it / Clear. No pick → "Do next" in
+  the prompt slot (`DoNextPin`, `useDoNext`): `pickDoNext`/
+  `doNextReason` beside `rankTasks` in `lib/mcp/focus.ts` (gaps over `MAX_NAMED_GAP` aren't named), hidden after
   wind-down. It names a gap, never books one.
 - **Resume note** (`lib/resume-prompt.ts`, `ResumePrompt.tsx`, `lib/resume-note.ts`): stopping a Focus session started
   from a task, or the task menu's "Where I left off…", asks for one line saved as the description's first line behind
@@ -520,7 +521,10 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
 - **Keyboard-first** (`lib/shortcuts.ts` pure): one table (`SHORTCUTS`) drives the day review (`reviewKeyAction`), the
   open Messages card (`messageKeyAction`, `onKeyDown` on `.msgs__body`), the `?` overlay (`ShortcutsOverlay.tsx`) and ⌘K
   entries (`shortcutEntries`, `SHORTCUTS_EVENT`). Keys count only inside a focused `data-keyscope` panel, never in fields
-  or with ⌘/Ctrl/Alt (`plainKey`); a handled key calls `preventDefault`. Clarify keeps its own keys (an item's key wins
+  or with ⌘/Ctrl/Alt (`plainKey`); a handled key calls `preventDefault`. **Single-key shortcuts off** (`settings.singleKeys`,
+  `?keys=off`, WCAG 2.1.4): `SingleKeysSync` in `Footline` sets the switch; every listener acting on a character key
+  (printable, no ⌘/Ctrl/Alt, ⇧P and ? included) checks `characterKeyAllowed` first. Esc, arrows, Enter and modifier keys
+  stay. Any new single-key listener checks it too. Clarify keeps its own keys (an item's key wins
   over Skip via `defaultPrevented`). A new panel key goes in `SHORTCUTS` and its mapping function, with a test.
 
 ## Clarify

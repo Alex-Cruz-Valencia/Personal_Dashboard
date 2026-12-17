@@ -4219,7 +4219,7 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 
 /* ── TODAY'S ONE THING (2026-12-16) ─────────────────────────────────────────
    Above the task list: the Highlight picked in the Day review or the task menu,
-   or, with none, a rule-based "Next up" and why. Tokens only: the accent bar is a
+   or, with none, a rule-based "Do next" and why. Tokens only: the accent bar is a
    mark (`--accent`), text stays in the ink tokens, so every palette follows. */
 .hl {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
@@ -4340,7 +4340,7 @@ button.hl__name:hover { text-decoration: underline; text-underline-offset: 3px; 
 /* ── ONE PROMPT SLOT (2026-12-16) ──────────────────────────────────────────
    Above the calendar, one prompt at a time (`PromptSlot.tsx`, `lib/prompt-slot.ts`); the rest wait
    behind a quiet "n more" link beside it. Layout only: each prompt keeps its own styles and tokens.
-   "Next up" and the resume note were drawn inside the task card, so here they sit on a plain surface. */
+   "Do next" and the resume note were drawn inside the task card, so here they sit on a plain surface. */
 .pslot { display: grid; gap: 8px; }
 .pslot__lead { display: flex; align-items: flex-start; gap: 8px; }
 .pslot__winner { flex: 1; min-width: 0; }

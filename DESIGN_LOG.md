@@ -18,6 +18,55 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-16 — An off switch for single-key shortcuts (WCAG 2.1.4)
+
+**Problem / trigger** — Research round 2 (R26). The page answers to bare letters in many places: J joins a
+call, Q opens Quick Add, ? the shortcut list, ⇧P privacy mode, and letters in the day review, Clarify, Messages
+and the task menu. WCAG 2.1.4 (Level A) asks that character-key shortcuts can be turned off or remapped. Speech
+input users and anyone who brushes the keyboard can trigger them by accident, and ⇧P or Q firing from dictation
+is a real surprise.
+
+**Decision** — One setting, ⚙ General → Single-key shortcuts (`settings.singleKeys`, `?keys=off`, cookie, in
+the quick menu). One shared switch in `lib/shortcuts.ts`: `SingleKeysSync` (mounted by `Footline`, so every
+page) copies the setting in, and every listener that acts on a character key asks `characterKeyAllowed` first
+(`plainKey` and `isHelpKey` already do, so the review and Messages inherit it). A character key is any printable
+key without ⌘/Ctrl/Alt, so Shift+P and ? count. ⌘K, ⌘Z, Esc, Enter, Tab and the arrows in menus and panels keep
+working. Hints that name letters (`hintLine`) say only the arrows while it's off, and the ? sheet (still on ⌘K)
+says the keys are off.
+
+**Reasoning** — Off rather than remap: remapping is a settings screen per key for a one-person dashboard, and
+off is what 2.1.4's users usually want. One helper instead of a check per component, so a new listener can't
+forget the rule's definition of a character key. The flag lives client-side because the listeners run there;
+the cookie stays the source of truth like every other setting.
+
+**Alternatives considered** — Requiring a modifier for everything (breaks the Todoist-style letters the owner
+uses); off only for page-wide keys (focused-panel letters are exempt under 2.1.4, but speech input still hits
+them, so the switch covers them too).
+
+**Tradeoffs / open questions** — Default stays on: the owner relies on the letters. `aria-keyshortcuts` on a
+few buttons still names the letter while it's off.
+
+## 2026-12-16 — "Next up" becomes "Do next", ranked like get_focus
+
+**Problem / trigger** — Research round 2 (R21). The prompt slot's task suggestion was called "Next up", the
+same words the calendar uses for the next *event* (the readout, the Next up widget). Two meanings, one label.
+It also needed to be clear that the page's pick and the MCP's `get_focus` (what Claude reads) agree.
+
+**Decision** — The task suggestion is "Do next" (`DoNextPin`, `useDoNext`, `pickDoNext`, `doNextReason`). It
+is the top of `rankTasks` (`lib/mcp/focus.ts`), the same ranking `get_focus` returns as `focusNext`, and a test
+pins that the page, `get_today`'s `nextUp` and `focusNext[0]` name the same task. The calendar keeps "Next up"
+for the next event. The MCP field stays `nextUp` so existing prompts and scheduled tasks don't break; its note
+now says it's the page's Do next.
+
+**Reasoning** — A verb says it's about action ("do this"), not time ("this is coming"), which is the
+difference between the two labels. Sharing one ranking means Claude and the page never give different
+answers to "what now?".
+
+**Alternatives considered** — "Focus" (taken by the Focus timer); renaming the MCP field to `doNext` (cleaner,
+but breaks callers for a word).
+
+**Tradeoffs / open questions** — The MCP field and the UI label now differ in name.
+
 ## 2026-12-16 — Today's capacity line, from one shared duration rule
 
 **Problem / trigger** — Round 1 shipped tomorrow's load in the night review, but nothing said whether

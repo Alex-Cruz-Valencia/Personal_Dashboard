@@ -14,7 +14,7 @@ import { attachTriage, channelLabel, fromReplies, sortMessages, type Channel } f
 import { tomorrowGlance } from "../tomorrow-glance";
 import type { SourceIssue } from "../source-issues";
 import { THIRD_PARTY_NOTE } from "./note";
-import { pickNextUp } from "./focus";
+import { pickDoNext } from "./focus";
 import { resolveHighlight } from "../highlight";
 import type { AgendaEvent, ClarifyItem, DashboardData, Project, SliceSource, Task, WeekDay } from "../types";
 
@@ -74,7 +74,7 @@ export function todayView(data: DashboardData, windDown: number) {
   const free = calLive ? freeSpans(agenda, Math.max(now, data.arc.from), Math.min(data.arc.to, windDown), 30) : [];
   // The one thing picked for today; without one, the rule-based pick and why (only before wind-down).
   const picked = tasksLive ? resolveHighlight(data.highlights?.today ?? null, data.tasks) : null;
-  const nextUp = tasksLive && !picked && now < windDown ? pickNextUp(data.tasks, data.today.iso, now, free[0] ?? null) : null;
+  const nextUp = tasksLive && !picked && now < windDown ? pickDoNext(data.tasks, data.today.iso, now, free[0] ?? null) : null;
   return {
     date: data.today.iso,
     now: t(now),
@@ -106,7 +106,7 @@ export function todayView(data: DashboardData, windDown: number) {
       sourceNote(data.sources.tasks, "Today's tasks", data),
       sourceNote(data.sources.weather, "Weather", data),
       picked ? "highlight: the one thing the user picked for today (Day review or task menu). Not on today's list means done or moved." : null,
-      nextUp ? "nextUp: no one thing is picked, so this is the top-ranked task and why. A suggestion only: nothing is booked." : null,
+      nextUp ? "nextUp: no one thing is picked, so this is the page's Do next: the top of get_focus's ranking (focusNext), and why. A suggestion only: nothing is booked." : null,
       THIRD_PARTY_NOTE,
     ),
   };

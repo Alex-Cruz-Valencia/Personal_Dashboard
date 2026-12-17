@@ -16,6 +16,7 @@ import type { ClarifyItem, Project, Section } from "@/lib/types";
 import { DraftPanel } from "./ReplyQueue";
 import { type TaskFields } from "./TaskMenu";
 import { TaskComposer, type ComposerTask } from "./TaskComposer";
+import { characterKeyAllowed } from "@/lib/shortcuts";
 
 /**
  * Clarify: go through rough Inbox tasks, to-do emails and Notion in-tray notes one at a time and decide what each one
@@ -499,6 +500,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
         if (e.key === "Escape") root.current.focus({ preventScroll: true });
         return;
       }
+      if (!characterKeyAllowed(e)) return; // Esc and the arrows still work with single keys off
       const key = e.key.toLowerCase();
       if (e.key === "Escape") onExit();
       else if (key === "s" || key === "j" || e.key === "ArrowDown") {
@@ -1310,7 +1312,7 @@ function ClarifyCard({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (!el.closest?.(".clarify") || el.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!el.closest?.(".clarify") || el.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey || !characterKeyAllowed(e)) return;
       const key = e.key.toLowerCase();
       if (key === "a" && !formOpen && !confirming) {
         e.preventDefault();

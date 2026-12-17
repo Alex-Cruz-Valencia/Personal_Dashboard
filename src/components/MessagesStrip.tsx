@@ -42,7 +42,8 @@ import { reportChange, reportKept } from "@/lib/ai-feedback-client";
 import { DEFAULT_PRESET, laterToast, laterUntil, offeredPresets, presetName, returnWhen, type LaterPreset } from "@/lib/later";
 import { cancelLater, hideReply, laterReply, showReply, snoozeReply, unsnoozeReply, useHiddenReplyIds, useReturnedIds } from "@/lib/reply-state";
 import { setReviewOpen } from "@/lib/review-state";
-import { hintLine, messageKeyAction, plainKey, stepIndex } from "@/lib/shortcuts";
+import { messageKeyAction, plainKey, stepIndex } from "@/lib/shortcuts";
+import { KeysHint } from "./SingleKeys";
 import type { Theme } from "@/lib/settings";
 import { offerUndo, write } from "@/lib/undo";
 import type { AgendaEvent, Nudge, Task, Waiting } from "@/lib/types";
@@ -720,9 +721,7 @@ function MessageList({
       </ul>
       </div>
       ))}
-      <p className="msgs__keys" aria-hidden="true">
-        {hintLine("messages")}
-      </p>
+      <KeysHint scope="messages" className="msgs__keys" />
       {messages.some((m) => m.preview) ? (
         <p className="msgs__foot">Sample rows stand in for Slack, work and school until Composio is connected.</p>
       ) : null}

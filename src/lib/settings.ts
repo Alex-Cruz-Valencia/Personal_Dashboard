@@ -82,6 +82,8 @@ export type Privacy = "on" | "off";
 /** Ambient's glance line (src/lib/ambient-glance.ts): names and times, times only (no event names), or off. */
 export type AmbientGlanceChoice = "names" | "times" | "off";
 export const AMBIENT_GLANCE_CHOICES: readonly AmbientGlanceChoice[] = ["names", "times", "off"];
+/** Single-key shortcuts (J, Q, ?, ⇧P, the review and Messages letters): "off" leaves only keys with ⌘/Ctrl/Alt, Esc and arrows (WCAG 2.1.4). */
+export type SingleKeys = "on" | "off";
 
 export interface DashboardSettings {
   theme: ThemeChoice;
@@ -101,6 +103,8 @@ export interface DashboardSettings {
   tabTitle: TabTitle;
   /** The line under Ambient's clock: the next event and the needs-you count, times only, or off. */
   ambientGlance: AmbientGlanceChoice;
+  /** Character-key shortcuts on or off (`characterKeyAllowed` in `lib/shortcuts.ts`). */
+  singleKeys: SingleKeys;
   skyPart: SkyPart;
   skyWeather: SkyWeather;
   pastEvents: PastEvents;
@@ -156,6 +160,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   sourceLogos: "color",
   tabTitle: "counts",
   ambientGlance: "names",
+  singleKeys: "on",
   skyPart: "auto",
   skyWeather: "auto",
   pastEvents: "hide",
@@ -245,6 +250,7 @@ export function parseSettings(
     sourceLogos: pick(searchParams.logos, SOURCE_LOGOS, base.sourceLogos),
     tabTitle: pick(searchParams.tabtitle, TAB_TITLES, base.tabTitle),
     ambientGlance: pick(searchParams.glance, AMBIENT_GLANCE_CHOICES, base.ambientGlance),
+    singleKeys: pick(searchParams.keys, ["on", "off"], base.singleKeys),
     skyPart: pick(searchParams.skypart, ["auto", ...DAY_PARTS], base.skyPart),
     skyWeather: pick(searchParams.skyweather, ["auto", ...SKY_PICKS], base.skyWeather),
     pastEvents: pick(searchParams.past, ["hide", "show"], base.pastEvents),
@@ -326,6 +332,7 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   if (AMBIENT_GLANCE_CHOICES.includes(obj.ambientGlance as AmbientGlanceChoice)) {
     out.ambientGlance = obj.ambientGlance as AmbientGlanceChoice;
   }
+  if (obj.singleKeys === "on" || obj.singleKeys === "off") out.singleKeys = obj.singleKeys;
   if (obj.skyPart === "auto" || DAY_PARTS.includes(obj.skyPart as DayPart)) {
     out.skyPart = obj.skyPart as SkyPart;
   }

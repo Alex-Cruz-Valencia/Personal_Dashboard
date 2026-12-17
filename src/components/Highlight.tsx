@@ -3,13 +3,13 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { NO_HIGHLIGHTS, resolveHighlight, type Choice, type Highlight, type Highlights } from "@/lib/highlight";
-import { pickNextUp, type Gap } from "@/lib/mcp/focus";
+import { pickDoNext, type Gap } from "@/lib/mcp/focus";
 import type { Task } from "@/lib/types";
 import { offerUndo } from "@/lib/undo";
 
 /**
  * The day's one thing on the page: who picked what (`HighlightProvider`), the pin above the task
- * list (`HighlightPin`), the rule-based "Next up" with its reason when nothing is picked (`NextUpPin`,
+ * list (`HighlightPin`), the rule-based "Do next" with its reason when nothing is picked (`DoNextPin`,
  * shown by the prompt slot), and the
  * pick at the end of the Day review (`HighlightPick`). Every change saves for all devices through
  * `POST /api/highlight` and offers Undo. Nothing is booked on the calendar or written to Todoist.
@@ -49,7 +49,7 @@ export async function saveHighlight(date: string, next: Highlight | null, previo
 
 /**
  * Above the task list: today's one thing, once picked. A click opens the task's menu, where it can
- * be changed or cleared. With none picked, the prompt slot may suggest one instead (`NextUpPin`).
+ * be changed or cleared. With none picked, the prompt slot may suggest one instead (`DoNextPin`).
  */
 export function HighlightPin({ tasks, onOpen }: { tasks: Task[]; onOpen: (task: Task, el: HTMLElement) => void }) {
   const router = useRouter();
@@ -87,13 +87,13 @@ export function HighlightPin({ tasks, onOpen }: { tasks: Task[]; onOpen: (task: 
 }
 
 /**
- * With no one thing picked: the rule-based "Next up" (`pickNextUp`, worked out by
- * `useNextUp`) and why. A click opens the task's menu, where it can be made today's one thing.
+ * With no one thing picked: the rule-based "Do next" (`pickDoNext`, worked out by
+ * `useDoNext`) and why. A click opens the task's menu, where it can be made today's one thing.
  */
-export function NextUpPin({ next, onOpen }: { next: { task: Task; reason: string }; onOpen: (task: Task, el: HTMLElement) => void }) {
+export function DoNextPin({ next, onOpen }: { next: { task: Task; reason: string }; onOpen: (task: Task, el: HTMLElement) => void }) {
   return (
     <div className="hl">
-      <span className="hl__eyebrow">Next up</span>
+      <span className="hl__eyebrow">Do next</span>
       <button type="button" className="hl__name" onClick={(e) => onOpen(next.task, e.currentTarget)} aria-haspopup="menu">
         {next.task.name}
       </button>
@@ -103,14 +103,14 @@ export function NextUpPin({ next, onOpen }: { next: { task: Task; reason: string
 }
 
 /**
- * The "Next up" suggestion, or null: only while nothing is picked for today and before wind-down
+ * The "Do next" suggestion, or null: only while nothing is picked for today and before wind-down
  * (after it nothing points at work, like the day note). `gap` is the next free stretch on today's
  * calendar, or null when the calendar isn't live.
  */
-export function useNextUp({ tasks, nowHour, windDown, gap, use24 }: { tasks: Task[]; nowHour: number; windDown: number; gap: Gap | null; use24: boolean }): { task: Task; reason: string } | null {
+export function useDoNext({ tasks, nowHour, windDown, gap, use24 }: { tasks: Task[]; nowHour: number; windDown: number; gap: Gap | null; use24: boolean }): { task: Task; reason: string } | null {
   const { todayIso, highlights } = useHighlight();
   if (resolveHighlight(highlights.today, tasks) || nowHour >= windDown) return null;
-  return pickNextUp(tasks, todayIso, nowHour, gap, use24);
+  return pickDoNext(tasks, todayIso, nowHour, gap, use24);
 }
 
 /** The question at the end of the Day review: pick one task as the day's one thing, or leave it. */

@@ -14,7 +14,8 @@ import { revertPatch, uncompleteRequest } from "@/lib/task-undo";
 import { moveTasks, unmoveTasks } from "@/lib/task-batch";
 import type { Task, WeekDay } from "@/lib/types";
 import { offerUndo, write } from "@/lib/undo";
-import { hintLine, plainKey, reviewKeyAction } from "@/lib/shortcuts";
+import { plainKey, reviewKeyAction } from "@/lib/shortcuts";
+import { KeysHint } from "./SingleKeys";
 import { useTaskDetail } from "./TaskDetail";
 import { quickDates } from "./TaskMenu";
 import { HighlightPick } from "./Highlight";
@@ -457,9 +458,7 @@ export function DayReview({
               </button>
             </div>
 
-            <p className="clarify__keys review__keys" aria-hidden="true">
-              {hintLine("review")}
-            </p>
+            <KeysHint scope="review" className="clarify__keys review__keys" />
 
             {movable.length > 1 ? (
               <button type="button" className="tasks__add review__rest" disabled={busy} onClick={moveRest}>

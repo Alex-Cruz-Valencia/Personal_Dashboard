@@ -95,7 +95,7 @@ const sentence = (why: string) => (/^P\d$/.test(why) ? `Priority ${why.slice(1)}
  * whether it fits the next free stretch ("Deadline today · fits the 45-min gap"). The gap is
  * only ever named, never booked.
  */
-export function nextUpReason(task: Task, todayIso: string, nowHour: number, gap: Gap | null = null, use24 = false): string {
+export function doNextReason(task: Task, todayIso: string, nowHour: number, gap: Gap | null = null, use24 = false): string {
   const [ranked] = rankTasks([task], todayIso, nowHour);
   const parts = [sentence(ranked.why[0])];
   if (gap && ranked.minutes <= gap.minutes && gap.minutes <= MAX_NAMED_GAP) {
@@ -106,12 +106,12 @@ export function nextUpReason(task: Task, todayIso: string, nowHour: number, gap:
   return parts.join(" · ");
 }
 
-/** The single "Next up" task when no Highlight is picked: the top of `rankTasks`, with its reason. */
-export function pickNextUp(tasks: Task[], todayIso: string, nowHour: number, gap: Gap | null = null, use24 = false): { task: Task; reason: string } | null {
+/** The single "Do next" task when no Highlight is picked: the top of `rankTasks`, with its reason. */
+export function pickDoNext(tasks: Task[], todayIso: string, nowHour: number, gap: Gap | null = null, use24 = false): { task: Task; reason: string } | null {
   const withId = tasks.filter((x) => x.id);
   const [top] = rankTasks(withId, todayIso, nowHour);
   const task = top && withId.find((x) => x.id === top.id);
-  return task ? { task, reason: nextUpReason(task, todayIso, nowHour, gap, use24) } : null;
+  return task ? { task, reason: doNextReason(task, todayIso, nowHour, gap, use24) } : null;
 }
 
 /** The highest-ranked tasks that fit, in order, within `minutes`. Skips one too long and keeps looking. */

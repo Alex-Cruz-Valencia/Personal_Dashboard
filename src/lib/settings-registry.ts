@@ -94,6 +94,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { kind: "hour", section: "general", key: "weatherStart", params: ["weatherStart"], label: "Weather starts", description: "Where the hourly weather curve begins; early hours are rarely worth showing.", pages: DAY, min: () => 0, max: () => 24 },
   { kind: "hour", section: "general", key: "windDown", params: ["windDown"], label: "Wind down at", description: "From this hour the day note suggests winding down and nothing points at work. 24 is never.", pages: DAY, min: () => 0, max: () => 24 },
   { kind: "choice", section: "general", key: "weeklyReview", params: ["weekly"], label: "Weekly review", description: "When a quiet prompt offers to close out the week: done, slipped, next week, Inbox. ⌘K opens it any time.", pages: DAY, options: [["fri", "Friday afternoon"], ["sun", "Sunday afternoon"], ["off", "Off"]] },
+  { kind: "choice", section: "general", key: "singleKeys", params: ["keys"], label: "Single-key shortcuts", description: "Letter keys like J, Q, ? and ⇧P, and the letters in the day review, Clarify, Messages and the task menu. Turn them off if you use speech input or press keys by accident; ⌘K, ⌘Z, Esc and the arrows keep working.", pages: BOTH, quick: true, options: [["on", "On"], ["off", "Off"]] },
   { kind: "choice", section: "general", key: "density", params: ["density"], label: "Density", description: "Focused hides lower-priority tasks so the list stays short.", pages: DAY, quick: true, options: [["comfortable", "Comfortable"], ["focused", "Focused"]] },
 
   // Appearance
@@ -143,7 +144,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // Calendar
   { kind: "choice", section: "calendar", key: "pastEvents", params: ["past"], label: "Past events", description: "Tuck away events more than about an hour past, or keep the whole day.", pages: DAY, options: [["hide", "Tuck away"], ["show", "Show"]] },
-  { kind: "custom", section: "calendar", id: "alerts", keys: [], params: [], label: "Event alerts", description: "A notification before each event while this tab is open. Saved in this browser.", pages: DAY },
+  { kind: "custom", section: "calendar", id: "alerts", keys: [], params: [], label: "Event alerts", description: "A notification before each event you're going to, at its own Google reminder if it has one within the hour, else 10 min before. Skips events you declined or haven't answered. Only while this tab is open; saved in this browser.", pages: DAY },
   { kind: "custom", section: "calendar", id: "split", keys: ["split"], params: ["split"], label: "Calendar width", description: "The calendar's share of the row beside your tasks. Drag the gap between them on My day to change it.", pages: DAY },
 
   // Privacy
