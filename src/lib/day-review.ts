@@ -1,6 +1,6 @@
 /** Who the day review covers and when. Pure, so it can be tested without a page. */
 
-import { DEFAULT_TASK_MINUTES } from "./plan";
+import { DEFAULT_TASK_MINUTES } from "./task-minutes";
 import type { Task, WeekDay } from "./types";
 import { isHeavy } from "./heavy-day";
 

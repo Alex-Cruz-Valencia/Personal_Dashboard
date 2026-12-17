@@ -11,7 +11,8 @@
  */
 
 import { formatHour } from "./format";
-import { buildPlan, minutesLabel, taskMinutes } from "./plan";
+import { buildPlan, minutesLabel } from "./plan";
+import { taskMinutes } from "./task-minutes";
 import type { NoteStyle } from "./settings";
 import type { AgendaEvent, Task } from "./types";
 

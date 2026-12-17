@@ -8,12 +8,11 @@
  * Times are decimal hours in the viewer's local day, like everywhere else.
  */
 
+import { taskMinutes } from "./task-minutes";
 import type { AgendaEvent, Priority, Task } from "./types";
 
 /** Gaps shorter than this aren't worth planning into. */
 export const MIN_GAP_MINUTES = 20;
-/** Assumed length of a task that has no Todoist duration set. */
-export const DEFAULT_TASK_MINUTES = 30;
 /** At most this many suggestions per gap — a nudge, not a to-do dump. */
 const MAX_PER_GAP = 3;
 /** Slots start on a 5-minute grid. */
@@ -84,10 +83,6 @@ export interface Plan {
   freeMinutes: number;
   /** True once the planning window (now → dayEnd) is empty. */
   dayOver: boolean;
-}
-
-export function taskMinutes(t: Pick<Task, "durationMinutes">): number {
-  return t.durationMinutes && t.durationMinutes > 0 ? t.durationMinutes : DEFAULT_TASK_MINUTES;
 }
 
 const PRIORITY_RANK: Record<Priority, number> = { 1: 0, 2: 1, 3: 2 };

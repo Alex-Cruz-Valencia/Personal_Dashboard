@@ -9,11 +9,10 @@ import { buildAttention, freeSpans, upNext } from "../attention";
 import { formatHour } from "../format";
 import { attachTriage, channelLabel, fromReplies, sortByUrgency } from "../messages";
 import type { AgendaEvent, DashboardData, Task } from "../types";
+import { DEFAULT_TASK_MINUTES, taskMinutes } from "../task-minutes";
 import { THIRD_PARTY_NOTE } from "./note";
 
 const t = (h: number) => formatHour(h, false);
-/** A task with no planned time is counted as half an hour. */
-export const DEFAULT_TASK_MINUTES = 30;
 
 export interface RankedTask {
   id?: string;
@@ -69,7 +68,7 @@ export function rankTasks(tasks: Task[], todayIso: string, nowHour: number): Ran
         ...(x.id ? { id: x.id } : {}),
         name: x.name,
         project: x.section ? `${x.meta} / ${x.section}` : x.meta,
-        minutes: x.durationMinutes ?? DEFAULT_TASK_MINUTES,
+        minutes: taskMinutes(x),
         score,
         why: why.length ? why : ["due today"],
       };
