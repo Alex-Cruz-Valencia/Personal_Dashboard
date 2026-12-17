@@ -116,6 +116,7 @@ activity sources remains future work.
 
 | ID | Item | PR | Date |
 | --- | --- | --- | --- |
+| — | Safe to adopt: no owner name in the MCP, CI on every PR, CHANGELOG, version in Settings, SECURITY.md, issue forms | #174 | 2026-12-16 |
 | B-19 | Docker release workflow (`release-image.yml`); `v0.1.0` published to GHCR, pullable without sign-in | #169 | 2026-12-16 |
 | — | Docker image and Compose; Deploy button sets up Redis (release workflow came in #169) | #168 | 2026-12-16 |
 | — | Connect Google only behind a sign-in; optional built-in login | #167 | 2026-12-16 |
