@@ -18,6 +18,48 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-16 — One prompt slot above the calendar (research round 2, #1)
+
+**Problem / trigger** — Round 2's researchers counted four to seven prompts competing for the first screen:
+`SourceNotice`, `SinceLastLook`, the day and weekly review banners above the messages bar, then the resume note,
+the "Next up" pin and the Overdue group inside the task card, plus the overdue chip in its header. Each was
+reasonable alone; together they pushed the calendar and the first task rows down, against "nothing decorative may
+push actionable content off the first screen". Overdue was said three times (chip, morning banner, group).
+
+**Decision** — One slot above the messages bar (`PromptSlot.tsx`) shows one prompt; the others wait behind a quiet
+"n more" pill beside it that opens them in place. The pure `pickPrompt()` (`lib/prompt-slot.ts`) takes which prompts
+have something to say and returns the winner, in this order:
+
+1. **Broken source** (`SourceNotice`, incl. Google's sign-in ending): something on the page is wrong or about to be.
+2. **Resume note** ("Where did you leave it?"): only ever asked right after the user's own click (stopping Focus, or
+   the task menu), so it answers that click.
+3. **Day review due**, then 4. **weekly review due**: a decision the user owes the day.
+5. **No one thing picked**: "Next up" suggests one (moved out of the task card into the slot; a picked one thing
+   stays in the card, since it's part of the list, not a prompt).
+6. **Since you last looked**: informational, and dismissible.
+
+R2 folds in: while the task card's Overdue group shows, the header's `OverdueChip` and the morning review banner
+("3 tasks are overdue") stand down, so overdue is said once, in the group, whose "One by one" opens the same review.
+They still show when Focused view hides every late row.
+
+**Reasoning** — A ladder makes the pile-up a rule rather than a judgment each new feature has to make, and keeps the
+first screen's height predictable. The source notice leads because a failure explains everything below it and must
+never hide behind "n more" (the report's main risk). Each prompt became a hook ("do I have something?") plus a plain
+view, so state like the since-last-look snapshot and the weekly review's ⌘K listener keeps running while another
+prompt wins.
+
+**Alternatives considered** — The report's order put the resume note fourth, after the review and Next up. Next up is
+present almost all day, so the note would nearly always open collapsed behind "n more" just after the user asked
+for it (stopping Focus); it moved up to second. Showing the source notice *beside* a winner (two items) was weighed and
+dropped: it breaks the one-prompt rule, and sources are first anyway. Hiding the losers outright (no "n more") would
+lose the weekly review on a day with a broken source.
+
+**Tradeoffs / open questions** — A long-lived broken optional source (say Hevy) keeps the review behind "n more" until
+it's fixed or switched off in Connections. The slot sits above the messages bar, where the banners already were,
+not directly above the calendar. R56's above-the-fold check (calendar and first task rows on screen at laptop and
+phone sizes) needs a browser test runner; the repo has no Playwright, so it was left out rather than adding a
+framework for one test (BACKLOG).
+
 ## 2026-12-16 — Reschedule all holds stuck tasks back, and moves the rest in one batch
 
 **Problem / trigger** — The overdue group's "Reschedule all to today" moved every late task, including ones

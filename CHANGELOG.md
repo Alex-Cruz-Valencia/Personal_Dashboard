@@ -19,6 +19,9 @@ When you open a pull request, add a line under **Unreleased** if people running 
 
 ### Changed
 
+- My day shows one prompt at a time above the messages bar (a failed source, the resume note, the day or weekly
+  review, "Next up", or what changed since you last looked), with a quiet "n more" for the rest. "Next up" moves
+  there from the task card. While the Overdue group shows, the overdue chip and the morning review banner stand down.
 - The dashboard MCP's instructions and tool descriptions say "the user" instead of a hard-coded name, so a
   self-hosted copy doesn't tell Claude someone else's name.
 - Every doc brought in line with the code; the settings table in `docs/REFERENCE.md` is generated from the settings

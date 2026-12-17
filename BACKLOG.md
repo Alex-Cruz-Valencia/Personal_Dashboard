@@ -23,6 +23,13 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
+### B-21. An above-the-fold check for the first screen
+- **What:** a browser test (Playwright or similar) that loads My day at a laptop size and a phone size and asserts the
+  calendar and the first task rows sit above the fold, so a new prompt can't push them off again (round 2, R56).
+- **Why not yet:** the repo has no browser test runner; the prompt slot (DESIGN_LOG, "One prompt slot") fixes today's
+  pile-up, and adding a framework for one test was left for its own change. It also needs fixed data to measure.
+- **Impact / effort:** Medium / M
+
 ### B-20. Clarify: what the Saturday session left
 - **Open decisions:** drafts and trash on work/school mail (the hard no-send rule keeps Composio drafts out;
   those inboxes archive only), whether the to-do label has the same name in every inbox, and whether
