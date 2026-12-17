@@ -1,4 +1,4 @@
-# Morning Dashboard
+# Personal Dashboard
 
 One page for the day: your calendar beside your tasks, the weather, and the messages that need you.
 Built to be glanced at over coffee and acted on without opening five apps.

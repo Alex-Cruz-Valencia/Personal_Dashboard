@@ -1,3 +1,4 @@
+import { Brand } from "./Brand";
 import { Fragment } from "react";
 import { DemoBanner, SetupHint } from "./SetupHint";
 import { setupStage } from "@/lib/setup-stage";
@@ -177,6 +178,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
           ) : null}
           <div className="dashboard-shell">
           <div className="dashboard-content">
+          <Brand />
           {settings.topRow !== "classic" ? (
             <TopUnified data={data} settings={settings} theme={settings.theme} frozen={frozen} />
           ) : (

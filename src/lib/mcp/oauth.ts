@@ -65,7 +65,7 @@ export function protectedResourceMetadata(s: OAuthSettings) {
     authorization_servers: [s.issuer],
     bearer_methods_supported: ["header"],
     scopes_supported: ["dashboard.read"],
-    resource_name: "Morning dashboard",
+    resource_name: "Personal Dashboard",
   };
 }
 

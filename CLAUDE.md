@@ -275,6 +275,9 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   from `simpleOutlook`), "brief" (up to four lines from `briefLines()`, `lib/weather-brief.ts`, fed by optional
   `Weather` fields from `restOfToday()` in `open-meteo.ts`), or "classic" (`HelloCard` + `WeatherCard`). `?now=14.5`
   previews another hour.
+- **Logo** (2026-12-17): `Brand.tsx` ("Horizon tile" mark + "Personal Dashboard" wordmark, token colors) is
+  the first row of My day's `.dashboard-content`; `src/app/icon.svg` is the tab icon (own light/dark colors).
+  The product name is "Personal Dashboard"; the old name survives only where it refers to the design file.
 - **Source logos** (`SourceMark.tsx`): 14px Todoist / Google Calendar logos (`public/icons/`) before the task and
   calendar headings; ⚙ Source logos (`settings.sourceLogos`, `?logos=off`) → `data-logos` hides them.
 - **List rows:** replies share one row style (`--row-hover` / `--row-lift`, no dividers, neutral hover, never a colored

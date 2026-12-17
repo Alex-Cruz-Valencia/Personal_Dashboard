@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { config } from "@/lib/config";
 import { oauthConfig, readPending } from "@/lib/mcp/oauth-store";
 
-export const metadata: Metadata = { title: "Allow Claude · Morning Dashboard", robots: { index: false } };
+export const metadata: Metadata = { title: "Allow Claude · Personal Dashboard", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 /**
@@ -30,7 +30,7 @@ export default async function ApprovePage({ searchParams }: PageProps<"/mcp/appr
       {pending && req ? (
         <>
           <p>
-            Claude chat ({new URL(pending.redirectUri).host}) is asking to connect to your morning dashboard. It will be able to read
+            Claude chat ({new URL(pending.redirectUri).host}) is asking to connect to your Personal Dashboard. It will be able to read
             today, messages with their AI summaries, the week ahead, tomorrow and training.
           </p>
           <ul>

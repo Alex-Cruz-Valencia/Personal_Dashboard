@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    .i{stroke:#24262A}.a{stroke:#4F725C}.s{fill:#EE9A2E}
+    @media (prefers-color-scheme: dark){.i{stroke:#EEEAE0}.a{stroke:#4DC3C4}.s{fill:#D9A445}}
+  </style>
+  <rect class="i" x="5" y="5" width="38" height="38" rx="9" stroke-width="3.5"/>
+  <path class="s" d="M15 29A9 9 0 0 1 33 29Z"/>
+  <path class="i" d="M10 29H38" stroke-width="3.5"/>
+  <path class="a" d="M13 35H19M23 35H33" stroke-width="3.5"/>
+</svg>

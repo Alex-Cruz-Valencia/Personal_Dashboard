@@ -18,6 +18,35 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-17 — A logo, and the name "Personal Dashboard"
+
+**Problem / trigger** — The page had no identity of its own: no logo, a generic browser-tab
+icon, and a name ("Morning Dashboard") left over from the original design file, though the page
+now covers the whole day, work and school messages, and Health.
+
+**Decision** — A mark called "Horizon tile": a rounded square holding a half-risen sun over a
+horizon, with a short two-segment timeline beneath it. It sits with the wordmark "Personal
+**Dashboard**" in a slim row above My day's top card, and is the tab icon (`src/app/icon.svg`).
+The product name becomes "Personal Dashboard" in tab titles, the legal pages, the MCP consent
+screen and the README.
+
+**Reasoning** — Picked from six concepts on a design canvas (horizon, day arc, task ring, panels,
+M monogram, sun clock), narrowed to Horizon and Panels, then to the framed Horizon. The sun and
+timeline say "your day" without being tied to mornings; the tile frame keeps a recognizable shape
+at 16px, where the open horizon thinned out. It's drawn from page tokens (ink, accent, the amber
+marker), so light, Desert clay and dark each get a matching version from one drawing; the tab
+icon follows the system's light/dark setting.
+
+**Alternatives considered** — Panels (a grid of cards with a sun) read as "an app" but generic;
+"Panels + sunrise" combined both but was busier at small sizes. A logo inside the top card was
+rejected because the top card can switch to a classic layout and wears sky art behind it. Bringing
+back the archived icon rail to host the logo was more chrome than the job needed.
+
+**Tradeoffs / open questions** — The row adds about 40px above the top card on My day; nothing
+actionable moves off a laptop's first screen. Health keeps its "← My day" title and shows no logo.
+Code comments still name the original "Morning Dashboard v2" design file, which is history, not
+branding.
+
 ## 2026-12-17 — Vercel builds main only
 
 **Problem / trigger** — Round 2 hit Vercel's Hobby limit (100 deployments a day) twice. Every push to any pull

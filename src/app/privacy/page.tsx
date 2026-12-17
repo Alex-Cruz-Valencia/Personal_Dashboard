@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "Privacy · Morning Dashboard" };
+export const metadata: Metadata = { title: "Privacy · Personal Dashboard" };
 
 export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy" updated="December 16, 2026">
-      <p>Morning Dashboard is software you run yourself. Nobody else operates a server for it, so no company or maintainer receives your data. This page describes what your copy reads, keeps and sends.</p>
+      <p>Personal Dashboard is software you run yourself. Nobody else operates a server for it, so no company or maintainer receives your data. This page describes what your copy reads, keeps and sends.</p>
       <h2>What the dashboard reads</h2>
       <p>Only the services you connect, using keys added to your own deployment:</p>
       <ul>
