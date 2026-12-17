@@ -474,6 +474,11 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   `RESUME_MARK` (`withResumeNote`, `resumeNoteOf`) via PATCH, with undo; Skip/Esc writes nothing; the row shows it
   (`.task__resume`). **Done today:** `getDoneToday` (`pickDoneToday`, `lib/done-today.ts`) → `DashboardData.doneToday`
   (privacy keeps the count, not names): the footer's "N done today" list and the night review's opening.
+- **Durations and capacity:** every "how long is this task" reads `taskMinutes`/`DEFAULT_TASK_MINUTES` (30) from
+  `lib/task-minutes.ts`; never redefine the default. `capacityLine` (`lib/capacity.ts`, pure) is the task card
+  footer's faint "3h free before wind-down · ~4h planned, 2 without a duration": `freeSpans` now → wind-down,
+  open tasks minus those blocked on the calendar; only when tasks and calendar are live, none from wind-down
+  on. Informs only: no color for "over", never suggests or books.
 - **Day review** (`DayReview.tsx`, `ReviewPrompt.tsx`, `lib/day-review.ts`, `lib/review-state.ts`): takes over the task
   card. Before `settings.windDown` it's "morning" (overdue, Today first); from then "night" (all open tasks, Tomorrow
   first, plus tomorrow's load: `tomorrowLoad`/`loadLine`, heavy makes Next week primary). Opened by the banner or the

@@ -4196,6 +4196,11 @@ button.settings__all { gap: 8px; padding: 0; border: 0; background: none; font-f
 .resume__input { flex: 1; min-width: 0; }
 .tasks__adds .tasks__done { margin-left: auto; color: var(--ink-faint); font-weight: 500; }
 .tasks__adds .tasks__done + .tasks__clarify { margin-left: 0; }
+/* Today's capacity (lib/capacity.ts): one faint line under the footer's buttons. Informs only, so no
+   color beyond the faint ink, whatever the numbers say. */
+.tasks__adds:has(.tasks__capacity) { flex-wrap: wrap; row-gap: 2px; }
+.tasks__capacity { flex-basis: 100%; margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.widget[data-form~="short"] .tasks__capacity { display: none; }
 .tasks__donelist, .review__today-list { list-style: none; margin: 4px 0 0; padding: 8px 24px 4px; display: grid; gap: 4px; }
 .tasks__donelist { border-top: 1px solid var(--line); }
 .tasks__doneitem, .review__today-list li { display: flex; gap: 12px; justify-content: space-between; font-size: 13px; color: var(--ink-soft); }

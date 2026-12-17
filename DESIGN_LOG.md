@@ -18,6 +18,37 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-16 — Today's capacity line, from one shared duration rule
+
+**Problem / trigger** — Round 1 shipped tomorrow's load in the night review, but nothing said whether
+*today* fits: a full Today list next to a full calendar looked the same as a light one. Research round 2
+(R3) also found the "a task with no duration counts as 30 min" rule defined three times (`plan.ts`,
+`deadline-risk.ts`, `mcp/focus.ts`), agreeing today but free to drift. This reverses the earlier "Decided
+against" note in BACKLOG (it argued the value was in placing tasks; the owner doesn't time-block, so placing
+isn't on offer, and a plain comparison is the nudge that's left).
+
+**Decision** — `lib/task-minutes.ts` holds `DEFAULT_TASK_MINUTES`, `taskMinutes` and `hasEstimate`; every
+place that turns tasks into time imports it. Pure `capacityLine(agenda, tasks, nowHour, windDown)` in
+`lib/capacity.ts` writes one line, e.g. "1h 30m free before wind-down · ~2h 30m planned, 5 without a
+duration". Free time is `freeSpans` from now to `settings.windDown` (so free events, unanswered invites and
+all-day events hold no time, like everywhere else). Planned is today's open tasks as the card lists them,
+late ones included, minus any already blocked on the calendar (their time is already busy). It sits as a
+faint second line in the task card's footer (`.tasks__capacity`, `--ink-faint`), only when both tasks and
+calendar are live, and is gone from wind-down on.
+
+**Reasoning** — A footer line, not a banner: another session is collapsing the prompts above the calendar
+into one slot, and this informs rather than asks. "~" and the count of tasks without a duration say how much
+of the number is a guess, which is the planning fallacy's whole point. No color for "over": the line
+compares, it doesn't judge, and the owner prefers nudges to alarms.
+
+**Alternatives considered** — A bar or gauge (more visual weight than the information deserves); a warning
+color when planned > free (reads as an alarm); suggesting which tasks to drop or where to put them (that's
+time-blocking); counting tasks already on the calendar (double-counts their time).
+
+**Tradeoffs / open questions** — The number is only as good as the durations; most tasks have none, so it
+is mostly "count × 30 min". Gaps under a few minutes still count as free, matching deadlines-at-risk's
+`freeMinutesByDay`. Shown in privacy mode too (it carries no names).
+
 ## 2026-12-16 — Docs pass: CLAUDE.md keeps rules, the history moves here
 
 **Problem.** About twenty pull requests landed in one afternoon from parallel sessions, each adding its own
