@@ -108,9 +108,6 @@ objectives shown above the week strip. Effort M. Rank: after a few weeks of real
 
 ## Decided against for now
 
-- **A "does today fit" capacity line (from B-3).** Knowing whether there's enough time rarely changes
-  anything; the value is in placing tasks. Dropped before building.
-
 - **Finances as a data source.** More to look at, when the real problem is deciding what to do with
   what's already here. (Slack was on this line too; it came in through Composio with Messages, #98,
   because work conversations there were the thing being missed.)

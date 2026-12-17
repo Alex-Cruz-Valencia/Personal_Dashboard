@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { decimalHourToTimeInput, formatHour } from "@/lib/format";
-import { buildPlan, minutesLabel, plannableTasks, taskMinutes, type ScheduledTask } from "@/lib/plan";
+import { buildPlan, minutesLabel, plannableTasks, type ScheduledTask } from "@/lib/plan";
+import { taskMinutes } from "@/lib/task-minutes";
 import type { ScheduleSuggestion } from "@/lib/llm/schedule-validate";
 import type { DashboardSettings } from "@/lib/settings";
 import { use24Hour } from "@/lib/settings";

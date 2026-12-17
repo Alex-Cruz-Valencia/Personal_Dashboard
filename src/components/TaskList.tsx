@@ -37,6 +37,7 @@ import { SourceMark } from "./SourceMark";
 import { usePrivacy } from "./Privacy";
 import { resumeNoteOf } from "@/lib/resume-note";
 import { doneTodayLabel, type DoneTask } from "@/lib/done-today";
+import { capacityLine } from "@/lib/capacity";
 
 interface TaskListProps {
   /** Extra controls in the header (PROTOTYPE: the overdue chip). */
@@ -70,9 +71,11 @@ interface TaskListProps {
   doneToday?: DoneTask[] | null;
   /** Deadlines at risk (`deadlineRisk`): their rows get a quiet "at risk" with the reason. */
   risks?: DeadlineRisk[];
+  /** Today's calendar is live, so the footer can say how the day's free time compares with the tasks. */
+  calendarLive?: boolean;
 }
 
-export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, forecast, week = null, agenda, canPlan, doneToday = null, risks = [] }: TaskListProps) {
+export function TaskList({ headExtra = null, tasks, error: loadError = null, asOf = null, timezone, settings, source, ai = false, clarifyCount = null, todayIso, nowHour, tomorrow, forecast, week = null, agenda, canPlan, doneToday = null, risks = [], calendarLive = false }: TaskListProps) {
   const router = useRouter();
   const { openMenu, isSelected } = useTaskDetail();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -98,6 +101,11 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
   // Late tasks get their own group above today's, oldest first (Todoist's Today view does the same).
   const { overdue: lateRows, today: todayRows } = splitOverdue(rows);
   const [lateOpen, setLateOpen] = useState(true);
+  // Free time before wind-down beside today's tasks: informs only, and only from live reads.
+  const capacity = source === "live" && calendarLive
+    ? capacityLine(agenda, tasks.filter((t) => !(t.id && done.has(t.id))), nowHour, settings.windDown)
+    : null;
+  const capacityNote = capacity ? <p className="tasks__capacity" title={capacity.title}>{capacity.text}</p> : null;
   const [moving, setMoving] = useState(false);
 
   // Restore the group's open state after hydration (localStorage doesn't exist on the server).
@@ -501,8 +509,8 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
           </ul>
         ) : null}
       </div>
-      {/* Privacy mode: nothing to add or sort here, just the list as it stands. */}
-      {privacy ? null : <div className="tasks__adds">
+      {/* Privacy mode: nothing to add or sort here, just the list as it stands (the capacity line has no names). */}
+      {privacy ? (capacityNote ? <div className="tasks__adds">{capacityNote}</div> : null) : <div className="tasks__adds">
         <AddTask theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} />
         {ai && source === "live" ? <RambleButton theme={settings.theme} todayIso={todayIso} onAdded={() => router.refresh()} /> : null}
         {doneLabel ? (
@@ -515,6 +523,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
             Clarify
           </button>
         ) : null}
+        {capacityNote}
       </div>}
     </section>
   );

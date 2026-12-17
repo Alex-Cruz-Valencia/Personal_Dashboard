@@ -5,12 +5,11 @@
  */
 
 import { freeSpans } from "./attention";
+import { taskMinutes } from "./task-minutes";
 import type { AgendaEvent, Task, WeekDay } from "./types";
 
 /** Deadlines this many days out (today = 0) or sooner are checked. */
 export const RISK_DAYS = 2;
-/** Work assumed for a task with no duration set. */
-export const DEFAULT_TASK_MINUTES = 30;
 
 export interface DeadlineRisk {
   task: Task;
@@ -106,7 +105,7 @@ export function deadlineRisk(
     }
 
     if (!free) continue;
-    const work = task.durationMinutes && task.durationMinutes > 0 ? task.durationMinutes : DEFAULT_TASK_MINUTES;
+    const work = taskMinutes(task);
     let room = 0;
     let known = true;
     for (let d = 0; d <= daysLeft; d++) {
