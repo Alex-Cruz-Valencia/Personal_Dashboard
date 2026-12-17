@@ -188,6 +188,8 @@ export function mcpStatus(input: {
 }
 
 export interface VersionInfo {
+  /** The release version from package.json ("0.1.0"), or null when not passed. */
+  app: string | null;
   /** Short commit, or null when running locally. */
   commit: string | null;
   /** "production", "preview", or "local". */
@@ -196,12 +198,13 @@ export interface VersionInfo {
   url: string | null;
 }
 
-export function versionInfo(env: Record<string, string | undefined>): VersionInfo {
+export function versionInfo(env: Record<string, string | undefined>, app: string | null = null): VersionInfo {
   const sha = env.VERCEL_GIT_COMMIT_SHA;
-  if (!sha) return { commit: null, env: "local", message: null, url: null };
+  if (!sha) return { app, commit: null, env: "local", message: null, url: null };
   const owner = env.VERCEL_GIT_REPO_OWNER;
   const slug = env.VERCEL_GIT_REPO_SLUG;
   return {
+    app,
     commit: sha.slice(0, 7),
     env: env.VERCEL_ENV ?? "deployed",
     message: env.VERCEL_GIT_COMMIT_MESSAGE?.split("\n")[0].slice(0, 120) ?? null,

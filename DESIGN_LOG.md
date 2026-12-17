@@ -60,6 +60,34 @@ not directly above the calendar. R56's above-the-fold check (calendar and first 
 phone sizes) needs a browser test runner; the repo has no Playwright, so it was left out rather than adding a
 framework for one test (BACKLOG).
 
+## 2026-12-16 — Safe to adopt: no owner name, CI, a changelog, a version you can see
+
+**Problem.** The repo is public and has a release image, but a self-hoster's Claude was told it served
+"Alex's morning dashboard" (the MCP instructions and the `get_messages` description), nothing checked pull
+requests (only the release workflow existed, so a contributor could weaken the never-send check unnoticed),
+and there was no changelog or visible version, so an upgrade was guesswork.
+
+**Decision.**
+- The MCP text says "the user". Test fixtures that used the owner's first name use invented names.
+- `.github/workflows/ci.yml` runs on every pull request and push to `main`: `npm ci`, the never-send check
+  as its own step, ESLint, `next typegen` + `tsc --noEmit`, `npm test`. No secrets, no deploy.
+- `CHANGELOG.md` (Keep a Changelog) from v0.1.0; Settings → About & advanced shows `v<package.json version>`
+  before the commit (`lib/app-version.ts`, imported from server code only so package.json stays out of the
+  browser bundle). `SECURITY.md` points to GitHub's private advisory form; issue forms for bugs and ideas, with
+  blank issues off.
+
+**Reasoning.** Claude already knows who it's talking to, so a name in the server's instructions adds nothing,
+and a `DASHBOARD_OWNER_NAME` env would be one more thing to set for no gain (`DASHBOARD_USER_NAME` already names
+the greeting). The never-send check runs before lint and build locally, but only CI makes it hold for someone
+else's pull request. The version comes from package.json because that's what release tags and image tags follow.
+
+**Alternatives considered.** An update check against GitHub releases: left out; it would be the dashboard's
+first call home, and the changelog plus image tags say what's new without it. A build matrix (several Node
+versions): the Dockerfile pins Node 24, so CI uses 24 only.
+
+**Tradeoffs / open questions.** The version only moves when someone bumps package.json before tagging
+(SETUP's release steps now say so). CI doesn't run `next build`; the Vercel preview covers that.
+
 ## 2026-12-16 — Messages: People above Updates, with counts (R39)
 
 **Problem.** Messages shows every inbox conversation, newest first, by rule: nothing is curated away. With

@@ -4,6 +4,7 @@
  * (what's missing, why, how to fix it) that the page shows and the server logs.
  */
 
+import { APP_VERSION } from "./app-version";
 import "server-only";
 import { getDaySummary } from "./anthropic/summary";
 import { sampleClarifyItems } from "./clarify-sample";
@@ -524,6 +525,6 @@ function connectionsView(issues: SourceIssue[], off: readonly ConnectionKey[], l
       chat: { configured: Boolean(oauthConfig()), since: grant?.createdAt ?? null },
     }),
     storage: { kind: mcpStoreKind(), problem: storeIssue ? `${storeIssue.what}: ${storeIssue.reason}` : null },
-    version: versionInfo(process.env),
+    version: versionInfo(process.env, APP_VERSION),
   };
 }
