@@ -43,6 +43,7 @@ import { WidgetGrid } from "./WidgetGrid";
 import { CalendarWidget } from "./CalendarWidget";
 import { FocusGlance, InboxGlance, NextUpGlance, WeatherGlance } from "./GlanceWidgets";
 import { PrivacyControl, PrivacyProvider } from "./Privacy";
+import { SharedSeed } from "./SharedSeed";
 
 interface DashboardProps {
   data: DashboardData;
@@ -138,6 +139,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
   );
   return (
     <PrivacyProvider on={privacy}>
+    <SharedSeed snapshot={data.shared} />
     <HighlightProvider value={{ todayIso: data.today.iso, highlights: data.highlights ?? NO_HIGHLIGHTS, enabled: data.sources.tasks === "live" && !privacy }}>
     <FocusProvider nowHour={data.today.nowHour} hideName={privacy}>
     <EventDetailProvider

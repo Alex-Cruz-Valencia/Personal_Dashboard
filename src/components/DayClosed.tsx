@@ -7,7 +7,7 @@ import { offerUndo } from "@/lib/undo";
 
 /**
  * The task card once the night review has closed the day: no list, no counts, just tomorrow at a
- * glance and a way back in. It holds until morning (`isDayClosed`), in this browser only.
+ * glance and a way back in. It holds until morning (`isDayClosed`), on every device.
  */
 export function DayClosed({ tomorrow, forecast, use24, left }: { tomorrow: WeekDay | null; forecast?: Weather["tomorrow"]; use24: boolean; left: number }) {
   const glance = tomorrowGlance(tomorrow, forecast, use24);

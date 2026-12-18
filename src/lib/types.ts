@@ -4,6 +4,7 @@ import type { Channel, Message } from "./messages";
 import type { SourceIssue } from "./source-issues";
 import type { EventColor } from "./event-colors";
 import type { Highlights } from "./highlight";
+import type { SharedSnapshot } from "./shared-state";
 import type { MessageClass } from "./message-class";
 /**
  * Domain model for the Morning Dashboard.
@@ -372,6 +373,8 @@ export interface DashboardData {
   channels: Channel[];
   /** Today's conflicts marked "It's fine" on any device (`okKey`s); empty without a store. */
   okConflicts: string[];
+  /** Cross-device state (`lib/shared-state.ts`): ids and times only; absent or empty without a store. */
+  shared?: SharedSnapshot;
   /** The one thing picked for today and for tomorrow (any device); absent or null when none. */
   highlights?: Highlights;
   arc: ArcWindow;

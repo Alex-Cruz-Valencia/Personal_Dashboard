@@ -10,7 +10,8 @@ import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggesti
 import { gmailLink, loadLabels, type LabelInfo } from "@/lib/reply-actions";
 import type { SourceIssue } from "@/lib/source-issues";
 import { loadTaskMeta } from "@/lib/task-meta";
-import { addLater, dropLater, isLater, LATER_KEY, readLater, sessionSummary, type LaterMap } from "@/lib/clarify-session";
+import { addLater, isLater, LATER_KEY, readLater, sessionSummary, type LaterMap } from "@/lib/clarify-session";
+import { importLegacy, putShared, useSharedValues } from "@/lib/shared-client";
 import { offerUndo, write } from "@/lib/undo";
 import type { ClarifyItem, Project, Section } from "@/lib/types";
 import { DraftPanel } from "./ReplyQueue";
@@ -339,8 +340,8 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const [results, setResults] = useState<string[]>([]);
   const learned = useAiLearned();
   const [showLearned, setShowLearned] = useState(false);
-  /** Items put off until another day, in this browser only. */
-  const [later, setLater] = useState<LaterMap>({});
+  // Skips are shared across devices (shared state, namespace "clarify"): item id → first day back.
+  const later = useSharedValues("clarify") as LaterMap;
   const [suggestions, setSuggestions] = useState<ReadonlyMap<string, Suggestion | null>>(new Map());
   /** Why suggestions stopped, shown on the open item; null while they work. */
   const [aiError, setAiError] = useState<string | null>(null);
@@ -372,7 +373,10 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
         setNoteChoices(b.notion ?? null);
         setTodayIso(b.todayIso);
         try {
-          setLater(readLater(window.localStorage.getItem(LATER_KEY), b.todayIso));
+          // Once: skips an older page kept in this browser move to shared state.
+          const old = readLater(window.localStorage.getItem(LATER_KEY), b.todayIso);
+          if (Object.keys(old).length) importLegacy("clarify", old);
+          window.localStorage.removeItem(LATER_KEY);
         } catch {
           /* private mode: nothing was put off */
         }
@@ -473,20 +477,11 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
     [suggestions, answers, asking, dropAsk],
   );
 
-  /** Put the item off until tomorrow, on this browser; nothing changes in Todoist or Gmail. */
+  /** Put the item off until tomorrow, on every device; nothing changes in Todoist or Gmail. */
   const putOff = (item: ClarifyItem) => {
-    const save = (next: LaterMap) => {
-      setLater(next);
-      try {
-        window.localStorage.setItem(LATER_KEY, JSON.stringify(next));
-      } catch {
-        /* private mode: it still works for this visit */
-      }
-    };
     open(nextAfter(shownIds, item.id));
-    const before = later;
-    save(addLater(later, item.id, todayIso));
-    offerUndo("Back tomorrow", async () => save(dropLater(before, item.id)));
+    putShared("clarify", item.id, addLater({}, item.id, todayIso)[item.id]);
+    offerUndo("Back tomorrow", async () => putShared("clarify", item.id, null));
   };
 
   useEffect(() => {
@@ -872,7 +867,7 @@ function ClarifyCard({
   onCleared: (taken?: Taken | void) => void;
   /** Open the next row; absent when this is the only one. */
   onNext?: () => void;
-  /** Hide it until tomorrow, on this browser. */
+  /** Hide it until tomorrow, on every device. */
   onLater?: () => void;
 }) {
   const isEmail = item.kind === "email";
@@ -1728,7 +1723,7 @@ function ClarifyCard({
 
         <div className="clarify__nav">
           {onLater ? (
-            <button type="button" className="rq__btn" disabled={busy} onClick={onLater} title="Hide it until tomorrow, on this browser (L)">
+            <button type="button" className="rq__btn" disabled={busy} onClick={onLater} title="Hide it until tomorrow (L)">
               Later
             </button>
           ) : null}

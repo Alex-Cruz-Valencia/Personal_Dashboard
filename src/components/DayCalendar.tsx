@@ -569,7 +569,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
         ) : readout && readoutKey ? (
           // Its own line under the heading: the event's color bar, a quiet label, the name, then the
           // clock time before the countdown. A click scrolls to the event and makes it pulse; × hides
-          // the line for this event (this browser, today), with undo.
+          // the line for this event (every device, today), with undo.
           <div className="vcal__status vcal__upnext" role="timer" aria-live="off">
             <div className={`vcal__upnext-btn vcal__upnext--${readout.event.kind}`} data-color={readout.event.color}>
               <button

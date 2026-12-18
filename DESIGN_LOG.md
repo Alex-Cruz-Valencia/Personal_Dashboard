@@ -18,6 +18,36 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-17 — Settings and hidden rows follow you between devices
+
+**Problem / trigger** — "Mark read" on a Slack message on the laptop, and the iPad still showed it. Slack's read
+cursor was being set, but the Slack rows come from `to:me` and mention searches, which can't tell read from unread;
+the row only disappeared because of a 30-day hide in that browser's localStorage. The same was true of "Make task",
+"Wait a day", Waiting "Done", hidden banners, the review prompts' "Later", the closed day and Clarify skips. Settings
+lived in a per-browser cookie, so the iPad kept its own theme and layout.
+
+**Decision** — Two small shared stores, both in the existing Redis (or `.data/` locally), private deployments only.
+(1) Cross-device state: namespaced ids with a return time or slot string, newest server-stamped write wins; each page
+render carries the snapshot, so another device's change shows by its next minute refresh, while a click shows at once
+and is posted in the background. (2) Settings: the cookie stays, plus per-setting change times; each render merges the
+cookie with the shared copy setting by setting, newer wins, and pushes this browser's newer ones up. Privacy mode and
+the column split stay per device. Existing localStorage state and pre-sync cookies are moved over once.
+
+**Reasoning** — Hiding has to be shared state because the source can't express it (Slack search has no unread filter
+we're allowed to use, and "Make task" or "Wait a day" aren't states in Gmail or Slack at all). Riding on the render the
+page already does every minute avoids a polling loop and a flash of rows that should be hidden. Per-setting times
+avoid the classic bug of a stale device overwriting every setting with its old copy when it changes one.
+
+**Alternatives considered** — Reading Slack's unread state per conversation (more Composio calls per render, and
+still nothing for "Make task" or "Wait a day"). Server-only settings with no cookie (a flash of defaults and no
+offline/demo fallback). Whole-object last-writer-wins for settings (a stale iPad would undo the laptop's changes).
+Syncing privacy mode (turning it on for a screen share would blank the other device; routes read it from the cookie).
+
+**Tradeoffs / open questions** — Settings stamps use each browser's clock, so two changes to the same setting within
+a clock skew of each other may resolve the wrong way; rare for one person. Another device catches up on its next
+refresh (up to a minute), not instantly. Event alerts, the focus timer and the Health journal stay per device; the
+journal is a separate decision (BACKLOG B-22). Export/Import no longer carries hidden rows, since they're on the server.
+
 ## 2026-12-17 — A logo, and the name "Personal Dashboard"
 
 **Problem / trigger** — The page had no identity of its own: no logo, a generic browser-tab

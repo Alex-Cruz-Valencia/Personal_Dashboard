@@ -11,20 +11,23 @@ import { DAY_PARTS, partHour } from "@/lib/day-part";
 import { parseLocationOverride } from "@/lib/location";
 import { parseSkyPreview } from "@/lib/weather/codes";
 import { redactDashboard } from "@/lib/privacy";
-import { PREFS_COOKIE, parseSettings, readStoredSettings } from "@/lib/settings";
+import { parseSettings } from "@/lib/settings";
+import { storedPrefs } from "@/lib/stored-prefs";
+import { PrefsCookieSync } from "@/components/PrefsCookieSync";
 
 // Always render per-request: "now", weather and mail all move through the day.
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const [sp, cookieStore] = await Promise.all([searchParams, cookies()]);
-  // Precedence: URL query → dashboard_prefs cookie → this deployment's env
-  // config → settings.ts's own hardcoded fallback.
+  // Precedence: URL query → saved settings (this browser's cookie and the shared copy, newer
+  // setting wins: lib/prefs-sync.ts) → this deployment's env config → settings.ts's own fallback.
+  const prefs = await storedPrefs(cookieStore);
   const settings = parseSettings(sp, {
     dayStart: config.arcFrom,
     dayEnd: config.arcTo,
     weatherStart: config.arcFrom,
-    ...readStoredSettings(cookieStore.get(PREFS_COOKIE)?.value),
+    ...prefs.stored,
   });
   const data = await getDashboardData(parseLocationOverride(sp), {
     dayStart: settings.dayStart,
@@ -68,6 +71,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       {/* The public demo has nothing to localize, so it doesn't ask for your position. */}
       {features.google || features.todoist ? <LocationSync /> : null}
       <AutoRefresh />
+      {prefs.synced ? <PrefsCookieSync stored={prefs.stored} at={prefs.at} /> : null}
     </>
   );
 }

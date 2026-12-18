@@ -18,6 +18,8 @@ import { oauthConfig, readGrant } from "./mcp/oauth-store";
 import { deterministicDayNote, WIND_DOWN_HOUR } from "./day-note";
 import type { NoteStyle } from "./settings";
 import { readOkConflicts } from "./conflict-ok-store";
+import { EMPTY_SHARED, type SharedSnapshot } from "./shared-state";
+import { readShared } from "./shared-state-store";
 import { readDeferrals } from "./deferral-store";
 import { attachDeferrals, type Deferrals } from "./deferrals";
 import { NO_HIGHLIGHTS } from "./highlight";
@@ -294,6 +296,13 @@ export async function getDashboardData(
     ? soft("store", "Conflicts marked fine on other devices", readOkConflicts(today.iso), [] as string[])
     : Promise.resolve([] as string[]);
 
+  // Rows marked read or made into tasks, hidden banners, review "Later"s… from any device. A store
+  // that can't be read leaves this browser's own copy in charge (and says so in `issues`).
+  const shared: Promise<SharedSnapshot> =
+    features.google || features.composio || features.todoist
+      ? soft("store", "Hidden rows and prompts from other devices", readShared(), EMPTY_SHARED)
+      : Promise.resolve(EMPTY_SHARED);
+
   // How often each task was pushed back (counts only); a store that can't be read shows none.
   const deferrals = use.todoist
     ? soft("store", "Task move counts", readDeferrals(today.iso), {} as Deferrals)
@@ -466,6 +475,7 @@ export async function getDashboardData(
     comms,
     channels,
     okConflicts: await okConflicts,
+    shared: await shared,
     highlights: await highlights,
     arc,
     weatherArc,

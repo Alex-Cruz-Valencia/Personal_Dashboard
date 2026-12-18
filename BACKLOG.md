@@ -23,6 +23,12 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
+### B-22. Sync the Health journal across devices
+Check-ins, water, targets and workout plans (`dashboard_health_v1`) are still browser-only, while settings and hidden
+rows now sync (DESIGN_LOG 2026-12-17). Deferred because the Health page is being reworked on its own branch, and the
+journal is the user's own health data: it needs its own store, a merge rule per dated day, and an explicit decision to
+put it on the server. Also: the MCP's `get_messages` doesn't yet leave out rows hidden in shared state.
+
 ### B-21. An above-the-fold check for the first screen
 - **What:** a browser test (Playwright or similar) that loads My day at a laptop size and a phone size and asserts the
   calendar and the first task rows sit above the fold, so a new prompt can't push them off again (round 2, R56).

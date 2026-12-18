@@ -84,8 +84,23 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
 
 - Every setting is defined once in `lib/settings-registry.ts` (section, label, description, options, URL params,
   `pages`, `quick`, `when`/`hiddenNote`); its test checks each option against `parseSettings`. Precedence
-  (`lib/settings.ts`, read in `page.tsx`): URL query → `dashboard_prefs` cookie → `DEFAULT_SETTINGS`; for
-  `dayStart`/`dayEnd`/`weatherStart`, env (`DASHBOARD_ARC_FROM`/`_TO`) sits between the cookie and the defaults.
+  (`lib/settings.ts`, read in `page.tsx`): URL query → saved settings → `DEFAULT_SETTINGS`; for
+  `dayStart`/`dayEnd`/`weatherStart`, env (`DASHBOARD_ARC_FROM`/`_TO`) sits between the saved ones and the defaults.
+- **Settings sync across devices** (2026-12-17, `lib/prefs-sync.ts`): saved settings = the `dashboard_prefs` cookie plus
+  `dashboard_prefs_at` (per-setting change times, stamped by `prefs-cookie.ts`), merged per setting with the shared
+  copy (`prefs-store.ts`: Redis `dashboard:prefs` or `.data/prefs.json`) by `storedPrefs()` (`lib/stored-prefs.ts`),
+  newer wins; a newer cookie value is pushed in `after()`; `PrefsCookieSync` writes the result back into the cookie.
+  Every page that reads settings goes through `storedPrefs()`, never the raw cookie. `DEVICE_ONLY` (privacy, split)
+  stay per device. Only private deployments share (`features.google|composio|todoist`).
+- **Cross-device state** (2026-12-17, `lib/shared-state.ts`, store `shared-state-store.ts`: one Redis hash
+  `dashboard:shared` or `.data/shared-state.json`; route `/api/shared`; browser `lib/shared-client.ts`): namespaces
+  `snoozed` (Mark read / Make task / Wait a day / Waiting Done), `banners`, `upnext` (both hashed keys via
+  `hidden-keys.ts`, since a key can be an event name), `review`, `weekly`, `dayclosed` (`shared-slot.ts`), `clarify`.
+  Ids, times and slot strings only; newest server-stamped write wins. Each render carries `DashboardData.shared`,
+  seeded by `SharedSeed`; a click shows at once and posts; pending writes overlay snapshots until acknowledged. Old
+  localStorage keys are moved over once and removed. Anything new that hides a row "for you" goes here, not localStorage.
+  Stays per device: event alerts (browser permission), `dashboard_alerted`, focus timer, Health journal (BACKLOG B-22),
+  since-last-look, open/expanded UI state, location, import undo.
 - **Defaults are the owner's setup:** theme "system", surface "solid", card opacity "solid", top row "simple", density
   "comfortable", style "clean", calendar look "dashboard", weekly review "fri".
 - `settings.theme` is a `ThemeChoice` ("timed" = Daylight: light sunrise→sunset). `Dashboard` resolves it once with
@@ -419,7 +434,8 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
 - **Reply queue** (`ReplyQueue`): Reply in Gmail, Wait a day, one-click "Reference files" when that label exists
   (`lib/quick-file.ts`), Move…, Archive. AI never gets a one-click archive for a real person's mail (`oneClickAllowed` in
   `lib/triage-safety.ts`); fail toward "person". Reply visibility is shared client state in `lib/reply-state.ts`
-  (session-cleared + "Wait" snoozes in localStorage `dashboard_snoozed`, 24h); snoozes never touch Gmail.
+  (session-cleared + snoozes in shared state, namespace `snoozed`, on every device); snoozes never touch Gmail.
+  Slack rows come from searches that can't tell read from unread, so a row marked read stays hidden only through this.
 - **Gmail scope** is `gmail.modify` (labels, archive, drafts). Archive/Move/Restore back
   `/api/messages/action`, `/api/replies/[id]/move`, `/api/replies/[id]/restore`, `/api/replies/meta`
   (`archiveMessage`/`moveMessageToLabel`/`unmoveMessage`/`listGmailLabels` in `lib/google/gmail.ts`). Widening a scope
