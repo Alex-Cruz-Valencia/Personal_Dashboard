@@ -13,7 +13,9 @@ import { sceneSky, skyHour } from "@/lib/day-part";
 import { healthDate } from "@/lib/health";
 import { parseLocationOverride, resolveLocation } from "@/lib/location";
 import { MOCK_WEATHER } from "@/lib/mock-data";
-import { parseSettings, PREFS_COOKIE, readStoredSettings, shownTheme } from "@/lib/settings";
+import { parseSettings, shownTheme } from "@/lib/settings";
+import { storedPrefs } from "@/lib/stored-prefs";
+import { PrefsCookieSync } from "@/components/PrefsCookieSync";
 import { decimalHourInZone, isoDateInZone } from "@/lib/time";
 import { getWeather } from "@/lib/weather/open-meteo";
 import { getFatSecretNutrition } from "@/lib/fatsecret/data";
@@ -28,9 +30,10 @@ export const dynamic = "force-dynamic";
 export default async function HealthPage({ searchParams }: PageProps<"/health">) {
   const [sp, cookieStore] = await Promise.all([searchParams, cookies(), syncKeys()]);
   if (!features.health) notFound();
+  const prefs = await storedPrefs(cookieStore);
   const settings = parseSettings(sp, {
     dayStart: config.arcFrom, dayEnd: config.arcTo, weatherStart: config.arcFrom,
-    ...readStoredSettings(cookieStore.get(PREFS_COOKIE)?.value),
+    ...prefs.stored,
   });
   // Reuse location and appearance without fetching unrelated tasks, mail, or AI summaries.
   const location = await resolveLocation(parseLocationOverride(sp));
@@ -59,5 +62,6 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
     <PrivacyControl on={privacy} />
     </div>
     </div>
+    {prefs.synced ? <PrefsCookieSync stored={prefs.stored} at={prefs.at} /> : null}
   </div>;
 }

@@ -6,7 +6,9 @@
  * - cleared: archived or moved this session (optimistic; the page refresh
  *   reconciles it with Gmail).
  * - snoozed ("Wait a day", and rows marked read or made into a task): hidden
- *   for a while, remembered in this browser only.
+ *   for a while, on every device (`lib/shared-client.ts`, namespace "snoozed"). Slack's own
+ *   search can't tell a read message from an unread one, so this is what keeps a row marked
+ *   read off the iPad too.
  * - later (Messages' "Later" picker): hidden until a chosen time, kept on the
  *   server (`/api/messages/later`) so every device agrees, with a copy in this
  *   browser so the page hides it at once and the demo still works. Once the time
@@ -16,8 +18,10 @@
 
 import { useSyncExternalStore } from "react";
 import { cleanLater, isReturned, nextReturn, type LaterMap } from "./later";
+import { importLegacy, putShared, sharedValues, subscribeShared } from "./shared-client";
 
-const KEY = "dashboard_snoozed";
+/** Where snoozes lived before they were shared; read once, moved over, then removed. */
+const LEGACY_KEY = "dashboard_snoozed";
 const LATER_KEY = "dashboard_later";
 export const SNOOZE_HOURS = 24;
 /** How often an open, visible page asks the server what other devices put off. */
@@ -70,13 +74,28 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
+/** The shared snoozes still ahead, as numbers. */
 function readSnoozed(): Record<string, number> {
-  const parsed = readJson(KEY);
-  if (!parsed || typeof parsed !== "object") return {};
   const now = Date.now();
   return Object.fromEntries(
-    Object.entries(parsed as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === "number" && e[1] > now),
+    Object.entries(sharedValues("snoozed")).filter((e): e is [string, number] => typeof e[1] === "number" && e[1] > now),
   );
+}
+
+/** Once: snoozes this browser kept before they were shared go to the server too. */
+function moveLegacy() {
+  const parsed = readJson(LEGACY_KEY);
+  if (!parsed || typeof parsed !== "object") return;
+  const now = Date.now();
+  importLegacy(
+    "snoozed",
+    Object.fromEntries(Object.entries(parsed as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === "number" && e[1] > now)),
+  );
+  try {
+    window.localStorage.removeItem(LEGACY_KEY);
+  } catch {
+    /* private mode */
+  }
 }
 
 function readLaterCopy(): { later: LaterMap; localOnly: Set<string> } {
@@ -93,6 +112,19 @@ function saveLaterCopy(s: Pick<State, "later" | "localOnly">) {
 function current(): State {
   if (!state) state = make({ snoozed: readSnoozed(), cleared: new Set(), ...readLaterCopy() });
   return state;
+}
+
+/** Another device's snooze (or this one's, acknowledged) changed the shared copy. */
+function onShared() {
+  if (!state) return;
+  const snoozed = readSnoozed();
+  if (sameMap(snoozed, state.snoozed)) return;
+  set(make({ ...state, snoozed }));
+}
+
+function sameMap(a: Record<string, number>, b: Record<string, number>) {
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
 }
 
 /** Wakes the page when the next Later runs out, so that row comes back on time, not on reload. */
@@ -116,18 +148,19 @@ function set(next: State) {
   listeners.forEach((l) => l());
 }
 
+/** Hide a row for `hours`, here at once and on every device (nothing changes in Gmail or Slack). */
 export function snoozeReply(id: string, hours = SNOOZE_HOURS) {
   const s = current();
-  const snoozed = { ...s.snoozed, [id]: Date.now() + hours * 3_600_000 };
-  writeJson(KEY, snoozed);
-  set(make({ ...s, snoozed }));
+  const until = Date.now() + hours * 3_600_000;
+  set(make({ ...s, snoozed: { ...s.snoozed, [id]: until } }));
+  putShared("snoozed", id, until);
 }
 
 export function unsnoozeReply(id: string) {
   const s = current();
   const snoozed = Object.fromEntries(Object.entries(s.snoozed).filter(([k]) => k !== id));
-  writeJson(KEY, snoozed);
   set(make({ ...s, snoozed }));
+  putShared("snoozed", id, null);
 }
 
 export function hideReply(id: string) {
@@ -202,6 +235,7 @@ export async function syncLater(): Promise<void> {
 }
 
 let syncing: ReturnType<typeof setInterval> | null = null;
+let unshared: (() => void) | null = null;
 const onVisible = () => {
   if (document.visibilityState === "visible") void syncLater();
 };
@@ -212,6 +246,8 @@ function subscribe(cb: () => void) {
     void syncLater();
     document.addEventListener("visibilitychange", onVisible);
     syncing = setInterval(onVisible, SYNC_MS);
+    unshared = subscribeShared(onShared);
+    moveLegacy();
     schedule(current());
   }
   return () => {
@@ -220,6 +256,8 @@ function subscribe(cb: () => void) {
       document.removeEventListener("visibilitychange", onVisible);
       if (syncing) clearInterval(syncing);
       syncing = null;
+      unshared?.();
+      unshared = null;
     }
   };
 }

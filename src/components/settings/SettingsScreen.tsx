@@ -5,7 +5,9 @@ import { sceneSky, skyHour } from "@/lib/day-part";
 import { healthDate } from "@/lib/health";
 import { parseLocationOverride, resolveLocation } from "@/lib/location";
 import { MOCK_WEATHER } from "@/lib/mock-data";
-import { parseSettings, PREFS_COOKIE, readStoredSettings, shownTheme, type DashboardSettings, type Theme } from "@/lib/settings";
+import { storedPrefs } from "@/lib/stored-prefs";
+import { PrefsCookieSync } from "@/components/PrefsCookieSync";
+import { parseSettings, shownTheme, type DashboardSettings, type Theme } from "@/lib/settings";
 import { loadAdvancedSettings, loadConnectionsSettings, loadMcpLog } from "@/lib/settings-connections";
 import {
   backHref,
@@ -39,8 +41,8 @@ type Query = Record<string, string | string[] | undefined>;
  * pages, so a pinned setting reads the same here as there.
  */
 export async function SettingsScreen({ section, query }: { section: SectionDef | null; query: Query }) {
-  const jar = await cookies();
-  const stored = readStoredSettings(jar.get(PREFS_COOKIE)?.value);
+  const prefs = await storedPrefs(await cookies());
+  const stored = prefs.stored;
   const settings = parseSettings(query, { dayStart: config.arcFrom, dayEnd: config.arcTo, weatherStart: config.arcFrom, ...stored });
   const from = settingsFrom(query.from);
   // The index shows General beside the list on wide screens.
@@ -86,6 +88,7 @@ export async function SettingsScreen({ section, query }: { section: SectionDef |
       data-glass={settings.glassOpacity}
     >
       {pageScene ? <WeatherScene variant="page" sky={look.weather.sky} {...sceneSky(look.hour, look.weather, settings)} /> : null}
+      {prefs.synced ? <PrefsCookieSync stored={prefs.stored} at={prefs.at} /> : null}
       <div className="dashboard-shell">
         <div className={`dashboard-content setp ${section ? "setp--detail" : "setp--index"}`}>
           <header className="health-titlebar setp__head">

@@ -99,7 +99,7 @@ export function AdvancedSection({ data }: { data: AdvancedSettings }) {
       ) : null}
       {data.login === "password" ? <form id="signout" method="post" action="/api/login/logout" hidden /> : null}
       <BackupRow />
-      <p className="setp__hint">Settings are saved in this browser (a cookie), so each device keeps its own; Export and Import carry them to another. A link with a setting in it (like <code>?theme=dark</code>) wins while you&rsquo;re on it.</p>
+      <p className="setp__hint">Settings follow you: a change here shows on your other devices at their next refresh. Privacy mode and the column split stay on the device you set them on. A link with a setting in it (like <code>?theme=dark</code>) wins while you&rsquo;re on it.</p>
     </div>
   );
 }

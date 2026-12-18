@@ -107,7 +107,7 @@ export function ConnectionsSection({ data, off, googleParam, returnTo }: { data:
       })}
       {!data.keys.enabled && data.keys.reason && !data.demo ? <p className="setp__hint">{data.keys.reason}</p> : null}
       <p className="setp__hint">
-        A switch stops this browser from reading a source: no reads, no errors. Nothing changes in the service or its keys. Keys are never shown here, only whether each is set and where.
+        A switch stops the dashboard from reading a source, on every device you use it on: no reads, no errors. Nothing changes in the service or its keys. Keys are never shown here, only whether each is set and where.
       </p>
     </div>
   );
@@ -158,7 +158,7 @@ function ConnRow({ row, keys, isOff, onFlip, canTest }: { row: SourceRow; keys: 
           type="button"
           role="switch"
           aria-checked={!isOff}
-          aria-label={`Read ${row.name} in this browser`}
+          aria-label={`Read ${row.name} on the dashboard`}
           className={`conn__switch${isOff ? "" : " is-on"}`}
           onClick={() => onFlip(row.id as ConnectionKey)}
         >

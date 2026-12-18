@@ -27,7 +27,7 @@ import { Popover } from "./Popover";
 
 /**
  * The emails behind an attention item, with an action on each: reply (opens
- * Gmail), wait (hide for a day, this browser only), file to "Reference files" in
+ * Gmail), wait (hide for a day, on every device), file to "Reference files" in
  * one click (when that label exists), move, archive (never trash). With AI on,
  * each email also shows one suggested action; it runs only when clicked.
  */
@@ -493,7 +493,7 @@ function TaskPanel({
         }
         onAdded={() => {
           setSaved(true);
-          // Off the pending list (this browser only; the email itself is untouched in Gmail).
+          // Off the pending list (every device; the email itself is untouched in Gmail).
           if (hide) snoozeReply(id, DONE_HOURS);
           onAdded();
         }}

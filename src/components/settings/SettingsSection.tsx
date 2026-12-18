@@ -72,7 +72,7 @@ export function SettingsSection({
             Reset {title.toLowerCase()} to defaults
           </button>
           <span className="setp__hint">
-            {hasSaved ? "Applies to this browser. You can undo it." : "Already on the defaults."}
+            {hasSaved ? "Applies on every device. You can undo it." : "Already on the defaults."}
             {section === "calendar" ? " Event alerts are a browser permission and stay as they are." : ""}
           </span>
         </div>
