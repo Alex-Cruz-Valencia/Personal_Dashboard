@@ -250,6 +250,12 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   `globals.css` only matches while light shows and sets tokens on `:root` via `:has()` so popovers follow. Any new
   light-only hardcoded color needs a clay counterpart. The only blue in light: Todoist's P3 ring and the opt-in pale-blue
   light sky.
+- **Card opacity** (2026-12-20, `settings.cardOpacity` / `glassOpacity` → `data-cards` / `data-glass` on every page's
+  `.morning`, My day, Health and Settings alike): steps live in the "⚙ Card opacity" block near the end of `globals.css`,
+  deeper in light/clay than dark (their daytime sky is close to the card color). Both are in the ⚙ quick menu
+  (`quickRows`, which shows a setting's hidden note instead of its control). A `ChoiceDef.preview` attribute makes
+  `Segmented` preview on hover/focus via `lib/live-preview.ts` (DOM attribute only, restored on leave/Esc/unmount,
+  kept on click, then saved through `writePrefs`). `stampChanges` never stamps below the browser's known stamp.
 - **Style "clean"** (default; `settings.look`, `?look=clean`): `.morning--clean` layer — Todoist-like structure (bold
   sentence-case headings, hairlines, a colored bar as the only category marker, text buttons, flat cards). "cards" is the
   opt-in alternative.

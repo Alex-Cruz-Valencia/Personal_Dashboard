@@ -62,6 +62,12 @@ export interface ChoiceDef extends Base {
   options: readonly (readonly [string, string])[];
   /** Long option lists wrap onto a second line. */
   wrap?: boolean;
+  /**
+   * The `data-*` attribute on `.morning` this setting drives. Hovering or focusing a choice sets it
+   * on the live page at once (`lib/live-preview.ts`), so it can be judged over the real cards and
+   * sky before it's saved.
+   */
+  preview?: "cards" | "glass";
 }
 
 export interface HourDef extends Base {
@@ -103,13 +109,13 @@ export const SETTINGS: readonly SettingDef[] = [
   { kind: "choice", section: "appearance", key: "look", params: ["look"], label: "Style", description: "Clean is flat rows and hairlines; Cards gives each section a raised card.", pages: BOTH, options: [["clean", "Clean"], ["cards", "Cards"]] },
   { kind: "choice", section: "appearance", key: "surface", params: ["surface"], label: "Surfaces", description: "Solid cards, or frosted Glass over the sky.", pages: BOTH, options: [["solid", "Solid"], ["glass", "Glass"]] },
   {
-    kind: "choice", section: "appearance", key: "cardOpacity", params: ["opacity"], label: "Card opacity", description: "How much of the sky shows through solid cards.", pages: BOTH,
+    kind: "choice", section: "appearance", key: "cardOpacity", params: ["opacity"], label: "Card opacity", description: "How much of the sky shows through solid cards. Point at a choice to preview it on this page.", pages: BOTH, quick: true, preview: "cards",
     options: [["solid", "Solid"], ["subtle", "Subtle"], ["sheer", "Sheer"], ["frosted", "Frosted"]],
     when: (s) => s.surface === "solid" && s.background === "scene" && s.motion === "on",
     hiddenNote: (s) => (s.surface === "solid" ? "Card opacity appears with the Scene background and Ambient motion (Scenery). With Plain or Still there's nothing behind the cards to see through." : null),
   },
   {
-    kind: "choice", section: "appearance", key: "glassOpacity", params: ["glass"], label: "Card opacity", description: "How clear the glass cards are.", pages: BOTH,
+    kind: "choice", section: "appearance", key: "glassOpacity", params: ["glass"], label: "Card opacity", description: "How clear the glass cards are. Point at a choice to preview it on this page.", pages: BOTH, quick: true, preview: "glass",
     options: [["clear", "Clear"], ["frosted", "Frosted"], ["milky", "Milky"], ["solid", "Solid"]],
     when: (s) => s.surface === "glass",
   },
@@ -166,6 +172,22 @@ export function visibility(def: SettingDef, s: DashboardSettings): { shown: bool
 /** The ⚙ quick menu: frequent settings that apply to the page it opens on. */
 export function quickSettings(page: PageId): SettingDef[] {
   return SETTINGS.filter((d) => d.quick && d.pages.includes(page));
+}
+
+/**
+ * What the ⚙ quick menu shows with these settings: the choices that apply now, and for one that
+ * doesn't, its note instead (Card opacity with a plain background says why there's nothing to set),
+ * in the same place. A setting with nothing to say is left out.
+ */
+export function quickRows(page: PageId, s: DashboardSettings): ({ def: ChoiceDef; note: null } | { def: ChoiceDef; note: string })[] {
+  const out: ({ def: ChoiceDef; note: null } | { def: ChoiceDef; note: string })[] = [];
+  for (const def of quickSettings(page)) {
+    if (def.kind !== "choice") continue;
+    const { shown, note } = visibility(def, s);
+    if (shown) out.push({ def, note: null });
+    else if (note) out.push({ def, note });
+  }
+  return out;
 }
 
 /** Cookie fields a section owns, for its reset. */

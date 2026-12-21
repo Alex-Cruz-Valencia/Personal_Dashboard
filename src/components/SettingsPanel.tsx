@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DashboardSettings, Theme } from "@/lib/settings";
-import { placeLinks, quickSettings, settingsHref, type ChoiceDef, type PageId, type PlaceId } from "@/lib/settings-registry";
+import { placeLinks, quickRows, settingsHref, type PageId, type PlaceId } from "@/lib/settings-registry";
 import { writePrefs } from "@/lib/prefs-cookie";
 import { Popover } from "./Popover";
 import { Segmented } from "./settings/controls";
@@ -15,7 +15,8 @@ import { openCommandMenu } from "./CommandMenu";
  * other pages (My day, Health, Settings minus the one you're on, `placeLinks`), then the few settings
  * people change often (privacy, theme, palette, and density on My day), plus "All settings…" and the
  * ⌘K search. Each change writes the `dashboard_prefs` cookie and re-renders (URL query params still
- * win; see `settings.ts`). What it lists comes from `quickSettings` in `settings-registry.ts`.
+ * win; see `settings.ts`). What it lists comes from `quickRows` in `settings-registry.ts`: Card opacity
+ * previews each choice on the live page under the menu as you point at it (`lib/live-preview.ts`).
  * `page` is the dashboard the menu's settings apply to (Settings passes where it was opened from);
  * `here` is the page actually showing, left out of the page links.
  */
@@ -49,7 +50,7 @@ export function SettingsPanel({ settings, shownTheme, page, here = page }: { set
     router.refresh();
   };
 
-  const quick = quickSettings(page).filter((d): d is ChoiceDef => d.kind === "choice");
+  const quick = quickRows(page, settings);
 
   return (
     <>
@@ -79,16 +80,22 @@ export function SettingsPanel({ settings, shownTheme, page, here = page }: { set
               </Link>
             ))}
           </nav>
-          {quick.map((def) => (
+          {quick.map(({ def, note }) => (
             <div key={def.key} className="settings__field">
               <div className="settings__label">{def.key === "privacy" ? "Privacy (⇧P)" : def.label}</div>
-              <Segmented
-                label={def.label}
-                value={String(settings[def.key])}
-                options={def.options}
-                wrap={def.wrap}
-                onPick={(v) => update({ [def.key]: v } as Partial<DashboardSettings>)}
-              />
+              {note ? (
+                <p className="settings__hint">{note}</p>
+              ) : (
+                <Segmented
+                  label={def.label}
+                  value={String(settings[def.key])}
+                  options={def.options}
+                  wrap={def.wrap}
+                  preview={def.preview}
+                  onPick={(v) => update({ [def.key]: v } as Partial<DashboardSettings>)}
+                />
+              )}
+              {def.preview && !note ? <p className="settings__hint">Point at a choice to see it on the page; click to keep it.</p> : null}
             </div>
           ))}
           <Link className="settings__all" href={settingsHref(null, query, page)}>

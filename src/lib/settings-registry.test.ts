@@ -6,6 +6,7 @@ import {
   carriedQuery,
   findSection,
   pinnedByUrl,
+  quickRows,
   quickSettings,
   resetSection,
   SECTIONS,
@@ -87,6 +88,30 @@ describe("quick menu", () => {
     expect(day).toContain("Density");
     expect(health).not.toContain("Density");
     expect(health).toEqual(expect.arrayContaining(["Theme", "Privacy mode", "Light palette"]));
+  });
+});
+
+describe("quick menu rows", () => {
+  const keys = (rows: ReturnType<typeof quickRows>) => rows.map((r) => r.def.key);
+
+  it("offers the solid card opacity over the scene, with a live preview", () => {
+    const rows = quickRows("day", s());
+    const row = rows.find((r) => r.def.key === "cardOpacity")!;
+    expect(row.note).toBeNull();
+    expect(row.def.preview).toBe("cards");
+    expect(keys(rows)).not.toContain("glassOpacity");
+  });
+
+  it("says why there's nothing to set on a plain background instead of hiding it", () => {
+    const row = quickRows("health", s({ background: "plain" })).find((r) => r.def.key === "cardOpacity")!;
+    expect(row.note).toMatch(/Scene background/);
+  });
+
+  it("swaps in glass's own opacity on Glass", () => {
+    const rows = quickRows("day", s({ surface: "glass" }));
+    expect(keys(rows)).toContain("glassOpacity");
+    expect(keys(rows)).not.toContain("cardOpacity");
+    expect(rows.find((r) => r.def.key === "glassOpacity")!.def.preview).toBe("glass");
   });
 });
 

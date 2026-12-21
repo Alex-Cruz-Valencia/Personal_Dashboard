@@ -76,4 +76,15 @@ describe("stampChanges", () => {
     const at = stampChanges({ theme: "dark", look: "cards", privacy: "on" }, { theme: "dark", density: "focused", privacy: "off" }, { theme: 1 }, 99);
     expect(at).toEqual({ theme: 1, look: 99, density: 99 });
   });
+
+  it("a change made after adopting another device's newer stamp outranks it, even with a slow clock", () => {
+    // The iPad set Frosted at 5000 by its clock; this laptop adopted that, and its clock reads 4000.
+    const shared = { values: { cardOpacity: "frosted" as const }, at: { cardOpacity: 5000 } };
+    const adopted = resolvePrefs({}, {}, shared);
+    const at = stampChanges(adopted.stored, { cardOpacity: "sheer" }, adopted.at, 4000);
+    expect(at.cardOpacity).toBe(5001);
+    const next = resolvePrefs({ cardOpacity: "sheer" }, at, shared);
+    expect(next.stored.cardOpacity).toBe("sheer");
+    expect(next.push?.values.cardOpacity).toBe("sheer");
+  });
 });

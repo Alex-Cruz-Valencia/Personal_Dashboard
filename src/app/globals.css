@@ -3272,8 +3272,22 @@ a:hover { color: var(--ink); text-decoration: underline; }
    outranks. */
 .morning--scene:not(.morning--glass) { --card-alpha: 97%; --card-blur: none; }
 .morning--scene:not(.morning--glass)[data-cards="solid"] { --card-alpha: 100%; }
-.morning--scene:not(.morning--glass)[data-cards="sheer"] { --card-alpha: 85%; --card-blur: blur(8px); }
-.morning--scene:not(.morning--glass)[data-cards="frosted"] { --card-alpha: 60%; --card-blur: blur(3px); }
+/* Each step has to be visible on its own (2026-12-20). Subtle used to be 97% (indistinguishable from
+   Solid) and Sheer 85% under an 8px blur that smeared away the clouds it was meant to show. Light and
+   clay need deeper steps than dark: their daytime sky behind the cards is nearly the card's own
+   cream, so the same alpha mixes two almost-equal colors and nothing seems to change. Ink stays
+   dark-on-pale either way, so text contrast holds. */
+.morning--scene:not(.morning--glass)[data-cards="subtle"] { --card-alpha: 90%; }
+.morning--scene:not(.morning--glass)[data-cards="sheer"] { --card-alpha: 78%; --card-blur: blur(4px); }
+.morning--scene:not(.morning--glass)[data-cards="frosted"] { --card-alpha: 60%; --card-blur: blur(2px); }
+.morning--scene[data-theme="light"]:not(.morning--glass)[data-cards="subtle"] { --card-alpha: 80%; }
+.morning--scene[data-theme="light"]:not(.morning--glass)[data-cards="sheer"] { --card-alpha: 60%; }
+.morning--scene[data-theme="light"]:not(.morning--glass)[data-cards="frosted"] { --card-alpha: 40%; }
+@media (prefers-color-scheme: light) {
+  .morning--scene:not([data-theme]):not(.morning--glass)[data-cards="subtle"] { --card-alpha: 80%; }
+  .morning--scene:not([data-theme]):not(.morning--glass)[data-cards="sheer"] { --card-alpha: 60%; }
+  .morning--scene:not([data-theme]):not(.morning--glass)[data-cards="frosted"] { --card-alpha: 40%; }
+}
 .morning.morning--scene:not(.morning--glass)[data-cards] :is(.card, .attn) {
   background: color-mix(in srgb, var(--surface) var(--card-alpha), transparent);
   -webkit-backdrop-filter: var(--card-blur);

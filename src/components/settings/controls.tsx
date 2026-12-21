@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatHour } from "@/lib/format";
+import { endPreview, keepPreview, showPreview } from "@/lib/live-preview";
 
 /**
  * The controls both the ⚙ quick menu and the Settings page use: a segmented choice and an hour
@@ -12,6 +13,7 @@ export function Segmented<T extends string>({
   value,
   options,
   wrap = false,
+  preview,
   onPick,
 }: {
   /** The accessible name of the group. */
@@ -20,17 +22,39 @@ export function Segmented<T extends string>({
   options: readonly (readonly [T, string])[];
   /** Long lists run onto a second line. */
   wrap?: boolean;
+  /** The `.morning` attribute a hover or focus previews on the live page (`lib/live-preview.ts`). */
+  preview?: "cards" | "glass";
   onPick: (value: T) => void;
 }) {
+  // A preview never outlives its control (the ⚙ menu closing mid-hover, a section change).
+  useEffect(() => (preview ? () => endPreview(preview) : undefined), [preview]);
   return (
-    <div className={`settings__seg${wrap ? " settings__seg--wrap" : ""}`} role="group" aria-label={label}>
+    <div
+      className={`settings__seg${wrap ? " settings__seg--wrap" : ""}`}
+      role="group"
+      aria-label={label}
+      onPointerLeave={preview ? () => endPreview(preview) : undefined}
+      onBlur={
+        preview
+          ? (e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) endPreview(preview);
+            }
+          : undefined
+      }
+    >
       {options.map(([val, text]) => (
         <button
           key={val}
           type="button"
           className={`settings__seg-btn${val === value ? " is-on" : ""}`}
           aria-pressed={val === value}
-          onClick={() => val !== value && onPick(val)}
+          onPointerEnter={preview ? () => showPreview(preview, val) : undefined}
+          onFocus={preview ? () => showPreview(preview, val) : undefined}
+          onClick={() => {
+            if (val === value) return;
+            if (preview) keepPreview(preview, val);
+            onPick(val);
+          }}
         >
           {text}
         </button>

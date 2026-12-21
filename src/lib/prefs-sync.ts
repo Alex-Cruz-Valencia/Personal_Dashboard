@@ -144,14 +144,18 @@ export function mergeShared(store: SharedPrefs, push: SharedPrefs): SharedPrefs 
 
 /**
  * Stamps after a change in this browser: every shared setting whose saved value differs between
- * `before` and `after` (set, changed or dropped) gets `now`.
+ * `before` and `after` (set, changed or dropped) gets `now`, or one past the stamp this browser
+ * already holds for it if that's later. The stamps here include the ones adopted from the shared
+ * copy (`adoptPrefs`), so a change made after seeing another device's value always outranks it,
+ * even when this device's clock runs behind that one's; otherwise the next render would hand the
+ * older shared value back and the change would seem to do nothing.
  */
 export function stampChanges(before: Partial<DashboardSettings>, after: Partial<DashboardSettings>, at: PrefStamps, now: number): PrefStamps {
   const next: PrefStamps = { ...at };
   for (const k of SHARED_PREF_KEYS) {
     const a = has(before, k) ? JSON.stringify(before[k]) : undefined;
     const b = has(after, k) ? JSON.stringify(after[k]) : undefined;
-    if (a !== b) next[k] = now;
+    if (a !== b) next[k] = Math.max(now, (at[k] ?? 0) + 1);
   }
   return next;
 }

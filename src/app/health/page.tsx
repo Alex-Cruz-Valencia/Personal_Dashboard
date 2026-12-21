@@ -50,7 +50,7 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
   const theme = settings.skyTheme === "time" && settings.skyPart === "night" ? "dark" : shownTheme(settings.theme, skyHour(hour, weather, settings), weather);
   const pageScene = settings.motion === "on" && settings.background === "scene";
   const privacy = settings.privacy === "on";
-  return <div className={`morning morning--health${settings.look === "clean" ? " morning--clean" : ""}${settings.surface === "glass" ? " morning--glass" : ""}${settings.motion === "off" ? " morning--still" : ""}${pageScene ? " morning--scene" : ""}`} data-theme={theme === "system" ? undefined : theme} data-palette={settings.lightPalette} data-lightsky={settings.lightSky}>
+  return <div className={`morning morning--health${settings.look === "clean" ? " morning--clean" : ""}${settings.surface === "glass" ? " morning--glass" : ""}${settings.motion === "off" ? " morning--still" : ""}${pageScene ? " morning--scene" : ""}`} data-theme={theme === "system" ? undefined : theme} data-palette={settings.lightPalette} data-lightsky={settings.lightSky} data-cards={settings.cardOpacity} data-glass={settings.glassOpacity}>
     {pageScene ? <WeatherScene variant="page" sky={weather.sky} {...sceneSky(hour, weather, settings)} /> : null}
     <div className="dashboard-shell">
     <div className="dashboard-content">
