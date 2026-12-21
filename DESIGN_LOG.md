@@ -18,6 +18,38 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-20 — Card opacity you can see, previewed on the real page
+
+**Problem / trigger** — Changing ⚙ Card opacity showed no visible difference. Three causes: (1) in light and Desert
+clay the daytime sky behind the cards is nearly the cards' own cream, so mixing them at 85% or 60% looked the same as
+100%; (2) the steps were too close (Subtle was 97% against Solid's 100%) and Sheer's 8px blur smeared away the clouds
+it was meant to show; (3) the Health page never carried `data-cards` / `data-glass`, so the setting did nothing there.
+And the only place to change it was the Settings page, away from the dashboard it affects. The cross-device sync
+(2026-12-17) wasn't the cause, but it had a related hole: a change stamped by a device whose clock runs behind could lose to
+an older value from another device and be handed straight back.
+
+**Decision** — Recalibrate the steps so each is visible: dark 100/90/78/60, light and clay 100/80/60/40, with lighter blur
+(4px / 2px). Health gets the attributes. Card opacity (and Glass's own) joins the ⚙ quick menu, and pointing at or
+focusing a choice there, or on the Settings page, sets the attribute on the live page at once
+(`lib/live-preview.ts`). Moving away, Esc or closing the menu puts it back, and clicking keeps it and saves through the
+normal settings path, so it syncs. Where it can't apply (Plain background or Still), the ⚙ menu shows the existing note
+instead of the control. Change stamps now never go backwards: a change gets one past the stamp this browser already
+holds for that setting, if that's later than its clock.
+
+**Reasoning** — Opacity is judged against the real sky and real content, which a swatch can't reproduce. The ⚙ menu
+sits over the dashboard, so the page itself becomes the preview. Hover and focus are enough for a choice of four
+values, without an extra "Apply" step. Light needs deeper steps than dark because there's less contrast to reveal. Ink
+stays dark on pale, so text stays readable at 40%.
+
+**Alternatives** — A continuous slider: finer than the four named steps need, and it would need a new numeric setting
+and migration. A mini preview of cards over a copy of the sky inside Settings: a second scene to keep in sync, and
+still not the real page. A single alpha shared by every theme: either invisible in light or too see-through in dark.
+
+**Tradeoffs / open questions** — Hover preview has no equivalent on touch (a tap picks; tapping another choice is
+cheap and undoable by tapping back). In light at midday the change is still gentler than in dark, because the sky is
+pale by design (no blue in light). A setting pinned by the URL (`?opacity=`) previews but won't save visibly until
+the parameter goes. The Settings page already says so.
+
 ## 2026-12-17 — Settings and hidden rows follow you between devices
 
 **Problem / trigger** — "Mark read" on a Slack message on the laptop, and the iPad still showed it. Slack's read

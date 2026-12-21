@@ -138,6 +138,7 @@ function Control({
         value={String(settings[def.key])}
         options={def.options}
         wrap={def.wrap}
+        preview={def.preview}
         onPick={(v) => update({ [def.key]: v } as Partial<DashboardSettings>)}
       />
     );
