@@ -93,7 +93,7 @@ export function PromptSlot({
     resume: resumeWants,
     review: live && review,
     weekly: live && weekly,
-    highlight: live && !reviewing && !weeklyOpen && !closed && nextUp !== null,
+    highlight: live && settings.doNext !== "off" && !reviewing && !weeklyOpen && !closed && nextUp !== null,
     since: look !== null,
   });
   if (!winner) return null;

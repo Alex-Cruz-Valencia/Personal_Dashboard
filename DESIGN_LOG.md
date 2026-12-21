@@ -18,6 +18,25 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-21 — "Do next" can be turned off
+
+**Problem / trigger** — The rule-based "Do next" card above Messages (`DoNextPin`, the prompt slot's `highlight`
+prompt) shows whenever nothing is picked as today's one thing. The user wanted it optional, switchable in settings.
+
+**Decision** — A new ⚙ **Do next** setting (`settings.doNext`, `?donext=off`, default On) in General and in the quick
+menu. Off makes the prompt slot never offer the `highlight` prompt, so the next prompt in line (or nothing) takes the
+space. It syncs between devices like other settings. Today's one thing (`HighlightPin`), the "Do next" widget in the
+Widgets layout and the MCP's `get_focus` are untouched.
+
+**Reasoning** — An on/off choice beside Single-key shortcuts and Weekly review matches how other optional prompts are
+turned off. Gating the prompt's "wants" rather than hiding its markup keeps "n more" counts honest.
+
+**Alternatives considered** — A per-day "dismiss" on the card: it would come back every morning, which isn't what was
+asked. Folding it into Density (Focused): it mixes two unrelated choices.
+
+**Tradeoffs / open questions** — The Widgets layout's "Do next" widget is still added or removed in Edit widgets, not
+by this setting.
+
 ## 2026-12-20 — Card opacity you can see, previewed on the real page
 
 **Problem / trigger** — Changing ⚙ Card opacity showed no visible difference. Three causes: (1) in light and Desert

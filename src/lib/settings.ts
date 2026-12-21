@@ -84,6 +84,8 @@ export type AmbientGlanceChoice = "names" | "times" | "off";
 export const AMBIENT_GLANCE_CHOICES: readonly AmbientGlanceChoice[] = ["names", "times", "off"];
 /** Single-key shortcuts (J, Q, ?, ⇧P, the review and Messages letters): "off" leaves only keys with ⌘/Ctrl/Alt, Esc and arrows (WCAG 2.1.4). */
 export type SingleKeys = "on" | "off";
+/** The "Do next" suggestion in the prompt slot above Messages (`DoNextPin`): shown, or never. */
+export type DoNext = "on" | "off";
 
 export interface DashboardSettings {
   theme: ThemeChoice;
@@ -105,6 +107,8 @@ export interface DashboardSettings {
   ambientGlance: AmbientGlanceChoice;
   /** Character-key shortcuts on or off (`characterKeyAllowed` in `lib/shortcuts.ts`). */
   singleKeys: SingleKeys;
+  /** "off" never suggests a "Do next" task in the prompt slot. */
+  doNext: DoNext;
   skyPart: SkyPart;
   skyWeather: SkyWeather;
   pastEvents: PastEvents;
@@ -161,6 +165,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   tabTitle: "counts",
   ambientGlance: "names",
   singleKeys: "on",
+  doNext: "on",
   skyPart: "auto",
   skyWeather: "auto",
   pastEvents: "hide",
@@ -251,6 +256,7 @@ export function parseSettings(
     tabTitle: pick(searchParams.tabtitle, TAB_TITLES, base.tabTitle),
     ambientGlance: pick(searchParams.glance, AMBIENT_GLANCE_CHOICES, base.ambientGlance),
     singleKeys: pick(searchParams.keys, ["on", "off"], base.singleKeys),
+    doNext: pick(searchParams.donext, ["on", "off"], base.doNext),
     skyPart: pick(searchParams.skypart, ["auto", ...DAY_PARTS], base.skyPart),
     skyWeather: pick(searchParams.skyweather, ["auto", ...SKY_PICKS], base.skyWeather),
     pastEvents: pick(searchParams.past, ["hide", "show"], base.pastEvents),
@@ -333,6 +339,7 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
     out.ambientGlance = obj.ambientGlance as AmbientGlanceChoice;
   }
   if (obj.singleKeys === "on" || obj.singleKeys === "off") out.singleKeys = obj.singleKeys;
+  if (obj.doNext === "on" || obj.doNext === "off") out.doNext = obj.doNext;
   if (obj.skyPart === "auto" || DAY_PARTS.includes(obj.skyPart as DayPart)) {
     out.skyPart = obj.skyPart as SkyPart;
   }
