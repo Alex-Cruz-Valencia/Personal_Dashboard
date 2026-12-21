@@ -557,6 +557,7 @@ with Scene and Motion, Light sky and Sky time with the time-of-day sky, Widgets 
 | General | Wind down at | `windDown` | hour, 0–24 | `?windDown=` | `21` |
 | General | Weekly review | `weeklyReview` | `fri` (Friday afternoon) · `sun` (Sunday afternoon) · `off` | `?weekly=` | `fri` |
 | General | Single-key shortcuts | `singleKeys` | `on` · `off` | `?keys=` | `on` |
+| General | Do next | `doNext` | `on` · `off` | `?donext=` | `on` |
 | General | Density | `density` | `comfortable` · `focused` | `?density=` | `comfortable` |
 | Appearance | Theme | `theme` | `light` · `dark` · `system` · `timed` (Daylight) | `?theme=` | `system` |
 | Appearance | Light palette | `lightPalette` | `daylight` (Clean daylight) · `clay` (Desert clay) | `?palette=` | `daylight` |
