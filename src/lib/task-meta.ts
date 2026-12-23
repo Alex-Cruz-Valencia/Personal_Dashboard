@@ -27,3 +27,18 @@ export function loadTaskMeta(): Promise<TaskMeta> {
     });
   return cache;
 }
+
+/**
+ * Hand the task editor a fixed list instead of fetching one: the Clarify lab runs on sample data, so
+ * its editor must offer the sample projects, not the account's. Only the lab calls this, on a page of
+ * its own, and forgets it on the way out (`forgetTaskMeta`).
+ */
+export function primeTaskMeta(meta: TaskMeta): void {
+  cache = Promise.resolve(meta);
+  fetchedAt = Date.now();
+}
+
+/** Drop the cached list, so the next editor fetches the account's own again. */
+export function forgetTaskMeta(): void {
+  cache = null;
+}

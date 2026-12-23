@@ -18,6 +18,32 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-23 — Clarify lab: three shapes to try side by side before choosing one
+
+**Problem / trigger** — The Clarify research round left two open questions after the title fixes (B-23). Is a
+one-card-at-a-time review the wrong shape? Is a separate Clarify mode the problem in the first place? Answering
+them by argument would mean rebuilding the real Clarify on a guess.
+
+**Decision** — `/lab/clarify`, a dev-and-demo page that runs three prototype shapes on the same nine sample
+items, with a tally of clicks, keys and time per run and a log of what the real Clarify would have done:
+- **Everything is the editor**: one item at a time, opened straight into the Todoist-style editor with the AI's
+  guess already filled in. The outcome is a chip row (1–8), ⌘↵ finishes from anywhere on the page.
+- **List mode**: the whole queue as rows. The title is an input; the outcome, project and date are selects beside
+  it. Enter finishes a row, and "Finish all ready" takes every row that needs nothing more.
+- **In place**: no mode. Inbox tasks sit in the task card and to-do mail and notes in Messages, each with the AI's
+  suggestion as one line and a ✓. Clicking the row opens a small editor there.
+All three let you select words in the email and use them as the title (B-23's "select text", tried here first).
+Nothing in the lab reads an account or writes anywhere; `lib/clarify-lab.ts` holds the shared draft logic, tested.
+
+**Reasoning** — A week of using the title fixes, plus one timed run of each shape on the same items, gives a
+concrete basis for the choice. Sample data keeps it safe on any deployment and makes runs comparable.
+
+**Alternatives considered** — Building one shape into the real Clarify behind a setting: slower to compare, and
+each needs real writes. A Figma-style mock: can't measure keys or feel the editor.
+
+**Tradeoffs / open questions** — Sample items are tidier than a real inbox. The lab skips extras (the second task
+an email can make) and the AI's question step. In place shows two static rows of "real" work, not the real cards.
+
 ## 2026-12-23 — Tasks from email are named for the work, and every title is editable
 
 **Problem / trigger** — The owner wasn't using Clarify: "if I want to change the title, I'd like to change the title",
