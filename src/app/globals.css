@@ -2783,6 +2783,9 @@ a:hover { color: var(--ink); text-decoration: underline; }
   color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
 }
 .clarify__more:hover, .clarify__link:hover:not(:disabled) { color: var(--ink); }
+/* Selected email words, offered as the title (2026-12-23). */
+.clarify__use-title { justify-self: start; color: var(--accent); font-weight: 600; }
+.clarify__use-title:hover { color: var(--accent); text-decoration: underline; }
 .clarify__suggest {
   display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm); background: var(--surface-2);

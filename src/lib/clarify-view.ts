@@ -279,3 +279,46 @@ export function keepEdited<T extends object>(current: T, suggested: Partial<T>, 
   }
   return out;
 }
+
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const isoPlus = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** "today", "tomorrow", a weekday (the next one), "next week" (Monday) or a "YYYY-MM-DD"; else null. */
+export function answerDate(answer: string, todayIso: string): string | null {
+  const a = answer.trim().toLowerCase().replace(/[.!]$/, "").replace(/^(on|by|this|next) (?=\w+day$)/, "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(a)) return a;
+  if (a === "today") return todayIso;
+  if (a === "tomorrow") return isoPlus(todayIso, 1);
+  const dow = new Date(`${todayIso}T12:00:00Z`).getUTCDay();
+  if (a === "next week") return isoPlus(todayIso, ((8 - dow) % 7) || 7);
+  const w = WEEKDAYS.indexOf(a);
+  return w < 0 ? null : isoPlus(todayIso, ((w - dow + 7) % 7) || 7);
+}
+
+/**
+ * An answer Clarify can apply itself, with no second model call: a tapped project (or "Project /
+ * Section") for a task, or a plain date for a task or event. Anything else (a sentence, a name it
+ * doesn't know) still goes to the model. The question is then answered, so it's dropped.
+ */
+export function localAnswer(answer: string, s: ClarifySuggestion, ctx: { projects: Project[]; sections: Section[]; todayIso: string }): ClarifySuggestion | null {
+  const a = answer.trim().toLowerCase().replace(/^#\s*/, "").replace(/[.!]$/, "");
+  if (!a) return null;
+  if (s.outcome === "task") {
+    const homes = ctx.projects.filter((p) => !p.inbox);
+    const project = homes.find((p) => p.name.toLowerCase() === a);
+    if (project) return { ...s, ask: null, projectId: project.id, sectionId: null, reason: `you said ${project.name}` };
+    for (const sec of ctx.sections) {
+      const p = homes.find((x) => x.id === sec.projectId);
+      if (p && `${p.name} / ${sec.name}`.toLowerCase() === a) return { ...s, ask: null, projectId: p.id, sectionId: sec.id, reason: `you said ${p.name} / ${sec.name}` };
+    }
+  }
+  if (s.outcome === "task" || s.outcome === "event") {
+    const date = answerDate(a, ctx.todayIso);
+    if (date) return { ...s, ask: null, date, reason: `you said ${answer.trim()}` };
+  }
+  return null;
+}

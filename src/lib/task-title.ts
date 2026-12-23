@@ -44,3 +44,17 @@ export function messageTaskTitle(text: string, fallback: string): string {
   const title = (first.length > 100 ? `${first.slice(0, 99).trimEnd()}…` : first) || fallback;
   return title.slice(0, MAX);
 }
+
+/**
+ * Words selected in an email, as a task title: one line, the ask's politeness taken off ("Can you
+ * bring the figures?" → "Bring the figures"), first letter capitalized, no closing punctuation.
+ * "" when the selection is too short or too long to be a title.
+ */
+export function titleFromSelection(selected: string): string {
+  let t = selected.replace(/\s+/g, " ").trim();
+  if (t.length < 3 || t.length > 160) return "";
+  t = t.replace(/^(hi|hey|hello)[^,.!]{0,20}[,.!]\s*/i, "");
+  t = t.replace(/^(could|can|would|will) you (please )?|^please /i, "");
+  t = t.replace(/[\s.?!,;:]+$/, "").replace(/^["“'(]+|["”')]+$/g, "");
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
+}

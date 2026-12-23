@@ -1,5 +1,7 @@
 import "server-only";
 import { getAccountTodo } from "@/lib/composio/data";
+import { getComposioMail } from "@/lib/composio/full";
+import { newWords } from "@/lib/full-message";
 import { config, features } from "@/lib/config";
 import { clashWith } from "@/lib/clarify-batch";
 import { takesTime } from "@/lib/event-status";
@@ -39,14 +41,23 @@ export async function loadClarifyInput(a: ClarifyRef, answers: ClarifyAnswer[] =
     return { id: a.id, kind: "note", title: item.title, body, answers };
   }
   if (a.account === "work" || a.account === "school") {
-    // Gmail's preview of the newest message, read again here.
+    // Only a conversation still under the to-do label: an id from the browser can't reach other mail.
     const found = (await getAccountTodo(a.account)).find((t) => t.id === a.id);
     if (!found) throw new Error(`That ${a.account} email is no longer labeled`);
-    return { id: a.id, kind: "email", account: a.account, title: found.title, body: found.detail ?? "", from: found.from, answers };
+    // The newest message whole when Composio can send it; else Gmail's preview, as before.
+    const full = found.messageId ? await accountBody(a.account, found.messageId, found.id).catch(() => "") : "";
+    return { id: a.id, kind: "email", account: a.account, title: found.title, body: newWords(full || (found.detail ?? "")), from: found.from, answers };
   }
   if (!a.messageId) throw new Error("That email has no message to read");
   const m = await getMessageForDraft(a.messageId);
-  return { id: a.id, kind: "email", title: m.subject, body: m.body, from: m.from, answers };
+  return { id: a.id, kind: "email", title: m.subject, body: newWords(m.body), from: m.from, answers };
+}
+
+/** The newest message's text in a work or school conversation (the one the to-do label is on). */
+export async function accountBody(account: "work" | "school", messageId: string, threadId: string): Promise<string> {
+  const conv = await getComposioMail(account, messageId, threadId);
+  const focus = conv.items.find((i) => i.id === messageId) ?? conv.items.at(-1);
+  return focus?.body ?? "";
 }
 
 /** Projects and Gmail labels a suggestion may name. Without them it still suggests, but can't name one: said through `note`. */

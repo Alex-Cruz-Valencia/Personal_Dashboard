@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSubject, emailTaskTitle, isReplyShaped, messageTaskTitle } from "./task-title";
+import { cleanSubject, emailTaskTitle, isReplyShaped, messageTaskTitle, titleFromSelection } from "./task-title";
 
 describe("cleanSubject", () => {
   it("drops any run of Re:/Fwd: prefixes", () => {
@@ -43,5 +43,18 @@ describe("messageTaskTitle", () => {
   it("shortens a long sentence and falls back when empty", () => {
     expect(messageTaskTitle("x".repeat(150), "DM")).toHaveLength(100);
     expect(messageTaskTitle("   ", "#design")).toBe("#design");
+  });
+});
+
+describe("titleFromSelection", () => {
+  it("turns an ask into a task title", () => {
+    expect(titleFromSelection("Can you bring the draft\n figures?")).toBe("Bring the draft figures");
+    expect(titleFromSelection("could you please send the slides by Friday.")).toBe("Send the slides by Friday");
+    expect(titleFromSelection("Hi Alex, please review section 3!")).toBe("Review section 3");
+    expect(titleFromSelection("“submit the form”")).toBe("Submit the form");
+  });
+  it("refuses a selection that can't be a title", () => {
+    expect(titleFromSelection("ok")).toBe("");
+    expect(titleFromSelection("x".repeat(200))).toBe("");
   });
 });

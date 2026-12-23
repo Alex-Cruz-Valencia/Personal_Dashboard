@@ -132,6 +132,21 @@ export function splitQuoted(body: string): { text: string; quoted?: string } {
 
 export type Segment = { text: string } | { href: string; text: string };
 
+/** Cuts a sign-off block: the "-- " delimiter, or a phone or app footer, when new words come before it. */
+export function dropSignature(text: string): string {
+  const lines = text.split("\n");
+  const at = lines.findIndex((l, i) => i > 0 && (/^--\s?$/.test(l) || /^(Sent from my |Sent from (Mail|Outlook) for |Get Outlook for )/i.test(l.trim())));
+  return at > 0 ? lines.slice(0, at).join("\n").trimEnd() : text;
+}
+
+/**
+ * An email as the AI should read it: the newest words only, with the quoted history and the
+ * signature cut before any length cap, so a long thread doesn't spend the budget on old mail.
+ */
+export function newWords(body: string, max = BODY_MAX): string {
+  return cleanBody(dropSignature(splitQuoted(cleanBody(body, Number.MAX_SAFE_INTEGER)).text), max);
+}
+
 /**
  * Text with its web addresses as links: only http(s), trailing punctuation left out. The card
  * renders segments as React text and `<a>`, so nothing in a message is ever read as markup.

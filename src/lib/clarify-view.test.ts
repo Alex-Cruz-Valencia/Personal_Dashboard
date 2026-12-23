@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findHomes } from "@/lib/clarify-batch";
 import { blankSuggestion, type ClarifySuggestion } from "@/lib/llm/clarify-parse";
 import type { ClarifyItem } from "@/lib/types";
-import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, keepEdited, rowStatus, rowSummary, sourceFate, sourceName, titleFor } from "./clarify-view";
+import { acceptLabel, answerDate, blocker, choiceSummary, describeSuggestion, feedbackItem, keepEdited, localAnswer, rowStatus, rowSummary, sourceFate, sourceName, titleFor } from "./clarify-view";
 
 const TODAY = "2026-12-05";
 const projects = [
@@ -180,5 +180,37 @@ describe("keepEdited", () => {
   });
   it("skips fields the suggestion leaves out", () => {
     expect(keepEdited({ a: 1, b: 2 }, { a: undefined, b: 5 }, new Set())).toEqual({ a: 1, b: 5 });
+  });
+});
+
+describe("local answers", () => {
+  const projects = [
+    { id: "in", name: "Inbox", inbox: true },
+    { id: "sch", name: "School" },
+    { id: "home", name: "Home" },
+  ];
+  const sections = [{ id: "adm", name: "Admin", projectId: "home" }];
+  const ctx = { projects, sections, todayIso: "2026-12-23" }; // a Wednesday
+  const task = blankSuggestion("t1", { outcome: "task", title: "Send Evie the numbers", ask: { question: "Which project?", choices: ["School", "Home"] } });
+
+  it("applies a tapped project or section without asking the model again", () => {
+    expect(localAnswer("School", task, ctx)).toMatchObject({ projectId: "sch", sectionId: null, ask: null });
+    expect(localAnswer("home / admin", task, ctx)).toMatchObject({ projectId: "home", sectionId: "adm" });
+    expect(localAnswer("Inbox", task, ctx)).toBeNull();
+  });
+
+  it("applies a plain date, and leaves anything else to the model", () => {
+    expect(localAnswer("Tomorrow", task, ctx)).toMatchObject({ date: "2026-12-24", ask: null });
+    expect(localAnswer("Friday", task, ctx)?.date).toBe("2026-12-25");
+    expect(localAnswer("Wednesday", task, ctx)?.date).toBe("2026-12-30");
+    expect(localAnswer("next week", task, ctx)?.date).toBe("2026-12-28");
+    expect(localAnswer("it's for the grant", task, ctx)).toBeNull();
+    expect(localAnswer("School", { ...task, outcome: "waiting" }, ctx)).toBeNull();
+  });
+
+  it("reads dates the way people answer", () => {
+    expect(answerDate("by Monday", "2026-12-23")).toBe("2026-12-28");
+    expect(answerDate("2027-01-04", "2026-12-23")).toBe("2027-01-04");
+    expect(answerDate("soon", "2026-12-23")).toBeNull();
   });
 });
