@@ -46,8 +46,9 @@ after a week of using the title fixes:
   above the list.
 - **An honest count:** include Notion and work/school mail in the Clarify link's count so it doesn't vanish.
 - **Answer project/date questions locally** on the chip, with no model round trip.
-- **Prototype a new shape:** "everything is the editor" or list mode side by side, or processing in place in the task
-  list and Messages instead of a mode.
+- **Pick a shape from the lab:** `/lab/clarify` (2026-12-23) has "everything is the editor", list mode and in place
+  on the same sample queue, with a click/key/time tally. Run each once, then build the winner into the real Clarify;
+  selecting email text for the title is already in all three.
 - **Impact / effort:** High / S–M each; the shapes are L.
 
 ### B-20. Clarify: what the Saturday session left
