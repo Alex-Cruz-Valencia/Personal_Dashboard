@@ -47,6 +47,23 @@ export async function getInTray(): Promise<ClarifyItem[]> {
   return items;
 }
 
+let countCache: { at: number; n: number } | null = null;
+const COUNT_MS = 5 * 60_000;
+
+/**
+ * How many notes wait in the in-tray, for the Clarify link's count. The page refreshes every
+ * minute, so it's held in RAM for five; sorting a note in Clarify forgets it (`forgetInTrayCount`).
+ */
+export async function countInTray(): Promise<number> {
+  if (countCache && Date.now() - countCache.at < COUNT_MS) return countCache.n;
+  const n = (await getInTray()).length;
+  countCache = { at: Date.now(), n };
+  return n;
+}
+export const forgetInTrayCount = () => {
+  countCache = null;
+};
+
 /** A page, only if it's in the in-tray database: an id from the browser can't reach anything else. */
 async function inTrayPage(id: string): Promise<unknown> {
   if (!validNotionId(id)) throw new Error("Bad note id");
@@ -99,6 +116,7 @@ export async function setNote(id: string, change: NoteAction): Promise<void> {
   const schema = await getNoteSchema();
   // Notion still returns a trashed page, parent and all, so undoing a trash is checked the same way.
   await inTrayPage(id);
+  forgetInTrayCount();
 
   if (change.action === "trash" || change.action === "untrash") {
     await notion("PATCH", `/pages/${id}`, { in_trash: change.action === "trash" });

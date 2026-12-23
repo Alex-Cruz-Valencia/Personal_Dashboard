@@ -18,6 +18,43 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-23 — Clarify reads the whole email, and answers what it can by itself
+
+**Problem / trigger** — The research round's next fixes (B-23), each about the AI or the person working from too
+little. Work and school mail reached the AI and the card as Gmail's ~200-character preview. Personal mail went whole,
+quoted history and all, and was cut to fit, so a long thread could spend the budget on old messages. A task made from
+an email kept only a link back, not what was asked. Typing a title the email already says was the slowest step. The
+Clarify link's count left out Notion notes and work/school mail, so it could vanish while items waited. Tapping a
+project the AI offered still waited on a second model call.
+
+**Decision** —
+- Work and school: the newest message whole, through Composio's thread read (`getComposioMail`, the reader Messages
+  already uses), for the AI (`loadClarifyInput`) and the card (`/api/clarify/message/[id]?account=&thread=`, only for
+  a conversation still under that inbox's to-do label). The preview stays as the fallback.
+- What the AI reads is `newWords()`: quoted history (`splitQuoted`) and the signature (`dropSignature`) cut before
+  the length cap.
+- The AI returns `key_line`, the sentence that says what's asked. It's kept only if it's really in the text
+  (`quoteFrom`), and goes into the new task's description in quotes, above the link back.
+- Select words in the email or note: "Use … as the title" (`titleFromSelection` takes off "Can you" and the question
+  mark). On a reply, file or done it turns the item into a task. "Add it as another task" puts the words in the
+  item's extras instead, listed with an × and made with the rest (same undo) when the item is finished.
+- The count adds work and school to-do mail (cached 60s already) and the Notion in-tray (`countInTray`, cached 5
+  minutes, forgotten when Clarify sorts a note).
+- `localAnswer`: an answer that is exactly a project (or "Project / Section") on a task, or a plain date (today,
+  tomorrow, a weekday, next week, YYYY-MM-DD) on a task or event, is applied in the browser. Anything else still goes
+  to the model.
+
+**Reasoning** — Each fix shortens the path from "the email says X" to a task that says X, without changing the
+shape of Clarify, which waits on the lab.
+
+**Alternatives considered** — The whole work/school thread rather than the newest message: more tokens for little
+gain, since the label sits on the newest. A model-written summary in the description: could be wrong; a quote can't.
+Local answers for any choice: a sentence answer needs the model.
+
+**Tradeoffs / open questions** — Each work/school item opened costs one more Composio read (cached two minutes). A
+reply whose signature starts with a bare name, not "-- ", keeps it. A weekday answer on that same weekday means next
+week.
+
 ## 2026-12-23 — Clarify lab: three shapes to try side by side before choosing one
 
 **Problem / trigger** — The Clarify research round left two open questions after the title fixes (B-23). Is a

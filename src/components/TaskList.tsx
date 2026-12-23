@@ -519,7 +519,7 @@ export function TaskList({ headExtra = null, tasks, error: loadError = null, asO
           </button>
         ) : null}
         {clarifyCount ? (
-          <button type="button" className="tasks__add tasks__clarify" title={`${clarifyCount} in your Inbox and to-do emails to go through`} onClick={() => setClarifyOpen(true)}>
+          <button type="button" className="tasks__add tasks__clarify" title={`${clarifyCount} in your Inbox, to-do emails and notes to go through`} onClick={() => setClarifyOpen(true)}>
             Clarify
           </button>
         ) : null}

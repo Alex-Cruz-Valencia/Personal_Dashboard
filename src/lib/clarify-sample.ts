@@ -116,6 +116,7 @@ export function sampleSuggestion(id: string, answers: ClarifyAnswer[], todayIso:
       outcome: "event",
       title: "Lab meeting",
       taskTitle: "Bring the draft figures to Thursday's lab meeting",
+      keyLine: "Can you bring the draft figures?",
       date: plusDays(todayIso, 4),
       start: "15:00",
       end: "16:00",
@@ -142,7 +143,7 @@ export function sampleSuggestion(id: string, answers: ClarifyAnswer[], todayIso:
     return make({ outcome: "waiting", title: "Hear back about the radiator repair", waiting: { who: "the landlord", followUp: plusDays(todayIso, 3) }, reason: "the landlord has to act first" });
   }
   if (id === "sample-s1")
-    return make({ outcome: "task", title: "Do problem set 6", projectId: "sample-school", date: plusDays(todayIso, 4), priority: 2, reason: "due next Wednesday" });
+    return make({ outcome: "task", title: "Do problem set 6", keyLine: "It's due next Wednesday at 11:59pm.", projectId: "sample-school", date: plusDays(todayIso, 4), priority: 2, reason: "due next Wednesday" });
   if (id === NOTE_IDEA) {
     return make({
       outcome: "file",

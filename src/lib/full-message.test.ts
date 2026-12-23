@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanBody,
+  dropSignature,
+  newWords,
   composioConversation,
   fileSize,
   gmailConversation,
@@ -257,5 +259,20 @@ describe("reading one Composio email without its payload", () => {
     const full = composioConversation(one, "m1");
     expect(full.items[0]).toMatchObject({ body: "Hello", cc: "Riley <r@x.com>", to: "me@x.com", focus: true });
     expect(withHeaders({ messages: [{ messageId: "other" }] }, meta, "m1")).toBeNull();
+  });
+});
+
+describe("newWords", () => {
+  it("keeps only the new words of a reply: no quoted history, no signature", () => {
+    const body = "Can you send the slides by Friday?\n\nThanks,\nSam\n-- \nSam Lee | Lab manager\n\nOn Tue, Dec 22, 2026 at 9:00 AM Dana <d@x.edu> wrote:\n> old stuff\n> more";
+    expect(newWords(body)).toBe("Can you send the slides by Friday?\n\nThanks,\nSam");
+  });
+  it("cuts a phone footer but never the whole message", () => {
+    expect(dropSignature("Running late\nSent from my iPhone")).toBe("Running late");
+    expect(dropSignature("Sent from my iPhone")).toBe("Sent from my iPhone");
+  });
+  it("cuts the history before the length cap, so the new words survive a long thread", () => {
+    const body = `Please review section 3.\n\nOn Mon, Dec 21, 2026, Ana wrote:\n${"> x\n".repeat(5000)}`;
+    expect(newWords(body, 100)).toBe("Please review section 3.");
   });
 });

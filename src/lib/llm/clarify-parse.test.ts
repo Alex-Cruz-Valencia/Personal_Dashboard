@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildClarifyPrompt, clarifyEntries, cleanAnswers, parseStoredClarify, MAX_ROUNDS, parseClarify, parseDuration, type ClarifyChoices, type ClarifyInput } from "./clarify-parse";
+import { buildClarifyPrompt, clarifyEntries, cleanAnswers, parseStoredClarify, MAX_ROUNDS, parseClarify, parseDuration, quoteFrom, type ClarifyChoices, type ClarifyInput } from "./clarify-parse";
 
 const TODAY = "2026-12-05";
 const projects = [
@@ -341,5 +341,21 @@ describe("task titles", () => {
     const { system } = buildClarifyPrompt({ items: [mail], projects, labels, todayIso: TODAY, me: "Alex" });
     expect(system).toContain('"task_title": string');
     expect(system).toContain("never start a task title with Reply");
+  });
+});
+
+describe("key line", () => {
+  const mail: ClarifyInput = { id: "e3", kind: "email", title: "Slides", body: "Hi!\nCould you send   the slides\nby Friday? Thanks", from: "Sam" };
+  const one = (entry: Record<string, unknown>, item: ClarifyInput = mail) => parseClarify(reply([{ n: 1, outcome: "task", title: "Send the slides", ...entry }]), [item], projects, labels, TODAY)[0];
+
+  it("keeps the sentence that asked, as the email wrote it", () => {
+    expect(one({ key_line: "could you send the slides by Friday?" }).keyLine).toBe("Could you send the slides by Friday?");
+    expect(quoteFrom("“Could you send the slides by Friday?”", mail.body)).toBe("Could you send the slides by Friday?");
+  });
+
+  it("drops a line the email doesn't contain, and never quotes an Inbox task", () => {
+    expect(one({ key_line: "Please send the slides by Friday." }).keyLine).toBe("");
+    expect(one({ key_line: "Hi" }).keyLine).toBe("");
+    expect(one({ key_line: "evie budget" }, { id: "t5", kind: "task", title: "evie budget", body: "evie budget numbers" }).keyLine).toBe("");
   });
 });

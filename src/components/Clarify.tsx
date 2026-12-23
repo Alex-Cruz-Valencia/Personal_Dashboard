@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { batchReady, clashWith, findHomes, nextAfter, planTaskEdit, planWaiting, type BusySlot, type Homes } from "@/lib/clarify-batch";
-import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, keepEdited, rowStatus, rowSummary, sourceFate, sourceName, titleFor, type Choice } from "@/lib/clarify-view";
+import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, keepEdited, localAnswer, rowStatus, rowSummary, sourceFate, sourceName, titleFor, type Choice } from "@/lib/clarify-view";
+import { titleFromSelection } from "@/lib/task-title";
 import { reportChange, reportKept } from "@/lib/ai-feedback-client";
 import { AiLearnedList, AiScorePill, useAiLearned } from "./AiLearned";
 import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggestion, type NoteChoices, type WritableCalendar } from "@/lib/llm/clarify-parse";
@@ -453,6 +454,14 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
       if (!ask || !a || asking) return;
       const given = [...(answers.get(item.id) ?? []), { q: ask.question, a }];
       setAnswers((m) => new Map(m).set(item.id, given));
+      // A tapped project or a plain date is applied here: no second trip to the model.
+      const current = suggestions.get(item.id);
+      const local = current ? localAnswer(a, current, { projects, sections, todayIso }) : null;
+      if (local) {
+        setAskNote(null);
+        setSuggestions((m) => new Map(m).set(item.id, { ...current, ...local }));
+        return;
+      }
       setAsking(item.id);
       setAskNote(null);
       fetch("/api/clarify/suggest", {
@@ -477,7 +486,7 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
         })
         .finally(() => setAsking(null));
     },
-    [suggestions, answers, asking, dropAsk],
+    [suggestions, answers, asking, dropAsk, projects, sections, todayIso],
   );
 
   /** Put the item off until tomorrow, on every device; nothing changes in Todoist or Gmail. */
@@ -918,7 +927,7 @@ function ClarifyCard({
   const [waitWho, setWaitWho] = useState("");
   const [waitFollow, setWaitFollow] = useState("");
   /** The extra tasks and events this item also becomes; each can be unticked or renamed. */
-  const [extras, setExtras] = useState<{ x: ClarifyExtra; on: boolean }[]>([]);
+  const [extras, setExtras] = useState<{ x: ClarifyExtra; on: boolean; mine?: boolean }[]>([]);
   const extrasMade = useRef<(() => Promise<void>) | null>(null);
   /** Once the extras exist they can't be changed here; the undo takes them back. */
   const [extrasLocked, setExtrasLocked] = useState(false);
@@ -938,16 +947,20 @@ function ClarifyCard({
   const firstStepDone = useRef(false);
   const madeUndo = useRef<(() => Promise<void>) | null>(null);
 
-  // The note or email text, read when the item opens. Work and school mail come with Gmail's
-  // preview already; there's no reader for those inboxes.
-  const bodyUrl = isNote ? noteUrl(item) : isEmail && item.messageId && !item.account ? `/api/clarify/message/${item.messageId}` : null;
+  // The note or email text, read when the item opens. Work and school mail show Gmail's preview
+  // until their newest message arrives through Composio.
+  const bodyUrl = isNote
+    ? noteUrl(item)
+    : isEmail && item.messageId
+      ? `/api/clarify/message/${item.messageId}${item.account ? `?account=${item.account}&thread=${encodeURIComponent(item.id)}` : ""}`
+      : null;
   useEffect(() => {
     const url = bodyUrl;
     if (!url) return;
     let alive = true;
     fetch(url)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then((b: { body: string }) => alive && setBody(b.body))
+      .then((b: { body: string }) => alive && setBody(b.body || item.detail || ""))
       .catch(() => alive && setBody(item.detail ?? ""));
     return () => {
       alive = false;
@@ -961,6 +974,8 @@ function ClarifyCard({
     const next = keep.has("outcome") ? outcome : s.outcome === "reply" && !canReply ? "task" : s.outcome;
     setOutcome(next);
     if (s.title && !keep.has("content")) setTitle(titleFor(next, s));
+    // A task made from an email or note keeps the line that asked for it, above the link back.
+    if (item.kind !== "task" && !keep.has("description")) setDesc(s.keyLine ? `“${s.keyLine}”` : "");
     if (s.date && !keep.has("date")) setDate(s.date);
     if (s.outcome === "event" && s.start && !keep.has("start")) {
       setStart(s.start);
@@ -986,7 +1001,7 @@ function ClarifyCard({
       setWaitWho(s.waiting.who);
       setWaitFollow(s.waiting.followUp ?? "");
     }
-    setExtras(s.also.map((x) => ({ x, on: true })));
+    setExtras((xs) => [...s.also.map((x) => ({ x, on: true })), ...xs.filter((e) => e.mine)]);
     if (s.notion) {
       setNoteType(s.notion.type);
       setNoteProject(s.notion.projectId ?? "");
@@ -1028,6 +1043,37 @@ function ClarifyCard({
     edited.current.add("outcome");
     setOutcome(o);
     if (s && !edited.current.has("content")) setTitle(titleFor(o, s));
+  };
+
+  /** Words selected in the email or note, offered as the title ("Use … as the title"). */
+  const [picked, setPicked] = useState("");
+  const grabSelection = () => {
+    const sel = window.getSelection();
+    const inBody = sel && sel.anchorNode && (sel.anchorNode.parentElement?.closest(".clarify__body") ?? null);
+    setPicked(inBody ? titleFromSelection(sel.toString()) : "");
+  };
+  const usePicked = () => {
+    // A reply, file, done or trash has no title of its own: the words make it a task.
+    if (outcome !== "task" && outcome !== "event" && outcome !== "waiting" && outcome !== "someday") {
+      edited.current.add("outcome");
+      setOutcome("task");
+    }
+    touch("content");
+    setTitle(picked);
+    setPicked("");
+    window.getSelection()?.removeAllRanges();
+    requestAnimationFrame(() => focusTitle(false));
+  };
+
+  /** The picked words as a second task, made alongside the item when it's finished (with the same undo). */
+  const addPicked = () => {
+    touch("extras");
+    setExtras((xs) => [
+      ...xs,
+      { x: { outcome: "task", title: picked, projectId: fields.projectId || null, date: null, start: null, end: null, priority: 4, clash: null }, on: true, mine: true },
+    ]);
+    setPicked("");
+    window.getSelection()?.removeAllRanges();
   };
 
   // The question's buttons vanish once answered; focus lands on the decision, not the page, so keys keep working.
@@ -1435,9 +1481,19 @@ function ClarifyCard({
           <p className="clarify__note">{isNote ? "Loading the note…" : "Loading the email…"}</p>
         ) : body ? (
           <>
-            <div className={`clarify__body${long && !fullBody ? " clarify__body--clamped" : ""}`}>
+            <div className={`clarify__body${long && !fullBody ? " clarify__body--clamped" : ""}`} onMouseUp={grabSelection} onKeyUp={grabSelection} onTouchEnd={grabSelection}>
               <Linked text={body} />
             </div>
+            {picked ? (
+              <button type="button" className="clarify__link clarify__use-title" onMouseDown={(e) => e.preventDefault()} onClick={usePicked}>
+                Use “{picked.length > 48 ? `${picked.slice(0, 46)}…` : picked}” as the title
+              </button>
+            ) : null}
+            {picked && outcome !== "trash" && outcome !== "reply" ? (
+              <button type="button" className="clarify__link clarify__use-title" onMouseDown={(e) => e.preventDefault()} onClick={addPicked}>
+                Add it as another task
+              </button>
+            ) : null}
             {long ? (
               <button type="button" className="clarify__more" aria-expanded={fullBody} onClick={() => setFullBody((f) => !f)}>
                 {fullBody ? "Show less" : isNote ? "Show the whole note" : isEmail ? "Show the whole email" : "Show all the notes"}
@@ -1518,11 +1574,27 @@ function ClarifyCard({
                 ))}
               </ul>
             ) : null}
-            {view.extras.length ? (
+            {view.extras.length || extras.some((e) => e.mine) ? (
               <ul className="clarify__facts clarify__facts--also" aria-label="Also makes">
                 {view.extras.map((x) => (
                   <li key={x}>Also: {x}</li>
                 ))}
+                {extras.map((e, i) =>
+                  e.mine ? (
+                    <li key={`mine-${i}`}>
+                      Also: task “{e.x.title}”{" "}
+                      <button
+                        type="button"
+                        className="clarify__link"
+                        aria-label={`Don't make “${e.x.title}”`}
+                        disabled={busy || extrasLocked}
+                        onClick={() => setExtras((xs) => xs.filter((_, j) => j !== i))}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ) : null,
+                )}
               </ul>
             ) : null}
             {s.clash ? <p className="clarify__clash">Overlaps {s.clash}. You can still add it.</p> : null}

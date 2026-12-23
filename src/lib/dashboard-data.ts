@@ -25,7 +25,8 @@ import { attachDeferrals, type Deferrals } from "./deferrals";
 import { NO_HIGHLIGHTS } from "./highlight";
 import { readHighlights } from "./highlight-store";
 import { mergeAgendas } from "./calendar-merge";
-import { getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, getWorkMail, type ExtraCalendar } from "./composio/data";
+import { getAccountTodo, getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, getWorkMail, type ExtraCalendar } from "./composio/data";
+import { countInTray } from "./notion/data";
 import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents, type GCalEvent } from "./google/calendar";
 import { icalLinks, readIcalLink } from "./ical/feed";
 import { linkLabel } from "./ical/link";
@@ -319,6 +320,10 @@ export async function getDashboardData(
   const clarifyCounts = Promise.all([
     use.todoist ? soft("todoist", "Clarify (Inbox tasks)", getInboxTasks(location.timezone).then((t) => t.length), null) : null,
     use.gmail ? soft("google", "Clarify (to-do emails)", getTodoCount(), null) : null,
+    // Work and school to-do mail and Notion notes are in the queue too, so the count says so.
+    use.workMail ? soft("composio", "Clarify (work to-do emails)", getAccountTodo("work").then((t) => t.length), null) : null,
+    use.schoolMail ? soft("composio", "Clarify (school to-do emails)", getAccountTodo("school").then((t) => t.length), null) : null,
+    features.notion ? soft("notion", "Clarify (Notion in-tray)", countInTray(), null) : null,
   ]);
 
   const [weather, tasks, agenda, replies, geocoded]: [
