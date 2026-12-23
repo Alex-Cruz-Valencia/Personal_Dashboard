@@ -258,3 +258,24 @@ export function feedbackItem(item: Pick<ClarifyItem, "kind" | "account" | "title
   const title = item.title.replace(/\s+/g, " ").trim().slice(0, 100);
   return `${sourceName(item)}${item.from ? ` from ${item.from.slice(0, 40)}` : ""}: ${title}`;
 }
+
+/**
+ * The title the form shows for an outcome. Turning an event or a reply into a task takes the item's
+ * task title (the work it asks for), not the event's name or "Reply to …".
+ */
+export function titleFor(outcome: ClarifySuggestion["outcome"], s: Pick<ClarifySuggestion, "outcome" | "title" | "taskTitle">): string {
+  if (outcome === "task" && s.outcome !== "task") return s.taskTitle || s.title;
+  return s.title;
+}
+
+/**
+ * A fresh suggestion's fields over the form's, keeping every field the person already changed, so
+ * answering the AI's question never wipes what they typed.
+ */
+export function keepEdited<T extends object>(current: T, suggested: Partial<T>, edited: ReadonlySet<string>): T {
+  const out = { ...current };
+  for (const k of Object.keys(suggested) as (keyof T)[]) {
+    if (!edited.has(k as string) && suggested[k] !== undefined) out[k] = suggested[k] as T[keyof T];
+  }
+  return out;
+}

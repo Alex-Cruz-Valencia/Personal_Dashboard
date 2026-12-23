@@ -309,3 +309,37 @@ describe("buildClarifyPrompt style", () => {
     expect(buildClarifyPrompt({ items: [task], projects, labels, todayIso: TODAY, me: "Jordan" }).system).not.toContain("How I write");
   });
 });
+
+describe("task titles", () => {
+  const mail: ClarifyInput = { id: "e2", kind: "email", title: "Re: Lab meeting moved", body: "Can you bring the draft figures Thursday?", from: "Dana" };
+  const one = (entry: Record<string, unknown>, item: ClarifyInput = mail) => parseClarify(reply([{ n: 1, ...entry }]), [item], projects, labels, TODAY)[0];
+
+  it("keeps the model's task_title beside the outcome's own title", () => {
+    const s = one({ outcome: "event", title: "Lab meeting", task_title: "Bring draft figures to Thursday's lab meeting", date: "2026-12-10", start: "15:00", end: "16:00" });
+    expect(s).toMatchObject({ title: "Lab meeting", taskTitle: "Bring draft figures to Thursday's lab meeting" });
+  });
+
+  it("never lets a task be named 'Reply to …': the task title, then the subject, take over", () => {
+    expect(one({ outcome: "task", title: "Reply to Dana about the lab meeting", task_title: "Bring the draft figures Thursday" })).toMatchObject({
+      title: "Bring the draft figures Thursday",
+      taskTitle: "Bring the draft figures Thursday",
+    });
+    expect(one({ outcome: "task", title: "Respond to Dana" })).toMatchObject({ title: "Lab meeting moved", taskTitle: "Lab meeting moved" });
+  });
+
+  it("gives a reply a task title for when it's turned into a task", () => {
+    const s = one({ outcome: "reply", title: "Reply to Dana", task_title: "Answer Dana" });
+    expect(s).toMatchObject({ outcome: "reply", title: "Reply to Dana", taskTitle: "Lab meeting moved" });
+  });
+
+  it("falls back for entries stored before task_title existed", () => {
+    expect(one({ outcome: "task", title: "Do problem set 6" }).taskTitle).toBe("Do problem set 6");
+    expect(one({ outcome: "waiting", title: "Landlord fixes the radiator" }, { id: "t9", kind: "task", title: "landlord radiator", body: "" }).taskTitle).toBe("Landlord fixes the radiator");
+  });
+
+  it("asks the model for task_title and forbids reply-shaped task titles", () => {
+    const { system } = buildClarifyPrompt({ items: [mail], projects, labels, todayIso: TODAY, me: "Alex" });
+    expect(system).toContain('"task_title": string');
+    expect(system).toContain("never start a task title with Reply");
+  });
+});

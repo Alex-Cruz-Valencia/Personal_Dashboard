@@ -17,10 +17,11 @@ import { CLASS_LABEL, groupByClass } from "@/lib/message-class";
 import { referenceLabel } from "@/lib/quick-file";
 import { SNOOZE_HOURS, snoozeReply } from "@/lib/reply-state";
 import { oneClickAllowed } from "@/lib/triage-safety";
-import type { Priority } from "@/lib/types";
 import type { Theme } from "@/lib/settings";
 import type { Reply } from "@/lib/types";
 import { NewTaskForm, type TaskDraft } from "./NewTaskForm";
+import { emailTaskTitle } from "@/lib/task-title";
+import { fillTaskFromEmail } from "@/lib/reply-actions";
 import { DraftGaps } from "./DraftGaps";
 import { findPlaceholders } from "@/lib/draft-placeholders";
 import { Popover } from "./Popover";
@@ -201,7 +202,8 @@ export function ReplyQueue({
                   reply={r}
                   id={id}
                   ai={aiDraft}
-                  autoFill={triage?.get(id)?.action === "task"}
+                  // Read the email for its real task whenever the AI is on: the subject alone is rarely the work.
+          autoFill
                   todayIso={todayIso}
                   onAdded={() => {
                     router.refresh();
@@ -424,11 +426,9 @@ export function DraftPanel({
 
 const DONE_HOURS = 24 * 30;
 
-/** The task's starting title when nothing smarter is available. */
+/** The task's starting title before the AI reads the email: the subject, never "Reply to …". */
 export function defaultTaskTitle(r: Reply): string {
-  const who = r.from.split(/[\s<]/)[0] || r.from;
-  const subject = r.subject.replace(/^((re|fwd?):\s*)+/i, "").trim();
-  return `Reply to ${who}: ${subject}`.slice(0, 140);
+  return emailTaskTitle({ subject: r.subject });
 }
 
 /**
@@ -447,7 +447,7 @@ function TaskPanel({
   reply: Reply;
   id: string;
   ai: boolean;
-  /** Triage suggested a task: fill the fields from the email right away. */
+  /** Read the email for its task as the panel opens (when the AI is on). */
   autoFill?: boolean;
   todayIso: string;
   onAdded: () => void;
@@ -455,20 +455,7 @@ function TaskPanel({
   const [hide, setHide] = useState(true);
   const [saved, setSaved] = useState(false);
 
-  const fill = async (): Promise<Partial<TaskDraft>> => {
-    const res = await fetch(`/api/replies/${id}/task`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ today: todayIso }),
-    });
-    const body = (await res.json().catch(() => ({}))) as {
-      suggestion?: { content: string; priority: Priority; dueDate: string | null };
-      error?: string;
-    };
-    if (!res.ok || !body.suggestion) throw new Error(body.error || "Couldn't read a task from that.");
-    // The email task reader answers on the dashboard's three levels; "someday" is plain P4.
-    return { content: body.suggestion.content, priority: body.suggestion.priority === 3 ? 4 : body.suggestion.priority, due: body.suggestion.dueDate ?? "" };
-  };
+  const fill = (): Promise<Partial<TaskDraft>> => fillTaskFromEmail(id, todayIso);
 
   if (saved) return <p className="rq__hint rq__saved">Added to Todoist.</p>;
   return (

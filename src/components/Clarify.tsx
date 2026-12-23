@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { batchReady, clashWith, findHomes, nextAfter, planTaskEdit, planWaiting, type BusySlot, type Homes } from "@/lib/clarify-batch";
-import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, rowStatus, rowSummary, sourceFate, sourceName, type Choice } from "@/lib/clarify-view";
+import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, keepEdited, rowStatus, rowSummary, sourceFate, sourceName, titleFor, type Choice } from "@/lib/clarify-view";
 import { reportChange, reportKept } from "@/lib/ai-feedback-client";
 import { AiLearnedList, AiScorePill, useAiLearned } from "./AiLearned";
 import { MAX_ROUNDS, type ClarifyAnswer, type ClarifyExtra, type ClarifySuggestion, type NoteChoices, type WritableCalendar } from "@/lib/llm/clarify-parse";
@@ -323,6 +323,9 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
+  /** The open item has changes typed by hand; Esc then asks before leaving. */
+  const dirty = useRef(false);
+  const [escArmed, setEscArmed] = useState(false);
   const [items, setItems] = useState<ClarifyItem[] | null>(null);
   const [todayIso, setTodayIso] = useState("");
   const [issues, setIssues] = useState<SourceIssue[]>([]);
@@ -495,10 +498,15 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
         if (e.key === "Escape") root.current.focus({ preventScroll: true });
         return;
       }
+      // In the task editor's chips and menus, keys belong to them.
+      if (el.closest(".tcomp, [role=menu], [role=dialog]") && e.key !== "Escape") return;
       if (!characterKeyAllowed(e)) return; // Esc and the arrows still work with single keys off
       const key = e.key.toLowerCase();
-      if (e.key === "Escape") onExit();
-      else if (key === "s" || key === "j" || e.key === "ArrowDown") {
+      if (e.key === "Escape") {
+        // Changes on the open item would be lost: the first Esc says so, the second leaves.
+        if (dirty.current && !escArmed) setEscArmed(true);
+        else onExit();
+      } else if (key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
         step(1);
       } else if (key === "k" || e.key === "ArrowUp") {
@@ -521,7 +529,11 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
   // Each item opens at its top, and the keys carry on after a cleared row's buttons are gone.
   const currentId = current?.id;
   useEffect(() => {
+    dirty.current = false;
+    setEscArmed(false); // eslint-disable-line react-hooks/set-state-in-effect
     detail.current?.scrollTo(0, 0);
+    // On a phone the page scrolls, not the detail: bring the new item's top into view.
+    if (detail.current && detail.current.getBoundingClientRect().top < 0) detail.current.scrollIntoView({ block: "start" });
     if (document.activeElement === document.body) root.current?.focus({ preventScroll: true });
   }, [currentId]);
 
@@ -801,6 +813,11 @@ export function ClarifyPanel({ ai, onExit }: { ai: boolean; onExit: () => void }
                 onCleared={(taken) => remove(current, taken)}
                 onNext={shown.length > 1 ? () => step(1) : undefined}
                 onLater={todayIso ? () => putOff(current) : undefined}
+                onDirty={() => {
+                  dirty.current = true;
+                  setEscArmed(false);
+                }}
+                escArmed={escArmed}
               />
             ) : null}
           </div>
@@ -838,7 +855,13 @@ function ClarifyCard({
   onRetryAi,
   onAnswer,
   onDropAsk,
+  onDirty,
+  escArmed,
 }: {
+  /** The person changed a field: Esc then asks before leaving. */
+  onDirty?: () => void;
+  /** Esc was pressed once with changes on this item. */
+  escArmed?: boolean;
   item: ClarifyItem;
   suggestion: Suggestion | null;
   thinking: boolean;
@@ -909,6 +932,8 @@ function ClarifyCard({
   /** The suggestion card's "Or → File" label picker is open. */
   const [quickFile, setQuickFile] = useState(false);
   const touched = useRef(false);
+  /** Fields the person changed by hand ("content" is the title): a fresh suggestion never overwrites them. */
+  const edited = useRef<Set<string>>(new Set());
   // A two-step finish (add the task, then clear the email) must not repeat its first step on a retry.
   const firstStepDone = useRef(false);
   const madeUndo = useRef<(() => Promise<void>) | null>(null);
@@ -932,25 +957,32 @@ function ClarifyCard({
   const canReply = isEmail && !item.account && ai;
   /** Put the suggestion into the form: when it arrives, and again on "Use the suggestion". */
   const fillFrom = (s: Suggestion) => {
-    setOutcome(s.outcome === "reply" && !canReply ? "task" : s.outcome);
-    if (s.title) setTitle(s.title);
-    if (s.date) setDate(s.date);
-    if (s.outcome === "event" && s.start) {
+    const keep = edited.current;
+    const next = keep.has("outcome") ? outcome : s.outcome === "reply" && !canReply ? "task" : s.outcome;
+    setOutcome(next);
+    if (s.title && !keep.has("content")) setTitle(titleFor(next, s));
+    if (s.date && !keep.has("date")) setDate(s.date);
+    if (s.outcome === "event" && s.start && !keep.has("start")) {
       setStart(s.start);
       setEnd(s.end ?? plusHour(s.start));
     }
-    setFields((f) => ({
-      ...f,
-      projectId: s.projectId ?? f.projectId,
-      sectionId: s.sectionId ?? (s.projectId ? "" : f.sectionId),
-      due: s.date ? (s.start && s.outcome !== "event" ? `${s.date} ${s.start}` : s.date) : f.due,
-      priority: s.priority < 4 ? s.priority : f.priority,
-      deadline: s.deadline ?? f.deadline,
-    }));
-    if (s.taskLabels.length) setAddLabels(s.taskLabels.filter((l) => !(item.labels ?? []).includes(l)));
-    if (s.duration) setDuration(s.duration);
+    setFields((f) =>
+      keepEdited(
+        f,
+        {
+          projectId: s.projectId ?? undefined,
+          sectionId: s.sectionId ?? (s.projectId ? "" : undefined),
+          due: s.date ? (s.start && s.outcome !== "event" ? `${s.date} ${s.start}` : s.date) : undefined,
+          priority: s.priority < 4 ? s.priority : undefined,
+          deadline: s.deadline ?? undefined,
+        },
+        keep,
+      ),
+    );
+    if (s.taskLabels.length && !keep.has("labels")) setAddLabels(s.taskLabels.filter((l) => !(item.labels ?? []).includes(l)));
+    if (s.duration && !keep.has("duration")) setDuration(s.duration);
     if (s.calendarId) setCalendarId(s.calendarId);
-    if (s.waiting) {
+    if (s.waiting && !keep.has("waiting")) {
       setWaitWho(s.waiting.who);
       setWaitFollow(s.waiting.followUp ?? "");
     }
@@ -982,9 +1014,20 @@ function ClarifyCard({
   }, [outcome, date]);
   const clash = slots && start && end ? clashWith(slots, start, end) : null;
 
-  const touch = () => {
+  /** Something changed by hand; `field` marks it as the person's, so a fresh suggestion leaves it alone. */
+  const touch = (field?: string) => {
     touched.current = true;
     setError(null);
+    if (field) {
+      edited.current.add(field);
+      onDirty?.();
+    }
+  };
+  /** An outcome picked by hand takes its own title (a task gets the work, not "Reply to …"), unless the title was edited. */
+  const pickOutcome = (o: Outcome) => {
+    edited.current.add("outcome");
+    setOutcome(o);
+    if (s && !edited.current.has("content")) setTitle(titleFor(o, s));
   };
 
   // The question's buttons vanish once answered; focus lands on the decision, not the page, so keys keep working.
@@ -993,7 +1036,7 @@ function ClarifyCard({
     if (document.activeElement === document.body) decide.current?.focus({ preventScroll: true });
   }, [asking, s]);
 
-  // An answer asks for a fresh suggestion, so the form takes it even after edits.
+  // An answer asks for a fresh suggestion; it fills every field the person hasn't changed (`edited`).
   const answerWith = (text: string) => {
     touched.current = false;
     onAnswer(text);
@@ -1007,8 +1050,11 @@ function ClarifyCard({
   const judge = (choice: Choice | undefined) => {
     if (!s || !choice) return;
     const ctx = { projects, todayIso, sections, calendars, homes: { waitingId: home("waiting on"), somedayId: home("someday") } };
-    const suggested = rowSummary(s, ctx, item.kind);
-    const chosen = choiceSummary(s, choice, ctx, item.kind);
+    // A changed title is a correction too, so the next suggestions learn the wording.
+    const was = titleFor(choice.outcome, s).trim();
+    const retitled = edited.current.has("content") && title.trim() !== was;
+    const suggested = rowSummary(s, ctx, item.kind) + (retitled ? ` · “${was}”` : "");
+    const chosen = choiceSummary(s, choice, ctx, item.kind) + (retitled ? ` · “${title.trim()}”` : "");
     if (suggested === chosen) reportKept();
     else reportChange({ source: "clarify", item: feedbackItem(item), suggested, chosen });
   };
@@ -1018,7 +1064,8 @@ function ClarifyCard({
     setError(null);
     try {
       // The ticked extras first, once: a retry after a failed main step doesn't make them twice.
-      const chosen = extras.filter((e) => e.on && e.x.title.trim()).map((e) => e.x);
+      // Letting an item go (archive, trash) never makes its extras: nothing was asked to be kept.
+      const chosen = choice?.outcome === "trash" ? [] : extras.filter((e) => e.on && e.x.title.trim()).map((e) => e.x);
       if (chosen.length && !extrasMade.current) {
         extrasMade.current = await makeExtras(chosen, sourceNote(item));
         setExtrasLocked(true);
@@ -1079,14 +1126,14 @@ function ClarifyCard({
    * AI how tasks are written here (`/api/clarify/learn`). Fire and forget: saving never waits on it.
    */
   const learn = (final: { title: string; projectId: string | null; priority: number }) => {
-    if (!s || s.outcome !== "task") return;
+    if (!s) return;
     const name = (id: string | null) => (id ? projects.find((p) => p.id === id)?.name : undefined);
     void fetch("/api/clarify/learn", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         raw: plain(item.title),
-        suggested: { title: s.title, project: name(s.projectId), priority: s.priority },
+        suggested: { title: titleFor("task", s), project: name(s.projectId), priority: s.priority },
         final: { title: final.title.trim(), project: name(final.projectId), priority: final.priority },
       }),
     }).catch(() => {});
@@ -1144,9 +1191,14 @@ function ClarifyCard({
   const home = (name: string) => projects.find((p) => p.name.toLowerCase() === name)?.id;
   const moveTo = (id: string) =>
     run(async () => {
-      await send(`/api/tasks/${item.id}`, "PATCH", { projectId: id });
+      // Renamed only when the title was changed (by the suggestion or by hand), like Waiting on.
+      const renamed = title.trim() && title.trim() !== plain(item.title) ? title.trim() : undefined;
+      await send(`/api/tasks/${item.id}`, "PATCH", { projectId: id, ...(renamed ? { content: renamed } : {}) });
       if (!inboxId) return;
-      return { text: "Task moved", undo: () => write(`/api/tasks/${item.id}`, "PATCH", { projectId: inboxId }) };
+      return {
+        text: renamed ? "Renamed, moved to Someday" : "Task moved",
+        undo: () => write(`/api/tasks/${item.id}`, "PATCH", { projectId: inboxId, ...(renamed ? { content: item.title } : {}) }),
+      };
     }, { outcome: "someday" });
   /** Into "Waiting on", noting who and since when, dated to come back on the follow-up day. */
   const moveToWaiting = (waitingId: string) =>
@@ -1190,7 +1242,16 @@ function ClarifyCard({
 
   const homes: Homes = { waitingId, somedayId };
   const view = s ? describeSuggestion(item, s, { projects, todayIso, sections, calendars, homes }) : null;
-  const blocked = s ? blocker(item, s, homes, canReply) : null;
+  // A task is checked as the editor shows it now, so picking the missing project makes it ready.
+  const blocked = !s ? null : s.outcome === "task" ? (!title.trim() ? "It needs a title." : fields.projectId ? null : "Pick a project first.") : blocker(item, s, homes, canReply);
+  /** The editable title: the task editor's, or the card's own field. */
+  const focusTitle = (select = false) => {
+    const el = decide.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(".clarify__title-edit, .tcomp__name");
+    if (!el) return false;
+    el.focus();
+    if (select) el.select();
+    return true;
+  };
   /** The suggestion leads; the form opens on "Change", or when there's nothing to accept. */
   const formOpen = editing || !s || asking;
   // A long email or note shows its first lines; the rest is a click away, not a scroll box.
@@ -1210,6 +1271,8 @@ function ClarifyCard({
   };
   const compose = (p: Partial<ComposerTask>) => {
     touch();
+    for (const k of Object.keys(p)) touch(k);
+    if (p.due !== undefined) edited.current.add("date");
     if (p.content !== undefined) setTitle(p.content);
     if (p.description !== undefined) setDesc(p.description);
     if (p.labels !== undefined) setAddLabels(p.labels);
@@ -1237,7 +1300,11 @@ function ClarifyCard({
 
   /** Do what the suggestion says, with the form as the suggestion filled it. */
   const accept = () => {
-    if (!s || blocked || busy) return;
+    if (!s || busy) return;
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
     switch (s.outcome) {
       case "task":
         return saveTask();
@@ -1263,6 +1330,7 @@ function ClarifyCard({
   const useSuggestion = () => {
     if (!s) return;
     touched.current = false;
+    edited.current = new Set();
     setError(null);
     setConfirming(false);
     fillFrom(s);
@@ -1283,7 +1351,7 @@ function ClarifyCard({
     if (key === "waiting" && waitingId && !waitWho.trim()) return moveToWaiting(waitingId);
     if (key === "file" && isEmail && !item.account) return setQuickFile(true);
     touch();
-    setOutcome(key);
+    pickOutcome(key);
     setEditing(true);
   };
 
@@ -1308,13 +1376,16 @@ function ClarifyCard({
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (!el.closest?.(".clarify") || el.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey || !characterKeyAllowed(e)) return;
+      // The task editor's chips and menus keep their keys: D or X there must not finish the item.
+      if (el.closest(".tcomp, [role=menu], [role=dialog]")) return;
       const key = e.key.toLowerCase();
       if (key === "a" && !formOpen && !confirming) {
         e.preventDefault();
         accept();
       } else if (key === "c" && !formOpen) {
         e.preventDefault();
-        setEditing(true);
+        // A task, waiting or someday card edits in place: C goes straight to its title. The rest open the form.
+        if (!(s && ["task", "waiting", "someday"].includes(s.outcome) && focusTitle(true))) setEditing(true);
       } else if (!formOpen && !confirming && s && QUICK_KEYS[key]) {
         const pick = others.find((c) => c.key === QUICK_KEYS[key]);
         if (pick) {
@@ -1349,7 +1420,14 @@ function ClarifyCard({
             </a>
           )}
         </div>
-        <h3 className="clarify__raw">
+        <h3
+          className="clarify__raw"
+          title="Click to rename"
+          onClick={(e) => {
+            // A link in the title still opens; anywhere else goes to the title you can edit.
+            if (!(e.target as HTMLElement).closest("a")) focusTitle();
+          }}
+        >
           <Linked text={item.title} />
         </h3>
         {item.from ? <p className="clarify__from">From {item.from}</p> : null}
@@ -1401,12 +1479,36 @@ function ClarifyCard({
               <span className="oc__tag">{OC_NAME[ocKey(s.outcome, item.kind)]}</span>
               {s.ask ? "Best guess so far" : "Suggested"}
             </p>
-            {s.outcome === "task" && !blocked ? (
+            {s.outcome === "task" ? (
               composer(acceptLabel(item, s))
             ) : (
               <>
                 <p className="clarify__suggest-head">{view.headline}</p>
-                {view.title ? <p className="clarify__suggest-title">“{view.title}”</p> : null}
+                {s.outcome === "event" || s.outcome === "waiting" || s.outcome === "someday" ? (
+                  <input
+                    className="clarify__title-edit"
+                    value={title}
+                    maxLength={140}
+                    aria-label={s.outcome === "event" ? "Event name" : "Task name"}
+                    disabled={busy}
+                    onChange={(e) => {
+                      touch("content");
+                      setTitle(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        accept();
+                      } else if (e.key === "Escape" && edited.current.has("content")) {
+                        // The first Esc puts the suggested title back; the next leaves the field.
+                        e.preventDefault();
+                        e.stopPropagation();
+                        edited.current.delete("content");
+                        setTitle(titleFor(s.outcome, s));
+                      }
+                    }}
+                  />
+                ) : null}
               </>
             )}
             {s.outcome !== "task" && view.details.length ? (
@@ -1436,7 +1538,7 @@ function ClarifyCard({
                   Cancel
                 </button>
               </div>
-            ) : s.outcome === "task" && !blocked ? null : (
+            ) : s.outcome === "task" ? null : (
               <div className="clarify__actions">
                 {blocked ? (
                   <button type="button" className="rq__btn rq__btn--primary clarify__go" disabled={busy} onClick={() => setEditing(true)}>
@@ -1508,7 +1610,7 @@ function ClarifyCard({
                   onClick={() => {
                     touch();
                     setConfirming(false);
-                    setOutcome(c.key);
+                    pickOutcome(c.key);
                   }}
                 >
                   {c.name}
@@ -1525,7 +1627,7 @@ function ClarifyCard({
                 placeholder="Event name"
                 disabled={busy}
                 onChange={(e) => {
-                  touch();
+                  touch("content");
                   setTitle(e.target.value);
                 }}
               />
@@ -1538,15 +1640,15 @@ function ClarifyCard({
                 <div className="taskedit__row3">
                   <label className="taskedit__field">
                     <span className="taskedit__label">Date</span>
-                    <input type="date" className="taskedit__text" value={date} min={todayIso} disabled={busy} onChange={(e) => { touch(); setDate(e.target.value); }} />
+                    <input type="date" className="taskedit__text" value={date} min={todayIso} disabled={busy} onChange={(e) => { touch("date"); setDate(e.target.value); }} />
                   </label>
                   <label className="taskedit__field">
                     <span className="taskedit__label">Start</span>
-                    <input type="time" className="taskedit__text" value={start} disabled={busy} onChange={(e) => { touch(); setStart(e.target.value); setEnd(plusHour(e.target.value)); }} />
+                    <input type="time" className="taskedit__text" value={start} disabled={busy} onChange={(e) => { touch("start"); setStart(e.target.value); setEnd(plusHour(e.target.value)); }} />
                   </label>
                   <label className="taskedit__field">
                     <span className="taskedit__label">End</span>
-                    <input type="time" className="taskedit__text" value={end} disabled={busy} onChange={(e) => { touch(); setEnd(e.target.value); }} />
+                    <input type="time" className="taskedit__text" value={end} disabled={busy} onChange={(e) => { touch("start"); setEnd(e.target.value); }} />
                   </label>
                 </div>
                 {calendars.length > 1 ? (
@@ -1633,11 +1735,11 @@ function ClarifyCard({
               <div className="taskedit__row2">
                 <label className="taskedit__field">
                   <span className="taskedit__label">Waiting on</span>
-                  <input className="taskedit__text" value={waitWho} maxLength={60} placeholder="Who has to act?" disabled={busy} onChange={(e) => { touch(); setWaitWho(e.target.value); }} />
+                  <input className="taskedit__text" value={waitWho} maxLength={60} placeholder="Who has to act?" disabled={busy} onChange={(e) => { touch("waiting"); setWaitWho(e.target.value); }} />
                 </label>
                 <label className="taskedit__field">
                   <span className="taskedit__label">Check back</span>
-                  <input type="date" className="taskedit__text" value={waitFollow} min={todayIso} disabled={busy} onChange={(e) => { touch(); setWaitFollow(e.target.value); }} />
+                  <input type="date" className="taskedit__text" value={waitFollow} min={todayIso} disabled={busy} onChange={(e) => { touch("waiting"); setWaitFollow(e.target.value); }} />
                 </label>
               </div>
             ) : null}
@@ -1728,7 +1830,11 @@ function ClarifyCard({
             </button>
           ) : null}
           <span className="clarify__keys" aria-hidden="true">
-            {formOpen ? "J / K to move · ? all keys" : "A accept · C change · a letter for the rest (T, E, R, F, D, X) · J / K to move · ? all keys"}
+            {escArmed
+              ? "Esc again leaves Clarify and drops the changes on this item"
+              : formOpen
+                ? "J / K to move · ? all keys"
+                : "A accept · C edit · click the title to rename · T E R F W S D X for the rest · J / K to move · ? all keys"}
           </span>
           {onNext ? (
             <button type="button" className="rq__btn clarify__skip" disabled={busy} onClick={onNext} title="Skip for now (J; K goes back)">
