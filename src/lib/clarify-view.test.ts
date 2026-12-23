@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findHomes } from "@/lib/clarify-batch";
 import { blankSuggestion, type ClarifySuggestion } from "@/lib/llm/clarify-parse";
 import type { ClarifyItem } from "@/lib/types";
-import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, rowStatus, rowSummary, sourceFate, sourceName } from "./clarify-view";
+import { acceptLabel, blocker, choiceSummary, describeSuggestion, feedbackItem, keepEdited, rowStatus, rowSummary, sourceFate, sourceName, titleFor } from "./clarify-view";
 
 const TODAY = "2026-12-05";
 const projects = [
@@ -156,5 +156,29 @@ describe("feedbackItem", () => {
   it("names the source and what it was, briefly", () => {
     expect(feedbackItem({ kind: "email", title: "Background   check", from: "HireRight" })).toBe("Email from HireRight: Background check");
     expect(feedbackItem({ kind: "task", title: "x".repeat(300) })).toHaveLength("Todoist Inbox: ".length + 100);
+  });
+});
+
+describe("titleFor", () => {
+  const s = { outcome: "reply" as const, title: "Reply to Dana about Thursday", taskTitle: "Tell Dana whether Thursday 2pm works" };
+  it("uses the task title when a non-task suggestion becomes a task", () => {
+    expect(titleFor("task", s)).toBe("Tell Dana whether Thursday 2pm works");
+    expect(titleFor("task", { ...s, outcome: "event", title: "Lab meeting", taskTitle: "Bring draft figures to the lab meeting" })).toBe("Bring draft figures to the lab meeting");
+  });
+  it("keeps the suggestion's own title otherwise", () => {
+    expect(titleFor("event", { ...s, outcome: "event", title: "Lab meeting" })).toBe("Lab meeting");
+    expect(titleFor("task", { outcome: "task", title: "Do problem set 6", taskTitle: "Do PS6" })).toBe("Do problem set 6");
+    expect(titleFor("task", { ...s, taskTitle: "" })).toBe("Reply to Dana about Thursday");
+  });
+});
+
+describe("keepEdited", () => {
+  it("fills only fields the person hasn't changed", () => {
+    const current = { due: "fri", priority: 1, projectId: "", deadline: "" };
+    const next = keepEdited(current, { due: "2026-12-26", priority: 3, projectId: "p1" }, new Set(["due", "priority"]));
+    expect(next).toEqual({ due: "fri", priority: 1, projectId: "p1", deadline: "" });
+  });
+  it("skips fields the suggestion leaves out", () => {
+    expect(keepEdited({ a: 1, b: 2 }, { a: undefined, b: 5 }, new Set())).toEqual({ a: 1, b: 5 });
   });
 });

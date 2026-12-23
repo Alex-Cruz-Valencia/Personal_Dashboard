@@ -18,6 +18,45 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-23 — Tasks from email are named for the work, and every title is editable
+
+**Problem / trigger** — The owner wasn't using Clarify: "if I want to change the title, I'd like to change the title",
+and an email that really holds a task became "Reply to Dana: …". A 20-researcher review (owner, newcomer and lead
+judges; code claims checked) found the causes. Messages' Make task and the reply queue started every task from a fixed
+`Reply to <name>: <subject>` template, and Messages never asked the AI. Clarify's AI gave one title per item, so
+turning an event or reply into a task carried that title over. Only a ready task suggestion had an editable title:
+waiting, someday, event and a task still missing its project showed a quoted, read-only title behind "Change" or "Fill
+in the rest". Answering the AI's question re-filled every field, wiping what had been typed.
+
+**Decision** —
+- `lib/task-title.ts`: a task from an email starts from the AI's title when it names work, else the subject without
+  Re:/Fwd:; a Slack message starts from its first sentence. A title that only says reply/respond/answer is never used.
+  Messages reads a personal email for its task as Make task opens (as the reply queue now always does).
+- Clarify's AI returns `task_title` beside `title`: the item as a task, whatever the outcome. `parseClarify` swaps a
+  reply-shaped task title for it (or the subject), and stored entries without it fall back the same way. The prompt
+  asks for the work the email asks of me, with three short examples. Picking Task on an event or reply takes it
+  (`titleFor`), unless the title was edited.
+- The title is editable in place on task, event, waiting and someday cards. Enter accepts, Esc restores the
+  suggestion, clicking the item's heading or pressing C goes to it. Someday now saves a changed title, with undo.
+- A task card always shows the Todoist-style editor, even before it has a project; "Fill in the rest" is gone for
+  tasks, and A on an unready card says what's missing.
+- An answer fills only the fields not changed by hand (`keepEdited`). A changed title counts as a correction in
+  the learning loop. Archive/trash from the Or row no longer makes the item's extra tasks.
+- Keys: S is only Someday (J / ↓ skip), letter keys don't fire inside the editor's chips and menus, and Esc with
+  changes on the item asks once before leaving.
+
+**Reasoning** — Both complaints were about the starting point and the cost of a fix, not about the AI being smart
+enough. Fixing titles at the source and making editing as cheap as accepting attacks the reason Clarify felt
+cumbersome, without a redesign. Todoist's own Gmail add-on starts from the subject and lets you edit before saving.
+
+**Alternatives considered** — Prototyping a new shape first ("everything is the editor", list mode, processing in
+place, or sending all to Todoist): kept for after a week of use (BACKLOG B-23). Letting the model keep "Reply to"
+titles for conversational mail: the reply outcome already covers answering; a task names the work.
+
+**Tradeoffs / open questions** — Work and school mail still gives the AI only Gmail's preview, and bodies are cut
+short with quoted history, so some task titles will still be thin (B-23). Messages now spends one AI call when Make
+task opens on personal mail. The subject is a vague title for "Quick question" mail, but it's selected for editing.
+
 ## 2026-12-21 — "Do next" can be turned off
 
 **Problem / trigger** — The rule-based "Do next" card above Messages (`DoNextPin`, the prompt slot's `highlight`

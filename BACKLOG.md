@@ -36,6 +36,20 @@ put it on the server. Also: the MCP's `get_messages` doesn't yet leave out rows 
   pile-up, and adding a framework for one test was left for its own change. It also needs fixed data to measure.
 - **Impact / effort:** Medium / M
 
+### B-23. Clarify: after the title fixes
+The 2026-12-23 research round (DESIGN_LOG "Tasks from email are named for the work") ranked these next, to decide
+after a week of using the title fixes:
+- **Let the AI see the task:** send the full work/school thread (`composio/full.ts` already reads it), strip quoted
+  history and signatures before cutting the body, and put the email's key sentence in the task's description.
+- **Select text in the email to make it the title** ("Use as title", "Add as another task").
+- **Trim the chrome:** one header row, the fate in the button label, Why on demand, a 44px phone layout with the item
+  above the list.
+- **An honest count:** include Notion and work/school mail in the Clarify link's count so it doesn't vanish.
+- **Answer project/date questions locally** on the chip, with no model round trip.
+- **Prototype a new shape:** "everything is the editor" or list mode side by side, or processing in place in the task
+  list and Messages instead of a mode.
+- **Impact / effort:** High / S–M each; the shapes are L.
+
 ### B-20. Clarify: what the Saturday session left
 - **Open decisions:** drafts and trash on work/school mail (the hard no-send rule keeps Composio drafts out;
   those inboxes archive only), whether the to-do label has the same name in every inbox, and whether

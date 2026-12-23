@@ -115,6 +115,7 @@ export function sampleSuggestion(id: string, answers: ClarifyAnswer[], todayIso:
     return make({
       outcome: "event",
       title: "Lab meeting",
+      taskTitle: "Bring the draft figures to Thursday's lab meeting",
       date: plusDays(todayIso, 4),
       start: "15:00",
       end: "16:00",

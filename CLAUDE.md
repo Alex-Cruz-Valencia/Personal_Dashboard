@@ -569,6 +569,9 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   (`COMPOSIO_WORK_TODO_LABEL` / `COMPOSIO_SCHOOL_TODO_LABEL`, else `GMAIL_TODO_LABEL`; `getAccountTodo(channel)`), and
   Notion in-tray notes. A missing label throws `MissingLabelError` (`lib/todo-label.ts`) naming the setting and the
   closest label. An item leaves only with a real home: a project other than Inbox, the calendar, a label, or finished.
+  Task titles name the work, never "Reply to …": `lib/task-title.ts` (`emailTaskTitle`, `isReplyShaped`) for Messages
+  and the reply queue, and Clarify's `taskTitle` (model `task_title`, `titleFor`) when an item becomes a task. Titles are
+  editable on every card, and an answer keeps hand edits (`keepEdited`).
 - **Routes:** `GET /api/clarify` lists; `GET /api/clarify/message/[id]` loads the text; `POST /api/clarify/thread/[id]`
   clears the to-do label, files it under a label, archives, or restores (work/school: `clear`/`archive`/`restore` only,
   via `setAccountTodo`; `assertAllowed`'s `todoLabel` lets that one `Label_N` change); `POST /api/clarify/note/[id]`

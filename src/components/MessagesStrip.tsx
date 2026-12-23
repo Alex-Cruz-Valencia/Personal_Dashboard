@@ -37,7 +37,8 @@ import {
   type Message,
   type MessageAction,
 } from "@/lib/messages";
-import { gmailLink } from "@/lib/reply-actions";
+import { fillTaskFromEmail, gmailLink } from "@/lib/reply-actions";
+import { emailTaskTitle, messageTaskTitle } from "@/lib/task-title";
 import { reportChange, reportKept } from "@/lib/ai-feedback-client";
 import { DEFAULT_PRESET, laterToast, laterUntil, offeredPresets, presetName, returnWhen, type LaterPreset } from "@/lib/later";
 import { cancelLater, hideReply, laterReply, showReply, snoozeReply, unsnoozeReply, useHiddenReplyIds, useReturnedIds } from "@/lib/reply-state";
@@ -699,7 +700,8 @@ function MessageList({
                 <NewTaskForm
                   todayIso={todayIso}
                   initial={{
-                    content: `Reply to ${m.from.split(/\s/)[0]}: ${m.where}`.slice(0, 140),
+                    // Named for the work, never "Reply to …": a Slack message's first sentence, an email's subject.
+                    content: m.channel === "slack" ? messageTaskTitle(m.text, m.where) : emailTaskTitle({ subject: m.where }),
                     // A link back to the email (or Slack thread) it came from.
                     description: [
                       `From ${m.from} (${channelLabel(m.channel)}): ${m.where}`,
@@ -710,6 +712,9 @@ function MessageList({
                   }}
                   submitLabel={m.channel === "slack" ? "Add to Todoist" : "Add task and archive"}
                   altLabel={m.channel === "slack" ? undefined : "Add task only"}
+                  // A personal email can be read for its real task (work, school and Slack only have the preview).
+                  onFill={ai && m.channel === "personal" && !m.preview ? () => fillTaskFromEmail(m.sourceId, todayIso) : undefined}
+                  autoFill={ai && m.channel === "personal" && !m.preview}
                   onCancel={() => onAction(m, "task")}
                   onAdded={(how) => onTaskDone(m, how === "main")}
                 />

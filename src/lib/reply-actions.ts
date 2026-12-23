@@ -1,6 +1,7 @@
 "use client";
 
 import { hideReply, showReply, snoozeReply, unsnoozeReply } from "./reply-state";
+import { isReplyShaped } from "./task-title";
 import { offerUndo, write } from "./undo";
 
 export interface LabelInfo {
@@ -14,6 +15,25 @@ let account = "";
 
 /** Gmail's own link for a message — where "Reply" happens. */
 export const gmailLink = (id: string) => `https://mail.google.com/mail/u/${account || "0"}/#inbox/${id}`;
+
+/**
+ * The AI's task for one personal email (`/api/replies/[id]/task`): a title naming the work the email
+ * asks for, a priority and a due date. Read-only; adding the task still takes the person's click.
+ */
+export async function fillTaskFromEmail(id: string, todayIso: string): Promise<{ content?: string; priority: 1 | 2 | 4; due: string }> {
+  const res = await fetch(`/api/replies/${id}/task`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ today: todayIso }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { suggestion?: { content: string; priority: 1 | 2 | 3; dueDate: string | null }; error?: string };
+  if (!res.ok || !body.suggestion) throw new Error(body.error || "Couldn't read a task from that.");
+  // The email task reader answers on the dashboard's three levels; "someday" is plain P4.
+  const p = body.suggestion.priority;
+  // A "Reply to …" title keeps the subject the form already shows: the task should name the work.
+  const content = isReplyShaped(body.suggestion.content) ? undefined : body.suggestion.content;
+  return { ...(content ? { content } : {}), priority: p === 3 ? 4 : p, due: body.suggestion.dueDate ?? "" };
+}
 
 /** Hide the reply now; bring it back if Gmail refuses. Resolves true on success. */
 async function optimistic(id: string, run: () => Promise<Response>): Promise<boolean> {

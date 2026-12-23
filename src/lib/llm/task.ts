@@ -60,7 +60,7 @@ export async function suggestTask(input: {
   const system = [
     `You turn an email into one to-do task for ${me}.`,
     "Reply with a single JSON object and nothing else: {\"content\": string, \"priority\": 1|2|3, \"dueDate\": \"YYYY-MM-DD\" or null}.",
-    "content: an imperative task of at most 12 words that says what to do, such as \"Send Dana the Q3 budget numbers\". Do not include the date or priority in it.",
+    "content: an imperative task of at most 12 words naming the work the email asks of me, such as \"Send Dana the Q3 budget numbers\" or \"Bring the draft figures to Thursday's lab meeting\". Never start it with Reply, Respond or Answer: when answering is the whole job, name what to send or decide (\"Tell Sam whether Thursday 2pm works\"). Do not include the date or priority in it.",
     "priority: 1 only if the email is clearly urgent or has a hard deadline within 2 days, 3 if it is optional or low stakes, otherwise 2.",
     "dueDate: only when the email states or clearly implies a deadline; otherwise null. Never guess.",
     `Today is ${weekday} ${input.todayIso}. Resolve relative dates such as "Friday" against it.`,
