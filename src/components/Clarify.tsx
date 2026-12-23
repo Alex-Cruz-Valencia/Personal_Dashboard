@@ -927,7 +927,7 @@ function ClarifyCard({
   const [waitWho, setWaitWho] = useState("");
   const [waitFollow, setWaitFollow] = useState("");
   /** The extra tasks and events this item also becomes; each can be unticked or renamed. */
-  const [extras, setExtras] = useState<{ x: ClarifyExtra; on: boolean }[]>([]);
+  const [extras, setExtras] = useState<{ x: ClarifyExtra; on: boolean; mine?: boolean }[]>([]);
   const extrasMade = useRef<(() => Promise<void>) | null>(null);
   /** Once the extras exist they can't be changed here; the undo takes them back. */
   const [extrasLocked, setExtrasLocked] = useState(false);
@@ -1001,7 +1001,7 @@ function ClarifyCard({
       setWaitWho(s.waiting.who);
       setWaitFollow(s.waiting.followUp ?? "");
     }
-    setExtras(s.also.map((x) => ({ x, on: true })));
+    setExtras((xs) => [...s.also.map((x) => ({ x, on: true })), ...xs.filter((e) => e.mine)]);
     if (s.notion) {
       setNoteType(s.notion.type);
       setNoteProject(s.notion.projectId ?? "");
@@ -1063,6 +1063,17 @@ function ClarifyCard({
     setPicked("");
     window.getSelection()?.removeAllRanges();
     requestAnimationFrame(() => focusTitle(false));
+  };
+
+  /** The picked words as a second task, made alongside the item when it's finished (with the same undo). */
+  const addPicked = () => {
+    touch("extras");
+    setExtras((xs) => [
+      ...xs,
+      { x: { outcome: "task", title: picked, projectId: fields.projectId || null, date: null, start: null, end: null, priority: 4, clash: null }, on: true, mine: true },
+    ]);
+    setPicked("");
+    window.getSelection()?.removeAllRanges();
   };
 
   // The question's buttons vanish once answered; focus lands on the decision, not the page, so keys keep working.
@@ -1478,6 +1489,11 @@ function ClarifyCard({
                 Use “{picked.length > 48 ? `${picked.slice(0, 46)}…` : picked}” as the title
               </button>
             ) : null}
+            {picked && outcome !== "trash" && outcome !== "reply" ? (
+              <button type="button" className="clarify__link clarify__use-title" onMouseDown={(e) => e.preventDefault()} onClick={addPicked}>
+                Add it as another task
+              </button>
+            ) : null}
             {long ? (
               <button type="button" className="clarify__more" aria-expanded={fullBody} onClick={() => setFullBody((f) => !f)}>
                 {fullBody ? "Show less" : isNote ? "Show the whole note" : isEmail ? "Show the whole email" : "Show all the notes"}
@@ -1558,11 +1574,27 @@ function ClarifyCard({
                 ))}
               </ul>
             ) : null}
-            {view.extras.length ? (
+            {view.extras.length || extras.some((e) => e.mine) ? (
               <ul className="clarify__facts clarify__facts--also" aria-label="Also makes">
                 {view.extras.map((x) => (
                   <li key={x}>Also: {x}</li>
                 ))}
+                {extras.map((e, i) =>
+                  e.mine ? (
+                    <li key={`mine-${i}`}>
+                      Also: task “{e.x.title}”{" "}
+                      <button
+                        type="button"
+                        className="clarify__link"
+                        aria-label={`Don't make “${e.x.title}”`}
+                        disabled={busy || extrasLocked}
+                        onClick={() => setExtras((xs) => xs.filter((_, j) => j !== i))}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ) : null,
+                )}
               </ul>
             ) : null}
             {s.clash ? <p className="clarify__clash">Overlaps {s.clash}. You can still add it.</p> : null}

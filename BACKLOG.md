@@ -39,9 +39,8 @@ put it on the server. Also: the MCP's `get_messages` doesn't yet leave out rows 
 ### B-23. Clarify: after the title fixes
 The 2026-12-23 research round's list. Done the same day (DESIGN_LOG "Clarify reads the whole email"): full
 work/school messages for the AI and the card, quoted history and signatures cut first, the email's key sentence in
-the task's description, selecting email text for the title, an honest count, and local answers to project and date
+the task's description, selecting email text for the title (or as another task), an honest count, and local answers to project and date
 questions. Left:
-- **"Add as another task"** from selected text (a second task from one email), beside "Use as the title".
 - **Trim the chrome:** one header row, the fate in the button label, Why on demand, a 44px phone layout with the item
   above the list. Waits on the shape, since each shape changes the chrome differently.
 - **Pick a shape from the lab:** `/lab/clarify` has "everything is the editor", list mode and in place on the same

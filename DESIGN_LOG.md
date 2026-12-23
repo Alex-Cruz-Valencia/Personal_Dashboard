@@ -36,7 +36,8 @@ project the AI offered still waited on a second model call.
 - The AI returns `key_line`, the sentence that says what's asked. It's kept only if it's really in the text
   (`quoteFrom`), and goes into the new task's description in quotes, above the link back.
 - Select words in the email or note: "Use … as the title" (`titleFromSelection` takes off "Can you" and the question
-  mark). On a reply, file or done it turns the item into a task.
+  mark). On a reply, file or done it turns the item into a task. "Add it as another task" puts the words in the
+  item's extras instead, listed with an × and made with the rest (same undo) when the item is finished.
 - The count adds work and school to-do mail (cached 60s already) and the Notion in-tray (`countInTray`, cached 5
   minutes, forgotten when Clarify sorts a note).
 - `localAnswer`: an answer that is exactly a project (or "Project / Section") on a task, or a plain date (today,
