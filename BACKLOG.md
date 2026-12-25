@@ -40,12 +40,15 @@ put it on the server. Also: the MCP's `get_messages` doesn't yet leave out rows 
 The 2026-12-23 research round's list. Done the same day (DESIGN_LOG "Clarify reads the whole email"): full
 work/school messages for the AI and the card, quoted history and signatures cut first, the email's key sentence in
 the task's description, selecting email text for the title (or as another task), an honest count, and local answers to project and date
-questions. Left:
+questions.
+
+**On hold (2026-12-23):** the owner is using Clarify as it is. If it starts to feel like the wrong shape, try the lab
+shapes then. Left for that day:
 - **Trim the chrome:** one header row, the fate in the button label, Why on demand, a 44px phone layout with the item
   above the list. Waits on the shape, since each shape changes the chrome differently.
 - **Pick a shape from the lab:** `/lab/clarify` has "everything is the editor", list mode and in place on the same
   sample queue, with a click/key/time tally. Run each once, then build the winner into the real Clarify.
-- **Impact / effort:** High / M for the shape; S for the rest.
+- **Impact / effort:** High / M for the shape; S for the rest. Revisit only on the owner's word.
 
 ### B-20. Clarify: what the Saturday session left
 - **Open decisions:** drafts and trash on work/school mail (the hard no-send rule keeps Composio drafts out;
