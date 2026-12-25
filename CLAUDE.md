@@ -389,6 +389,13 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   one. Tab must be open; hidden tabs refresh every 5 min.
 - **Focus timer** (`Focus.tsx`): local only (localStorage `dashboard_focus`), started from a task's editor ("Focus on
   this"); shows in the calendar header, as a block, and in the tab title. Writes nothing to Google or Todoist.
+- **Focus cycle** (2026-12-24, `lib/focus-cycle.ts` pure, `FocusCycle.tsx` header + check-in card, state in `Focus.tsx`):
+  focus → AI check-in → break, three blocks then a 20-minute break; ⚙ Focus cycle (`settings.focusCycle`, `?cycle=`)
+  30/5/5 default, 45/5/10, 20/5/5. Started from ⌘K ("Start a focus cycle", `FOCUS_CYCLE_EVENT`) or a task's
+  "Focus cycle". Timestamps in localStorage `dashboard_focus_cycle` (`settle()` catches up after a reload; "ready" waits
+  for a click), tally `dashboard_focus_tally` (14 days), "waiting on" `dashboard_focus_waiting`. The break opens Ambient
+  (`AMBIENT_EVENT`) with its countdown. Chime + a notification only when the tab is hidden. The check-in is AI-only
+  (owner's call). `readyForDeeper` suggests 45/5/10 after a steady week. Never writes to the calendar.
 - **`WeekStrip`** (`lib/week.ts`): today + 6 days, booked hours and tasks due (six extra `getAgenda` calls + one Todoist
   query, all fail-soft; `week` is null when neither source is live). Heavy = `lib/heavy-day.ts` (booked + 30 min/task
   ≥ 6h; shared with the night review).

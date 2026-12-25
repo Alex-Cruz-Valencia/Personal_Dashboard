@@ -18,6 +18,39 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-24 — Focus cycle: focus, an AI check-in, a break
+
+**Problem / trigger** — The owner bounces between their own work and checking on AI tools running in the background,
+and every glance costs their place in the work. They asked for a structured rhythm that protects focus, still allows
+checking on agents now and then, and makes room for real breaks, starting from a 20 / 5 / 5 idea.
+
+**Decision** — A cycle mode for the existing Focus timer (research: `research-2026-12-24-focus-cycle.md`):
+- **30 / 5 / 5 by default**, three blocks then a 20-minute break; 45 / 5 / 10 and 20 / 5 / 5 under ⚙ Focus cycle.
+- **Focus** shows the countdown in the calendar header and the tab title, and draws on the calendar like a focus
+  session. "+10" once per block; "Check now" ends it early and is counted.
+- **The AI check-in** comes before the break, with a 5-minute hard stop. It asks where you stopped (one line, shown in
+  the next block), lists what you're waiting on (typed by you), and shows the day's tally. AI only: Slack and mail stay
+  out of it to keep the slot short (owner's call).
+- **The break** opens Ambient with a countdown and "stand up, look away, move". The next block starts only on a click.
+- A soft two-note chime at each change, and a system notification only when the tab is hidden.
+- Local to this browser: timestamps in localStorage, so a reload lands in the right phase. Nothing written to the
+  calendar or Todoist.
+
+**Reasoning** — Batching checks into one slot is the best-supported part of the idea (attention residue, notification
+batching). 20 minutes leaves little real work after getting back into a hard task; no block length is proven best, so
+30 was picked for re-entry cost and agent run times, with 45 as the goal. Writing down where you stopped is the
+cheapest well-supported way to let go of unfinished work. Waiting for a click after the break keeps the timer honest
+when you're away.
+
+**Alternatives considered** — 20 / 5 / 5 as the default (kept as a preset). Breaks before check-ins (the break would
+fill with checking). Pushing agent completions as they happen (that's the interruption the cycle exists to stop).
+Calendar blocks for each phase (the owner dislikes time blocking). Including Slack and mail in the check-in.
+
+**Tradeoffs / open questions** — One browser only for now; the iPad doesn't see the phase. The "waiting on" list is
+manual until agent hooks exist. The dashboard's silence doesn't help much unless the Claude app and Slack are also
+silenced during focus (the owner will use a macOS Focus mode). When to move to 45 / 5 / 10: the check-in suggests it
+after a steady week (12+ blocks, under 1 in 5 checked early or running over), with a Todoist reminder on 2027-01-07.
+
 ## 2026-12-23 — Clarify reads the whole email, and answers what it can by itself
 
 **Problem / trigger** — The research round's next fixes (B-23), each about the AI or the person working from too

@@ -228,7 +228,7 @@ function TaskDetailCard({
           ×
         </button>
       </div>
-      {focus.session ? null : (
+      {focus.session || focus.cycle ? null : (
         <button
           type="button"
           className="taskedit__focus"
@@ -239,6 +239,19 @@ function TaskDetailCard({
           }}
         >
           Focus on this ({task.durationMinutes && task.durationMinutes > 0 ? Math.min(120, Math.max(5, task.durationMinutes)) : 25} min)
+        </button>
+      )}
+      {focus.session || focus.cycle ? null : (
+        <button
+          type="button"
+          className="taskedit__focus"
+          title="Focus, a 5-minute AI check-in, a break; three times, then a long break"
+          onClick={() => {
+            focus.startCycle(task.name, task.id);
+            onClose();
+          }}
+        >
+          Focus cycle
         </button>
       )}
 

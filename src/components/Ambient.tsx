@@ -12,7 +12,9 @@ import type { DashboardSettings, Theme } from "@/lib/settings";
 import type { AgendaEvent, TodayInfo, Weather } from "@/lib/types";
 import { useNowSeconds } from "@/lib/use-now";
 import { useEventDetail } from "./EventDetail";
+import { AMBIENT_EVENT, formatClock, useFocusMaybe } from "./Focus";
 import { WeatherScene } from "./WeatherScene";
+import { phaseLabel } from "@/lib/focus-cycle";
 
 /**
  * Ambient: a screen to leave up, not to use. Just the time over the day's sky (stars and
@@ -41,6 +43,12 @@ export function AmbientClock({
 }) {
   const [on, setOn] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  // The focus cycle's break opens Ambient on its own, so the break happens off the dashboard.
+  useEffect(() => {
+    const open = () => setOn(true);
+    window.addEventListener(AMBIENT_EVENT, open);
+    return () => window.removeEventListener(AMBIENT_EVENT, open);
+  }, []);
   const detail = useEventDetail();
   // Leaving full screen reflows the page, so the card opens once it has settled, beside the clock.
   const openEvent = useCallback(
@@ -110,6 +118,8 @@ function AmbientScreen({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
+  const cycle = useFocusMaybe();
+  const resting = cycle?.cycle && (cycle.cycle.phase === "break" || cycle.cycle.phase === "ready") ? cycle.cycle : null;
   // A `?now=` preview holds Ambient at that hour too, so the glance line can be previewed.
   const secs = useNowSeconds(today, frozen || today.preview === true);
   const hh = Math.floor(secs / 3600) % 24;
@@ -221,6 +231,13 @@ function AmbientScreen({
           {use24 ? null : <span className="ambient__ampm">{hh >= 12 ? "pm" : "am"}</span>}
         </div>
         <div className="ambient__date">{dateLineFor(today.iso)}</div>
+        {resting ? (
+          <p className={`ambient__break${resting.phase === "ready" ? " ambient__break--over" : ""}`}>
+            {resting.phase === "ready"
+              ? "Break's over. Come back and start the next focus block."
+              : `${phaseLabel(resting)} · ${formatClock(cycle!.cycleRemainingMs)} · Stand up, look away, move.`}
+          </p>
+        ) : null}
         {glance ? (
           // Steps up (accent, larger) under ten minutes to a start. Statically: no animation, no sound.
           <p className={`ambient__glance${glance.event?.near ? " ambient__glance--near" : ""}`}>

@@ -21,9 +21,9 @@ export function TabTitle({ mode, privacy, agenda, tasks, today, frozen }: {
   today: TodayInfo;
   frozen: boolean;
 }) {
-  const { session } = useFocus();
+  const { session, cycle } = useFocus();
   const seconds = useNowSeconds(today, frozen, 60);
-  const glance = session ? null : tabGlance({ mode, privacy, agenda, tasks, nowHour: seconds / 3600 });
+  const glance = session || cycle ? null : tabGlance({ mode, privacy, agenda, tasks, nowHour: seconds / 3600 });
 
   useEffect(() => {
     if (!glance) return;

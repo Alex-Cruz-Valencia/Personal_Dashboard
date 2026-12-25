@@ -23,6 +23,7 @@ import { nowJumped, useNowSeconds } from "@/lib/use-now";
 import { EndOfDay } from "./EndOfDay";
 import { useEventDetail } from "./EventDetail";
 import { formatClock, useFocus } from "./Focus";
+import { CycleStatus } from "./FocusCycle";
 import { Popover } from "./Popover";
 import { SourceMark } from "./SourceMark";
 import { StaleTag } from "./StaleTag";
@@ -141,7 +142,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
   const readout = next && readoutKey && !hiddenUpNext.has(readoutKey) ? next : null;
   // Join: from ten minutes before a meeting with a call link until it ends, on the readout's line
   // (named when it's a different event, e.g. the next call while this one runs). "j" does the same.
-  const joinable = readout && !focus.session ? joinTarget(agenda, nowHour, readout.event) : null;
+  const joinable = readout && !focus.session && !focus.cycle ? joinTarget(agenda, nowHour, readout.event) : null;
   const join = joinable?.link ?? null;
   const joinOther = joinable && joinable.event !== readout?.event ? joinable.event.name : null;
   useEffect(() => {
@@ -545,7 +546,9 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
           <StaleTag source={source} reconnect={reconnect} asOf={asOf} timezone={today.timezone} use24={use24} />
         </h2>
         {headExtra}
-        {focus.session ? (
+        {focus.cycle ? (
+          <CycleStatus />
+        ) : focus.session ? (
           <div className="vcal__status vcal__focus-status" role="timer" aria-live="off">
             <span className="vcal__tag">Focus</span>
             <span className="vcal__name">{focus.session.name}</span>

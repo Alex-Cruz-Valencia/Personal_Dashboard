@@ -558,6 +558,7 @@ with Scene and Motion, Light sky and Sky time with the time-of-day sky, Widgets 
 | General | Weekly review | `weeklyReview` | `fri` (Friday afternoon) · `sun` (Sunday afternoon) · `off` | `?weekly=` | `fri` |
 | General | Single-key shortcuts | `singleKeys` | `on` · `off` | `?keys=` | `on` |
 | General | Do next | `doNext` | `on` · `off` | `?donext=` | `on` |
+| General | Focus cycle | `focusCycle` | `30` (30 / 5 / 5) · `45` (45 / 5 / 10) · `20` (20 / 5 / 5) | `?cycle=` | `30` |
 | General | Density | `density` | `comfortable` · `focused` | `?density=` | `comfortable` |
 | Appearance | Theme | `theme` | `light` · `dark` · `system` · `timed` (Daylight) | `?theme=` | `system` |
 | Appearance | Light palette | `lightPalette` | `daylight` (Clean daylight) · `clay` (Desert clay) | `?palette=` | `daylight` |
