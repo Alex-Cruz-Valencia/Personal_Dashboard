@@ -141,7 +141,7 @@ export function Dashboard({ data, settings: chosen, connectError = null, commsPr
     <PrivacyProvider on={privacy}>
     <SharedSeed snapshot={data.shared} />
     <HighlightProvider value={{ todayIso: data.today.iso, highlights: data.highlights ?? NO_HIGHLIGHTS, enabled: data.sources.tasks === "live" && !privacy }}>
-    <FocusProvider nowHour={data.today.nowHour} hideName={privacy}>
+    <FocusProvider nowHour={data.today.nowHour} hideName={privacy} preset={settings.focusCycle} todayIso={data.today.iso}>
     <EventDetailProvider
       use24={use24}
       theme={settings.theme}

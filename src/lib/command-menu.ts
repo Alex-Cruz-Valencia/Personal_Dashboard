@@ -1,6 +1,9 @@
 import type { DashboardSettings } from "./settings";
 import { shortcutEntries } from "./shortcuts";
 import { WEEKLY_EVENT } from "./weekly-review";
+
+/** Starts a focus cycle on My day (`FocusProvider` listens). */
+export const FOCUS_CYCLE_EVENT = "dashboard:focus-cycle";
 import { carriedQuery, SECTIONS, SETTINGS, settingsHref, visibility, type PageId, type Query } from "./settings-registry";
 
 /**
@@ -43,6 +46,9 @@ export function buildCommands(settings: DashboardSettings, query: Query, from: P
     ...(quickAdd ? [{ id: "action:quick-add", kind: "action" as const, title: "Add a task", hint: "Q", keywords: "quick add new task todo todoist capture", action: "quick-add" as const }] : []),
     { id: "page:day", kind: "page", title: "My day", hint: "Page", keywords: "home today calendar tasks", href: `/${carried}` },
     ...(healthPage ? [{ id: "page:health", kind: "page" as const, title: "Health", hint: "Page", keywords: "training workouts nutrition water", href: `/health${carried}` }] : []),
+    ...(from === "day"
+      ? [{ id: "action:focus-cycle", kind: "action" as const, title: "Start a focus cycle", hint: "My day", keywords: "pomodoro timer focus ai check-in break deep work", event: FOCUS_CYCLE_EVENT }]
+      : []),
     { id: "page:settings", kind: "page", title: "All settings", hint: "Page", keywords: "preferences options", href: settingsHref(null, query, from) },
     // On My day it opens in place; elsewhere it goes to My day, which opens it from the link.
     {

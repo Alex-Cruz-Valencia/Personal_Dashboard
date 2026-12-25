@@ -4396,3 +4396,37 @@ button.hl__name:hover { text-decoration: underline; text-underline-offset: 3px; 
 .tasks__decide-why { font-weight: 400; color: var(--ink-faint); }
 .task__decide { display: flex; flex-wrap: wrap; gap: 2px 14px; grid-column: 2 / -1; padding: 2px 0 4px; }
 @media (pointer: coarse) { .tasks__late-pick input { min-height: 44px; } }
+
+/* ───── FOCUS CYCLE (FocusCycle.tsx, lib/focus-cycle.ts) ─────
+   The phase in the calendar header: a colored bar marks it (marker tokens, bars only), the
+   countdown, three dots for the round, and the check-in card under it. */
+.cycle { flex-direction: column; align-items: stretch; gap: 4px; flex-basis: 100%; border-left: 3px solid var(--accent); padding-left: 10px; }
+.cycle--checkin { border-left-color: var(--mark-meeting); }
+.cycle--break, .cycle--ready { border-left-color: var(--mark-personal); }
+.cycle__row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.cycle .vcal__when { font-weight: 700; color: var(--ink); }
+.cycle--checkin .cycle__tag, .cycle--break .cycle__tag, .cycle--ready .cycle__tag { color: var(--ink-soft); }
+.cycle__dots { display: inline-flex; gap: 4px; align-self: center; }
+.cycle__dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--ink-soft); opacity: 0.6; }
+.cycle__dots i.is-done { background: var(--ink-soft); }
+.cycle__dots i.is-now { border-color: var(--accent); background: var(--accent); opacity: 1; }
+.cycle__actions { display: inline-flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.cycle__actions .vcal__btn { margin-left: 0; }
+.vcal__btn--primary { border-color: var(--accent); color: var(--accent); }
+.morning--clean .vcal__btn--primary { color: var(--accent); font-weight: 600; }
+.cycle__hint, .cycle__park, .cycle__empty, .cycle__tally { margin: 0; font-size: 13px; color: var(--ink-soft); }
+.cycle__park { color: var(--ink); }
+.cycle__checkin { display: grid; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); max-width: 520px; }
+.cycle__label { margin: 4px 0 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.cycle__waiting { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cycle__waiting li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); padding: 3px 0; border-bottom: 1px solid var(--line); }
+.cycle__waiting li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cycle__x { font: inherit; border: 0; background: none; color: var(--ink-soft); cursor: pointer; min-width: 28px; min-height: 28px; border-radius: 6px; }
+.cycle__x:hover { color: var(--ink); background: var(--row-hover); }
+.cycle__add { display: flex; gap: 6px; }
+.cycle__add .taskedit__text { flex: 1; min-width: 0; }
+.cycle__tally { margin-top: 4px; font-size: 12px; }
+/* The break, over Ambient's clock. */
+.ambient__break { margin-top: 3vh; font-family: var(--font-body); font-size: clamp(15px, 1.8vw, 22px); opacity: 0.85; text-align: center; font-variant-numeric: tabular-nums; }
+.ambient__break--over { opacity: 1; font-weight: 600; }
+.cycle__deeper { color: var(--accent); font-weight: 600; }

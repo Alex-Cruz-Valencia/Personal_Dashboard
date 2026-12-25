@@ -23,6 +23,16 @@ Nothing ordered. Pick from Later.
 
 ## Later
 
+### B-24. Focus cycle: after the first week
+The first version (DESIGN_LOG "Focus cycle") is local to one browser and the "waiting on" list is typed by hand.
+- **Switch the default to 45 / 5 / 10** once focus holds: the check-in suggests it after a steady week, and a Todoist
+  reminder is set for 2027-01-07. Judge by the tally: few "Check now" early ends, check-ins ending on time.
+- **Live phase on every device** (iPad beside the laptop): the cycle's timestamps through shared state. About half a day.
+- **Agent status in the check-in:** Claude Code hooks post labels and statuses (never content) to a guarded endpoint,
+  so "waiting on" fills itself. About a day, with the route's guards.
+- **Sound on/off** in ⚙, if the chime turns out to be a problem in shared spaces.
+- **Impact / effort:** High if the week goes well / S–M each.
+
 ### B-22. Sync the Health journal across devices
 Check-ins, water, targets and workout plans (`dashboard_health_v1`) are still browser-only, while settings and hidden
 rows now sync (DESIGN_LOG 2026-12-17). Deferred because the Health page is being reworked on its own branch, and the

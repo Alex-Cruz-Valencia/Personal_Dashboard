@@ -86,6 +86,8 @@ export const AMBIENT_GLANCE_CHOICES: readonly AmbientGlanceChoice[] = ["names", 
 export type SingleKeys = "on" | "off";
 /** The "Do next" suggestion in the prompt slot above Messages (`DoNextPin`): shown, or never. */
 export type DoNext = "on" | "off";
+/** Focus cycle lengths, focus / AI check-in / break in minutes (`lib/focus-cycle.ts`). */
+export type FocusCycle = "30" | "45" | "20";
 
 export interface DashboardSettings {
   theme: ThemeChoice;
@@ -109,6 +111,7 @@ export interface DashboardSettings {
   singleKeys: SingleKeys;
   /** "off" never suggests a "Do next" task in the prompt slot. */
   doNext: DoNext;
+  focusCycle: FocusCycle;
   skyPart: SkyPart;
   skyWeather: SkyWeather;
   pastEvents: PastEvents;
@@ -166,6 +169,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   ambientGlance: "names",
   singleKeys: "on",
   doNext: "on",
+  focusCycle: "30",
   skyPart: "auto",
   skyWeather: "auto",
   pastEvents: "hide",
@@ -257,6 +261,7 @@ export function parseSettings(
     ambientGlance: pick(searchParams.glance, AMBIENT_GLANCE_CHOICES, base.ambientGlance),
     singleKeys: pick(searchParams.keys, ["on", "off"], base.singleKeys),
     doNext: pick(searchParams.donext, ["on", "off"], base.doNext),
+    focusCycle: pick(searchParams.cycle, ["30", "45", "20"], base.focusCycle),
     skyPart: pick(searchParams.skypart, ["auto", ...DAY_PARTS], base.skyPart),
     skyWeather: pick(searchParams.skyweather, ["auto", ...SKY_PICKS], base.skyWeather),
     pastEvents: pick(searchParams.past, ["hide", "show"], base.pastEvents),
@@ -340,6 +345,7 @@ export function readStoredSettings(raw: string | undefined): Partial<DashboardSe
   }
   if (obj.singleKeys === "on" || obj.singleKeys === "off") out.singleKeys = obj.singleKeys;
   if (obj.doNext === "on" || obj.doNext === "off") out.doNext = obj.doNext;
+  if (obj.focusCycle === "30" || obj.focusCycle === "45" || obj.focusCycle === "20") out.focusCycle = obj.focusCycle;
   if (obj.skyPart === "auto" || DAY_PARTS.includes(obj.skyPart as DayPart)) {
     out.skyPart = obj.skyPart as SkyPart;
   }
