@@ -18,6 +18,25 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-31 — A rescheduled event shows once
+
+**Problem / trigger** — After rescheduling an event, the dashboard showed it at both the old and the new time. The
+same meeting is read from several calendars (Google, work/school, calendar links), each refreshed on its own schedule,
+and copies were matched by invitation *and start time*, so a copy that hadn't caught up looked like another meeting.
+
+**Decision** — Copies are matched by invitation and occurrence, which a move doesn't change. When their times differ,
+the highest invitation revision (iCalendar `SEQUENCE`) is right; on a tie, the dashboard's own Google copy. The seven
+days are compared together, so a meeting moved to another day leaves its old one. A calendar write from the dashboard
+also drops the saved work and school reads.
+
+**Reasoning** — "Own copy always wins" is simpler, but Google refreshes calendars subscribed by link only every few
+hours, so it could hide the right time and show the wrong one.
+
+**Alternatives considered** — Shorter caches: more requests, and the copies would still disagree for a while.
+
+**Tradeoffs / open questions** — A repeating event is matched by its original day, so a whole series moved to another
+weekday can still show twice until the slower calendar refreshes (up to 5 minutes).
+
 ## 2026-12-24 — Focus cycle: focus, an AI check-in, a break
 
 **Problem / trigger** — The owner bounces between their own work and checking on AI tools running in the background,

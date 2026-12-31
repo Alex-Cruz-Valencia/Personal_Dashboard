@@ -4,13 +4,14 @@
 
 import "server-only";
 import { config } from "@/lib/config";
-import { dayBoundsUtc, decimalHourForTimestamp } from "@/lib/time";
+import { dayBoundsUtc, decimalHourForTimestamp, isoDateInZone } from "@/lib/time";
 import { describeRecurrence, reminderLabel } from "@/lib/recurrence";
 import type { AgendaEvent, EventDetails, EventGuest, EventKind, RsvpStatus } from "@/lib/types";
 import { googleFetch } from "./tokens";
 import { meetingLinkOf } from "@/lib/meeting-link";
 import { selfResponse } from "@/lib/event-status";
 import { eventReminders } from "@/lib/event-alerts";
+import { copyKey, dropStaleCopies } from "@/lib/event-copies";
 import { colorFromHex, colorFromId, isEventColor, type EventColor } from "@/lib/event-colors";
 
 const CAL_BASE = "https://www.googleapis.com/calendar/v3";
@@ -40,6 +41,10 @@ export interface GCalEvent {
   organizer?: { email?: string; displayName?: string; self?: boolean };
   /** On a single occurrence: the series it belongs to, which holds the repeat rule. */
   recurringEventId?: string;
+  /** On a single occurrence: when it was first due, which stays put when it's moved. */
+  originalStartTime?: GCalDateTime;
+  /** The invitation's revision; goes up when it's rescheduled. */
+  sequence?: number;
   /** On the series: "RRULE:FREQ=WEEKLY;BYDAY=MO", among others. */
   recurrence?: string[];
   guestsCanModify?: boolean;
@@ -154,6 +159,24 @@ function dedupeEvents<T extends { event: GCalEvent }>(events: T[]): T[] {
     seen.add(key);
     return true;
   });
+}
+
+/** The key shared by every copy of this occurrence, and its revision. */
+function copyOf(e: GCalEvent, timezone: string): AgendaEvent["copy"] {
+  const first = e.originalStartTime;
+  const day = first?.date ?? (first?.dateTime ? isoDateInZone(new Date(first.dateTime), timezone) : undefined);
+  const key = copyKey(e.iCalUID, day);
+  return key ? { key, sequence: e.sequence ?? 0 } : undefined;
+}
+
+/** Copies left at an event's old time by a calendar that hasn't caught up with a move. */
+function currentCopies<T extends { calendarId?: string; event: GCalEvent }>(events: T[], timezone: string): T[] {
+  return dropStaleCopies(events, ({ calendarId, event: e }) => ({
+    source: calendarId ?? "",
+    // A declined or cancelled copy says nothing about where the meeting is now.
+    ...(e.status === "cancelled" || isSkipped(e) ? {} : copyOf(e, timezone)),
+    at: e.start?.dateTime ? Date.parse(e.start.dateTime) : (e.start?.date ?? ""),
+  }));
 }
 
 const FOCUS_RE = /\b(focus|deep work|deep-work|heads?[- ]down|no meeting|writing|block)\b/i;
@@ -289,8 +312,9 @@ const idFor = (calendarId: string | undefined, e: GCalEvent) => (calendarId ? co
 /** Today's timed events from any calendars, de-duplicated by invitation, earliest first. */
 export function timedEvents(events: SourcedEvent[], todayIso: string, timezone: string): AgendaEvent[] {
   return dedupeEvents(
-    events.filter(
-      ({ event: e }) => e.status !== "cancelled" && e.start?.dateTime && e.end?.dateTime && !isSkipped(e),
+    currentCopies(
+      events.filter(({ event: e }) => e.status !== "cancelled" && e.start?.dateTime && e.end?.dateTime && !isSkipped(e)),
+      timezone,
     ),
   )
     .map<AgendaEvent>(({ calendarId, calendarColor, defaultReminders, event: e }) => {
@@ -303,6 +327,7 @@ export function timedEvents(events: SourcedEvent[], todayIso: string, timezone: 
         // resolvable for a later edit/delete. See `parseCompositeId`.
         id: idFor(calendarId, e),
         uid: e.iCalUID,
+        copy: copyOf(e, timezone),
         name: e.summary?.trim() || "(busy)",
         start: decimalHourForTimestamp(e.start.dateTime as string, todayIso, timezone),
         end: decimalHourForTimestamp(e.end.dateTime as string, todayIso, timezone),
@@ -317,9 +342,9 @@ export function timedEvents(events: SourcedEvent[], todayIso: string, timezone: 
 }
 
 /** Today's all-day events from any calendars, as banners. */
-export function allDayEvents(events: SourcedEvent[], todayIso: string): AgendaEvent[] {
-  return dedupeEvents(events.filter(({ event: e }) => isBanner(e) && coversDay(e, todayIso))).map(({ calendarId, calendarColor, event }) =>
-    allDayEvent(calendarId, calendarColor, event),
+export function allDayEvents(events: SourcedEvent[], todayIso: string, timezone: string): AgendaEvent[] {
+  return dedupeEvents(currentCopies(events, timezone).filter(({ event: e }) => isBanner(e) && coversDay(e, todayIso))).map(({ calendarId, calendarColor, event }) =>
+    allDayEvent(calendarId, calendarColor, event, timezone),
   );
 }
 
@@ -331,39 +356,39 @@ export function allDayEvents(events: SourcedEvent[], todayIso: string): AgendaEv
 export function weekFromEvents(lists: { calendarId?: string; calendarColor?: EventColor; events: GCalEvent[] }[], dayIsos: string[], timezone: string): AgendaEvent[][] {
   const byDay: AgendaEvent[][] = dayIsos.map(() => []);
   const seen = dayIsos.map(() => new Set<string>());
-  for (const { calendarId, calendarColor, events } of lists) {
-    for (const e of events) {
-      if (e.start?.date && isBanner(e)) {
-        dayIsos.forEach((day, d) => {
-          if (coversDay(e, day)) byDay[d].push(allDayEvent(calendarId, calendarColor, e));
-        });
-      }
-      if (e.status === "cancelled" || !e.start?.dateTime || !e.end?.dateTime || isSkipped(e)) continue;
-      const startTs = e.start.dateTime;
-      const endTs = e.end.dateTime;
+  const all = lists.flatMap(({ calendarId, calendarColor, events }) => events.map((event) => ({ calendarId, calendarColor, event })));
+  for (const { calendarId, calendarColor, event: e } of currentCopies(all, timezone)) {
+    if (e.start?.date && isBanner(e)) {
       dayIsos.forEach((day, d) => {
-        const start = decimalHourForTimestamp(startTs, day, timezone);
-        const end = decimalHourForTimestamp(endTs, day, timezone);
-        if (end <= start) return; // not on this day (both clamp to the same edge)
-        // One invitation on two calendars: same rule as `dedupeEvents`.
-        if (e.iCalUID) {
-          const key = `${e.iCalUID}|${startTs}`;
-          if (seen[d].has(key)) return;
-          seen[d].add(key);
-        }
-        const kind = classify(e);
-        byDay[d].push({
-          id: idFor(calendarId, e),
-          uid: e.iCalUID,
-          name: e.summary?.trim() || "(busy)",
-          start,
-          end,
-          kind,
-          color: eventColor(e, calendarColor),
-          ...cardFields(e, kind),
-        });
+        if (coversDay(e, day)) byDay[d].push(allDayEvent(calendarId, calendarColor, e, timezone));
       });
     }
+    if (e.status === "cancelled" || !e.start?.dateTime || !e.end?.dateTime || isSkipped(e)) continue;
+    const startTs = e.start.dateTime;
+    const endTs = e.end.dateTime;
+    dayIsos.forEach((day, d) => {
+      const start = decimalHourForTimestamp(startTs, day, timezone);
+      const end = decimalHourForTimestamp(endTs, day, timezone);
+      if (end <= start) return; // not on this day (both clamp to the same edge)
+      // One invitation on two calendars: same rule as `dedupeEvents`.
+      if (e.iCalUID) {
+        const key = `${e.iCalUID}|${startTs}`;
+        if (seen[d].has(key)) return;
+        seen[d].add(key);
+      }
+      const kind = classify(e);
+      byDay[d].push({
+        id: idFor(calendarId, e),
+        uid: e.iCalUID,
+        copy: copyOf(e, timezone),
+        name: e.summary?.trim() || "(busy)",
+        start,
+        end,
+        kind,
+        color: eventColor(e, calendarColor),
+        ...cardFields(e, kind),
+      });
+    });
   }
   return byDay.map((list) => list.sort((a, b) => a.start - b.start));
 }
@@ -414,11 +439,12 @@ function coversDay(e: GCalEvent, day: string): boolean {
   return Boolean(start && end && start <= day && day < end);
 }
 
-function allDayEvent(calendarId: string | undefined, color: EventColor | undefined, e: GCalEvent): AgendaEvent {
+function allDayEvent(calendarId: string | undefined, color: EventColor | undefined, e: GCalEvent, timezone: string): AgendaEvent {
   const kind = classify(e);
   return {
     id: idFor(calendarId, e),
     uid: e.iCalUID,
+    copy: copyOf(e, timezone),
     name: e.summary?.trim() || "(busy)",
     start: 0,
     end: 24,
@@ -444,6 +470,7 @@ export async function getAllDayEvents(todayIso: string, timezone: string): Promi
   return allDayEvents(
     results.flatMap((r, i) => (r.status === "fulfilled" ? r.value.map((event) => ({ calendarId: calendars[i].id, calendarColor: calendars[i].color, event })) : [])),
     todayIso,
+    timezone,
   );
 }
 

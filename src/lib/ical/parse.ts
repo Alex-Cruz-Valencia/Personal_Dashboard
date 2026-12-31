@@ -296,6 +296,9 @@ function periodDays(rule: Rule, start: number, k: number): number[] {
 
 interface RawEvent {
   uid: string;
+  /** The feed gave no UID, so `uid` is only a position in it and means nothing elsewhere. */
+  unnamed: boolean;
+  sequence: number;
   summary?: string;
   location?: string;
   status?: string;
@@ -381,6 +384,8 @@ function toEvent(props: Prop[], fallbackZone: string, index: number): RawEvent |
   };
   return {
     uid: text("UID") ?? `ical-${index}`,
+    unnamed: !text("UID"),
+    sequence: Number.parseInt(get("SEQUENCE")?.value ?? "", 10) || 0,
     summary: text("SUMMARY"),
     location: text("LOCATION"),
     status: get("STATUS")?.value.trim().toUpperCase(),
@@ -427,13 +432,17 @@ export function expandEvents(events: RawEvent[], win: Window, maxOut = 2000): GC
     if (out.length >= maxOut) return;
     const g: GCalEvent = {
       id: `${e.uid}@${keyOf(start)}`,
-      iCalUID: e.uid,
+      iCalUID: e.unnamed ? undefined : e.uid,
+      sequence: e.sequence,
       summary: e.summary,
       location: e.location,
       status: "confirmed",
       start: { date: "" },
       end: { date: "" },
     };
+    // Which occurrence of the series this is, wherever it was moved to.
+    const first = e.recurrenceId ?? (e.rule ? start : undefined);
+    if (first) g.originalStartTime = first.allDay ? { date: isoOfDay(first.day) } : { dateTime: new Date(instantOf(first)).toISOString() };
     if (e.transparent) g.transparency = "transparent";
     if (e.attendees > 1) g.attendees = Array.from({ length: e.attendees }, () => ({}));
     if (start.allDay) {

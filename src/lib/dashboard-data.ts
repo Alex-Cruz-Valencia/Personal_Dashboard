@@ -24,7 +24,7 @@ import { readDeferrals } from "./deferral-store";
 import { attachDeferrals, type Deferrals } from "./deferrals";
 import { NO_HIGHLIGHTS } from "./highlight";
 import { readHighlights } from "./highlight-store";
-import { mergeAgendas } from "./calendar-merge";
+import { mergeDays } from "./calendar-merge";
 import { getAccountTodo, getSchoolCalendar, getSchoolMail, getSlackMessages, getWorkCalendar, getWorkMail, type ExtraCalendar } from "./composio/data";
 import { countInTray } from "./notion/data";
 import { allDayEvents as allDayFrom, getAgenda, getAllDayEvents, timedEvents, weekFromEvents, type GCalEvent } from "./google/calendar";
@@ -366,21 +366,21 @@ export async function getDashboardData(
   // live agenda: never mixed into sample events.
   const extras = agenda.live ? await extraCalendars : [];
   const sourced = (c: LinkCalendar) => c.events.map((event) => ({ calendarColor: c.color, event }));
-  if (extras.length) {
-    agenda.value = mergeAgendas(agenda.value, ...extras.map((c) => timedEvents(sourced(c), today.iso, location.timezone)));
-  }
-  // Kept after the merge, so a fallback shows work and school events too.
-  const keptAgenda = use.calendar ? withLastGood(lastGood, "calendar", scope, agenda, readAt) : null;
-  const allDay = agenda.live
-    ? mergeAgendas(await allDayEvents, ...extras.map((c) => allDayFrom(sourced(c), today.iso)))
-    : [];
+  // All seven days are joined together, so a meeting moved to another day leaves its old one.
   const laterDays = [1, 2, 3, 4, 5, 6].map((n) => addDays(today.iso, n));
   const extraWeek = extras.map((c) => weekFromEvents([{ calendarColor: c.color, events: c.events }], laterDays, location.timezone));
   // With only calendar links there's no Google week to join them onto: start from empty days.
   const laterOwn = use.calendar ? await laterAgendas : agenda.live ? laterDays.map(() => [] as AgendaEvent[]) : null;
-  const laterMerged = laterOwn && extraWeek.length
-    ? laterOwn.map((day, d) => (day ? mergeAgendas(day, ...extraWeek.map((w) => w[d])) : day))
-    : laterOwn;
+  const withExtras = (own: AgendaEvent[], extraToday: AgendaEvent[][]) =>
+    mergeDays([own, ...(laterOwn ?? laterDays.map(() => null))], extraToday.map((list, i) => [list, ...extraWeek[i]]));
+  const timedDays = withExtras(agenda.value, extras.map((c) => timedEvents(sourced(c), today.iso, location.timezone)));
+  agenda.value = timedDays[0] ?? [];
+  // Kept after the merge, so a fallback shows work and school events too.
+  const keptAgenda = use.calendar ? withLastGood(lastGood, "calendar", scope, agenda, readAt) : null;
+  const allDay = agenda.live
+    ? withExtras(await allDayEvents, extras.map((c) => allDayFrom(sourced(c), today.iso, location.timezone)))[0] ?? []
+    : [];
+  const laterMerged = laterOwn && timedDays.slice(1);
 
   const week =
     anyCalendar || use.todoist

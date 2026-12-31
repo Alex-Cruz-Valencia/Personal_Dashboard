@@ -37,6 +37,11 @@ export function forgetMessages(): void {
   for (const k of [...cache.keys()]) if (k.startsWith("msgs:")) cache.delete(k);
 }
 
+/** After an event is changed here, so a work or school copy of it isn't read from before the change. */
+export function forgetCalendars(): void {
+  for (const k of [...cache.keys()]) if (k.startsWith("cal:")) cache.delete(k);
+}
+
 /** "2026-11-25": Slack's `after:` takes a whole day and is exclusive. */
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 
@@ -167,7 +172,7 @@ export interface ExtraCalendar {
 }
 
 const EVENT_FIELDS =
-  "items(id,iCalUID,summary,location,hangoutLink,htmlLink,status,start,end,eventType,transparency,colorId," +
+  "items(id,iCalUID,sequence,originalStartTime,summary,location,hangoutLink,htmlLink,status,start,end,eventType,transparency,colorId," +
   "attendees(self,responseStatus),conferenceData(entryPoints(entryPointType,uri)))";
 
 /** Every event of one calendar from the start of `fromIso` to the end of `toIso`. */

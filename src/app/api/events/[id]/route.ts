@@ -1,8 +1,8 @@
-import { revalidateTag } from "next/cache";
 import { rejectInPrivacy } from "@/lib/privacy-guard";
 import { NextResponse } from "next/server";
+import { calendarChanged } from "@/lib/calendar-changed";
 import { features } from "@/lib/config";
-import { CALENDAR_TAG, deleteEvent, getEventDetails, restoreEvent, setRsvp, updateEvent, type EventPatch } from "@/lib/google/calendar";
+import { deleteEvent, getEventDetails, restoreEvent, setRsvp, updateEvent, type EventPatch } from "@/lib/google/calendar";
 import { resolveLocation } from "@/lib/location";
 import { rejectCrossSite } from "@/lib/request-guard";
 
@@ -72,7 +72,7 @@ export async function PATCH(
     }
     try {
       await setRsvp(id, body.rsvp);
-      revalidateTag(CALENDAR_TAG, { expire: 0 });
+      calendarChanged();
       return NextResponse.json({ ok: true });
     } catch (err) {
       return NextResponse.json({ error: (err as Error).message }, { status: 502 });
@@ -82,7 +82,7 @@ export async function PATCH(
   if (body.restore === true) {
     try {
       await restoreEvent(id);
-      revalidateTag(CALENDAR_TAG, { expire: 0 });
+      calendarChanged();
       return NextResponse.json({ ok: true });
     } catch (err) {
       return NextResponse.json({ error: (err as Error).message }, { status: 502 });
@@ -125,7 +125,7 @@ export async function PATCH(
 
   try {
     await updateEvent(id, patch);
-    revalidateTag(CALENDAR_TAG, { expire: 0 });
+    calendarChanged();
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });
@@ -143,7 +143,7 @@ export async function DELETE(
 
   try {
     await deleteEvent(id);
-    revalidateTag(CALENDAR_TAG, { expire: 0 });
+    calendarChanged();
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });

@@ -162,6 +162,8 @@ export interface AgendaEvent {
   id?: string;
   /** The invitation's iCalUID: the same on every calendar it's on, so copies can be dropped. */
   uid?: string;
+  /** Finds copies of this occurrence even after it moves, and which is newest (`lib/event-copies.ts`). */
+  copy?: { key: string; sequence: number };
   name: string;
   /** Location / video link / attendee summary, e.g. "Zoom · 6 people". */
   where: string;

@@ -39,6 +39,7 @@ When you open a pull request, add a line under **Unreleased** if people running 
 
 ### Fixed
 
+- A rescheduled event no longer shows at both its old and new time while a work, school or linked calendar catches up.
 - A stray merge marker in `globals.css`.
 
 ## [0.1.0] - 2026-12-16
