@@ -174,6 +174,15 @@ describe("recurrence", () => {
       ["Sync", "2026-12-15", "10:00"],
       ["Sync", "2026-12-19", "10:00"],
     ]);
+    // The moved one still says when it was first due, so a copy at the old time can be matched to it.
+    const moved = out.find((e) => e.summary === "Sync (moved)");
+    expect(nyTime(moved!.originalStartTime!.dateTime!)).toBe("10:00");
+  });
+
+  it("carries the revision, and no shared id for an event without a UID", () => {
+    const text = cal(ev("UID:a", "SEQUENCE:3", "DTSTART:20261216T150000Z"), ev("SUMMARY:No id", "DTSTART:20261216T160000Z"));
+    const out = eventsFromIcs(text, win("2026-12-16", "2026-12-16"), NY);
+    expect(out.map((e) => [e.iCalUID, e.sequence, e.originalStartTime])).toEqual([["a", 3, undefined], [undefined, 0, undefined]]);
   });
 
   it("ignores rules it can't expand, keeping the first occurrence", () => {

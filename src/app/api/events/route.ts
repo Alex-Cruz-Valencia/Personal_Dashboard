@@ -1,7 +1,7 @@
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { calendarChanged } from "@/lib/calendar-changed";
 import { features } from "@/lib/config";
-import { CALENDAR_TAG, createEvent, listWritableCalendars } from "@/lib/google/calendar";
+import { createEvent, listWritableCalendars } from "@/lib/google/calendar";
 import { resolveLocation } from "@/lib/location";
 import { taskMarker } from "@/lib/plan";
 import { rejectCrossSite } from "@/lib/request-guard";
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       start: { date: body.date, time: body.startTime, timeZone: timezone },
       end: { date: body.date, time: body.endTime, timeZone: timezone },
     });
-    revalidateTag(CALENDAR_TAG, { expire: 0 });
+    calendarChanged();
     return NextResponse.json({ ok: true, id }, { status: 201 });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });

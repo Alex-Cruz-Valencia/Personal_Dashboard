@@ -355,7 +355,9 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   `googleCalendar` false (no Google logo). Connection key `ical` ("Calendar link", group `links`), `IssueService`
   "ical", labelled "Calendar link N". Never log or show an address.
 - **Work/school calendars** (Composio) merge into `agenda`/`allDay`/week via `mergeAgendas` (`lib/calendar-merge.ts`,
-  uid+start or name+start+end; own copy wins); no `id`, so read-only. The same meeting on two calendars (`sameMeeting`)
+  uid+start or name+start+end; own copy wins); no `id`, so read-only. Copies at a moved event's old time are dropped first
+  (`lib/event-copies.ts`: `AgendaEvent.copy` = invitation + occurrence; highest `SEQUENCE` wins, own copy on a tie;
+  `mergeDays` joins all seven days together). Every calendar write calls `calendarChanged()`, never `revalidateTag` alone. The same meeting on two calendars (`sameMeeting`)
   isn't a conflict.
 - **Event card:** `EventDetail` opens a Google-style read view (`EventRead.tsx`, `gevent__*` classes) filled by
   `GET /api/events/[id]` (`getEventDetails`: repeat text from `lib/recurrence.ts`, guests + answers, reminders,
