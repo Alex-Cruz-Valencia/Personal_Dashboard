@@ -332,6 +332,9 @@ Public docs: [`README.md`](README.md) (pitch), [`docs/SETUP.md`](docs/SETUP.md) 
   (`tomorrowGlance()`, `lib/tomorrow-glance.ts`) from the week strip and forecast; no extra fetch.
 - **Calendar look "google"** (`settings.calLook`, `?cal=google`): `.morning--gcal` layer + `lib/gcal-look.ts`
   (`cascade()`, `hourLabel`, `shortSpan`), applied in `DayCalendar` and `WeekStrip`. Default "dashboard".
+- **Event text fit** (`lib/event-fit.ts`, pure; "EVENT TEXT FIT" in `globals.css`): `blockHeight` + `eventFit(h, "day"|"week")`
+  → `data-fit` (tiny/small/line/full) and `--title-lines`, shared by `DayCalendar` and `WeekStrip`. Sizes live in that CSS
+  block only; a quarter hour must stay ≥12px tall in any grid.
 - **Google calendars:** `getAgenda` (`lib/google/calendar.ts`) auto-discovers every calendar the account can see
   (`discoverCalendars`, min role `freeBusyReader`) minus `GOOGLE_CALENDAR_EXCLUDE_IDS`; fetched with
   `Promise.allSettled` so one failing doesn't blank the rest. `AgendaEvent.id` is
