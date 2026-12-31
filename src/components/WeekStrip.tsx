@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { blockHeight, eventFit } from "@/lib/event-fit";
 import { formatHour, layoutOverlaps } from "@/lib/format";
 import { cascade, hourLabel, shortSpan, shortTime } from "@/lib/gcal-look";
 import type { WeekDay, WeekEvent, WeekTask } from "@/lib/types";
@@ -29,7 +30,7 @@ function useOpenEvent() {
 /** A full bar is this many hours of booked + task time. */
 const BAR_HOURS = 8;
 /** Pixels per hour in the expanded grid. */
-const HOUR_PX = 34;
+const HOUR_PX = 48;
 /** Events at least this long are banners, not timed blocks. */
 const ALL_DAY_HOURS = 12;
 const MAX_TASKS_SHOWN = 5;
@@ -213,26 +214,32 @@ function DayColumn({
       ))}
       {events.map((e, i) => {
         const top = y(e.start);
-        const h = Math.max(16, y(e.end) - top - 2);
+        const h = blockHeight(y(e.end) - top, "week");
+        const fit = eventFit(h, "week");
         const { lane, lanes: n } = lanes[i];
         const box = gcal ? cascade(lane, n) : null;
         return (
           <div
             key={e.id ?? `${e.name}${i}`}
             {...eventProps(e, day.iso)}
-            data-color={e.color} className={`week__event week__ev--${e.kind}`}
+            data-color={e.color} data-fit={fit.fit} className={`week__event week__ev--${e.kind}`}
             style={
-              (box
-                ? { top, height: h, left: `${box.left}%`, width: `calc(${box.width}% - 3px)`, zIndex: box.z }
-                : { top, height: h, left: `calc(${(lane / n) * 100}% + 1px)`, width: `calc(${100 / n}% - 2px)` }) as CSSProperties
+              {
+                "--title-lines": fit.titleLines,
+                top,
+                height: h,
+                left: box ? `${box.left}%` : `calc(${(lane / n) * 100}% + 1px)`,
+                width: box ? `calc(${box.width}% - 3px)` : `calc(${100 / n}% - 2px)`,
+                ...(box ? { zIndex: box.z } : null),
+              } as CSSProperties
             }
             title={`${e.name}, ${formatHour(e.start, use24)} to ${formatHour(e.end, use24)}`}
           >
             <span className="week__event-title">
               {e.name}
-              {gcal && !use24 && h < 34 ? `, ${shortTime(e.start)}` : ""}
+              {gcal && !use24 && !fit.timeLine ? `, ${shortTime(e.start)}` : ""}
             </span>
-            {h >= 34 ? (
+            {fit.timeLine ? (
               <span className="week__event-time">{gcal && !use24 ? shortSpan(e.start, e.end) : formatHour(e.start, use24)}</span>
             ) : null}
           </div>
@@ -297,8 +304,8 @@ export function DayDetail({ day, use24, onClose }: { day: WeekDay; use24: boolea
   );
 }
 
-/** Pixels per hour in the one-day grid. */
-const DAY_HOUR_PX = 44;
+/** Pixels per hour in the one-day grid: a quarter hour is the thinnest readable block (`event-fit.ts`). */
+const DAY_HOUR_PX = 52;
 
 /** The day as a vertical time grid, the way Google Calendar draws it: hours down the side, blocks sized by duration. */
 function DayGrid({ events, iso, use24 }: { events: WeekEvent[]; iso: string; use24: boolean }) {
@@ -335,18 +342,22 @@ function DayGrid({ events, iso, use24 }: { events: WeekEvent[]; iso: string; use
             ))}
             {timed.map((e, i) => {
               const top = y(e.start);
-              const h = Math.max(20, y(e.end) - top - 2);
+              const h = blockHeight(y(e.end) - top, "day");
+              const fit = eventFit(h, "day");
               const { lane, lanes: n } = lanes[i];
               return (
                 <div
                   key={e.id ?? `${e.name}${i}`}
                   {...eventProps(e, iso)}
-                  data-color={e.color} className={`week__event weekday__block week__ev--${e.kind}`}
-                  style={{ top, height: h, left: `calc(${(lane / n) * 100}% + 2px)`, width: `calc(${100 / n}% - 4px)` } as CSSProperties}
+                  data-color={e.color} data-fit={fit.fit} className={`week__event weekday__block week__ev--${e.kind}`}
+                  style={{ "--title-lines": fit.titleLines, top, height: h, left: `calc(${(lane / n) * 100}% + 2px)`, width: `calc(${100 / n}% - 4px)` } as CSSProperties}
                   title={`${e.name}, ${formatHour(e.start, use24)} to ${formatHour(e.end, use24)}`}
                 >
-                  <span className="week__event-title">{e.name}</span>
-                  {h >= 38 ? (
+                  <span className="week__event-title">
+                    {e.name}
+                    {fit.timeLine ? null : <span className="vcal__event-inline">, {formatHour(e.start, use24)}</span>}
+                  </span>
+                  {fit.timeLine ? (
                     <span className="week__event-time">
                       {formatHour(e.start, use24)} – {formatHour(e.end, use24)}
                     </span>

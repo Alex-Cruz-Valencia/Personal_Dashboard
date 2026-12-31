@@ -10,6 +10,7 @@ import { isTypingTarget, joinTarget } from "@/lib/meeting-link";
 import { characterKeyAllowed } from "@/lib/shortcuts";
 import { hideBanner, showBanner, useHiddenBanners } from "@/lib/banner-state";
 import { hideUpNext, showUpNext, useHiddenUpNext } from "@/lib/upnext-state";
+import { blockHeight, eventFit } from "@/lib/event-fit";
 import { decimalHourToTimeInput, formatHour, layoutOverlaps } from "@/lib/format";
 import { cascade, hourLabel, shortSpan, shortTime } from "@/lib/gcal-look";
 import { isTaskBlock, minutesLabel } from "@/lib/plan";
@@ -31,9 +32,6 @@ import { DayDetail } from "./WeekStrip";
 
 /** Pixels per hour. A 30-minute event is 28px: room for a one-line title. */
 const HOUR_PX = 56;
-/** Events shorter than this show only their title. */
-const TWO_LINE_PX = 40;
-const THREE_LINE_PX = 60;
 /** Where "now" sits in the view when the calendar centres on it (fraction of the height). */
 const NOW_AT = 0.4;
 /** Untouched this long (ms) and off-centre: drift back to now by itself. */
@@ -818,7 +816,8 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
               // The same goes for one past the hours shown: there's no room to drag it into.
               const canEdit = editable && Boolean(e.id) && e.start > 0 && e.end < 24 && e.start >= arc.from && e.end <= maxHour;
               const top = y(start);
-              const h = Math.max(20, y(end) - top - 2);
+              const h = blockHeight(y(end) - top, "day");
+              const fit = eventFit(h, "day", Boolean(e.location || e.where));
               const { lane, lanes: n } = lanes[i];
               const box = gcal ? cascade(lane, n) : null;
               const state =
@@ -827,6 +826,7 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
                 <div
                   key={e.id ?? `${e.name}${i}`}
                   data-color={e.color}
+                  data-fit={fit.fit}
                   className={`vcal__event vcal__event--${e.kind} vcal__event--${state}${isSelected(e) ? " vcal__event--selected" : ""}${canEdit ? " vcal__event--editable" : ""}${dragging ? " vcal__event--dragging" : ""}${dragging?.popped ? " vcal__event--popped" : ""}${flash && flash === upNextKey(today.iso, e) ? " vcal__event--flash" : ""}${unanswered(e) ? " vcal__event--invite" : ""}`}
                   style={
                     {
@@ -835,7 +835,8 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
                       left: box ? `${box.left}%` : `calc(${(lane / n) * 100}% + 2px)`,
                       width: box ? `calc(${box.width}% - 8px)` : `calc(${100 / n}% - 4px)`,
                       ...(box ? { zIndex: box.z } : null),
-                      ...(start < viewFrom && end > viewFrom ? { paddingTop: 3 + Math.min((viewFrom - start) * HOUR_PX, Math.max(0, h - 26)) } : null),
+                      "--title-lines": fit.titleLines,
+                      ...(start < viewFrom && end > viewFrom && h >= 26 ? { paddingTop: 3 + Math.min((viewFrom - start) * HOUR_PX, Math.max(0, h - 26)) } : null),
                     } as CSSProperties
                   }
                   role="button"
@@ -928,21 +929,23 @@ export function DayCalendar({ headExtra = null, agenda: rawAgenda, allDay: allAl
                 >
                   <div className="vcal__event-title">
                     {e.name}
-                    {/* Google's short block: "Sam/Tim Check-in, 9:15am" on one line. */}
-                    {gcal && h < TWO_LINE_PX && !use24 ? `, ${shortTime(start)}` : ""}
+                    {/* A short block: "Sam/Tim Check-in, 9:15am" on one line. While dragging, the chip says it. */}
+                    {!fit.timeLine && !dragging ? (
+                      <span className="vcal__event-inline">, {gcal && !use24 ? shortTime(start) : formatHour(start, use24)}</span>
+                    ) : null}
                   </div>
-                  {h >= TWO_LINE_PX ? (
+                  {fit.timeLine ? (
                     <div className="vcal__event-time">
                       {gcal && !use24 ? shortSpan(start, end) : `${formatHour(start, use24)} – ${formatHour(end, use24)}`}
                     </div>
                   ) : null}
-                  {dragging && h < TWO_LINE_PX ? (
+                  {dragging && !fit.timeLine ? (
                     <div className="vcal__event-chip">
                       {formatHour(start, use24)} – {formatHour(end, use24)}
                     </div>
                   ) : null}
                   {canEdit && h >= 24 ? <i className="vcal__resize" data-resize="1" aria-hidden="true" /> : null}
-                  {h >= THREE_LINE_PX && (e.location || e.where) ? (
+                  {fit.whereLine ? (
                     <div className="vcal__event-where">{e.location || e.where}</div>
                   ) : null}
                   {state === "now" ? (

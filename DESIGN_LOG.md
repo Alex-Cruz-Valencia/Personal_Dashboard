@@ -18,6 +18,26 @@ Newest first. Each entry:
 **Tradeoffs / open questions** — what this costs, or what's still unresolved
 ```
 
+## 2026-12-31 — Event text fits its block
+
+**Problem / trigger** — Event names kept one size however short the event was. A 15-minute event was drawn taller than
+its slot, clipped its own name and covered the next one. The owner asked for Google Calendar's behavior: type that
+shrinks so several events fit in a short stretch.
+
+**Decision** — Type steps down with the block's height (`lib/event-fit.ts`): normal, small, then tiny, with the start
+time after the name on one line. A 15-minute block now stays inside its slot. Tall blocks let the name wrap, which
+helps most when events sit side by side. The expanded week grid went from 34 to 48px an hour and the one-day grid from
+44 to 52px, because a quarter hour was too thin for any readable type.
+
+**Reasoning** — Steps rather than a continuous scale: blocks of similar length look alike, and each step is a checked
+size. The floor is 10px in the week and 10.5px in the day view (11px on touch tablets); below that, a block keeps its
+minimum height and may touch the next one.
+
+**Alternatives considered** — A taller day view for everyone: more scrolling to solve a problem only short events have.
+
+**Tradeoffs / open questions** — 15-minute events are a smaller target than before (13px, was 20px), as in Google
+Calendar. The expanded week is about 40% taller.
+
 ## 2026-12-31 — A rescheduled event shows once
 
 **Problem / trigger** — After rescheduling an event, the dashboard showed it at both the old and the new time. The

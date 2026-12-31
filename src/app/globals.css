@@ -4430,3 +4430,24 @@ button.hl__name:hover { text-decoration: underline; text-underline-offset: 3px; 
 .ambient__break { margin-top: 3vh; font-family: var(--font-body); font-size: clamp(15px, 1.8vw, 22px); opacity: 0.85; text-align: center; font-variant-numeric: tabular-nums; }
 .ambient__break--over { opacity: 1; font-weight: 600; }
 .cycle__deeper { color: var(--accent); font-weight: 600; }
+
+/* ==========================================================================
+   EVENT TEXT FIT (2026-12-31) — type sized to the block, like Google Calendar. The steps come from
+   `lib/event-fit.ts` as `data-fit`. DESIGN_LOG "Event text fits its block". The doubled `.morning`
+   outranks the clean and Google looks' own sizes and paddings.
+   ========================================================================== */
+.vcal__event-inline { font-weight: 400; opacity: 0.8; }
+.morning.morning :is(.vcal__event, .week__event)[data-fit="tiny"] { padding-block: 0; border-block: 0; border-top: 1px solid var(--surface); border-radius: 4px; }
+.morning.morning [data-fit="tiny"] :is(.vcal__event-title, .week__event-title) { font-size: 10.5px; line-height: 12px; }
+.morning.morning .week__event[data-fit="tiny"]:not(.weekday__block) .week__event-title { font-size: 10px; line-height: 11px; }
+.morning.morning :is(.vcal__event, .week__event)[data-fit="small"] { padding-block: 2px; }
+.morning.morning [data-fit="small"] :is(.vcal__event-title, .week__event-title) { font-size: 11.5px; line-height: 14px; }
+/* Room to spare: the name wraps rather than losing its end, most useful when events sit side by side. */
+.morning [data-fit="full"] :is(.vcal__event-title, .week__event-title) {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--title-lines, 1); white-space: normal; overflow-wrap: anywhere;
+}
+.morning [data-fit="tiny"] .vcal__event-chip { top: 0; padding-block: 0; line-height: 12px; }
+@media (pointer: coarse) and (min-width: 700px) {
+  .morning.morning [data-fit="tiny"] .vcal__event-title { font-size: 11px; }
+  .morning.morning [data-fit="small"] .vcal__event-title { font-size: 12.5px; line-height: 15px; }
+}
